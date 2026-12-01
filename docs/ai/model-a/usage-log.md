@@ -1,5 +1,13 @@
 # 模型 A 使用记录
 
+## 2026-12-01 · M4-IMPLEMENTATION-01
+
+- 模型：Codex（GPT-6.2-sol）。
+- 任务：补齐成员 4 A 组前端实现并提交到分支 `a`，依据 `SPEC-M4-FRONTEND-001`。
+- 产物：`docs/contributions/member-04/implementation/`，包含实现 SPEC、原生 HTML/CSS/ES module 前端、合成数据提供者、状态与隐私边界纯函数、合作关系候选视图和 Node 内置测试。
+- 人工审查与修正：保持模拟模式提示，写操作只更新浏览器内存，不接收证明材料或私有联系方式，不新增公共 API、数据库字段、业务状态或依赖版本。合作关系只使用公开模拟成果和规范学者 ID，并提供文本表格替代。
+- 验证：`npm test` 通过 7 个测试；`node --check src/app.js src/data.js src/domain.js` 通过；使用 `python -m http.server 4174` 后检查入口、脚本、样式和模块均返回 HTTP 200。真实 API、真实用户测试、屏幕阅读器运行走查和课程验收仍待对应负责人完成。
+
 ## 2026-11-16 · M2-COMP-01
 
 - 模型为 Codex（GPT-6）。用户委托完成成员 2 下一阶段的工作，并指示先完成 UML 以外的部分。
