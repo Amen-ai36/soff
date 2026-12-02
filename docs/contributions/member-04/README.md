@@ -14,6 +14,8 @@
 
 第 9～11 周入口：[架构设计贡献包](architecture/README.md) 和 [UI 构件设计贡献包](component-design/README.md)。
 
+功能实现入口：[A 组前端实现候选](implementation/README.md)。该实现使用合成数据和浏览器内存状态，作为成员 4 的前端候选交接，不代表真实后端已接入。
+
 ## 1. 本次新增内容
 
 | 目录或文件 | 内容 | 交接对象 |
