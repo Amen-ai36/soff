@@ -1,0 +1,179 @@
+{
+  "verified_on": "2026-12-03",
+  "base_branch": "a",
+  "base_commit": "a537ae14bc5e5c9282d056d9b1b71a173671719f",
+  "spec": "SPEC-M5-VERIFY-A-001",
+  "local_status": "passed",
+  "environment": {
+    "python": "3.13.1",
+    "system": "Darwin",
+    "node": "v18.20.8"
+  },
+  "tests": {
+    "etl": 15,
+    "frontend_domain": 7,
+    "verifier_failure_and_preservation": 3
+  },
+  "etl_line_coverage": {
+    "sources.py": {
+      "executable_lines": 129,
+      "covered_lines": 107,
+      "percent": 82.95,
+      "missing_lines": [
+        63,
+        66,
+        68,
+        71,
+        74,
+        77,
+        81,
+        89,
+        92,
+        94,
+        97,
+        99,
+        101,
+        104,
+        109,
+        112,
+        116,
+        137,
+        144,
+        145,
+        151,
+        155
+      ]
+    },
+    "normalize.py": {
+      "executable_lines": 110,
+      "covered_lines": 103,
+      "percent": 93.64,
+      "missing_lines": [
+        49,
+        68,
+        76,
+        81,
+        104,
+        107,
+        126
+      ]
+    },
+    "pipeline.py": {
+      "executable_lines": 354,
+      "covered_lines": 331,
+      "percent": 93.5,
+      "missing_lines": [
+        56,
+        61,
+        96,
+        97,
+        105,
+        114,
+        115,
+        136,
+        144,
+        159,
+        170,
+        177,
+        180,
+        188,
+        241,
+        247,
+        257,
+        271,
+        272,
+        276,
+        277,
+        326,
+        380
+      ]
+    }
+  },
+  "capacity": {
+    "python": "3.13.1",
+    "sqlite": "3.45.3",
+    "system": "Darwin",
+    "simulated_count": 10000,
+    "real_public_count": 0,
+    "batches": 10,
+    "seconds": 0.63,
+    "sqlite_bytes": 33427456
+  },
+  "cli": "create/stop/resume/report/preview/update/replay/error-exit passed",
+  "static_http": {
+    "name": "frontend_http",
+    "resources": [
+      "index.html",
+      "src/app.js",
+      "src/data.js",
+      "src/domain.js",
+      "styles.css"
+    ],
+    "status": "passed",
+    "scope": "Static HTTP and resource existence only; browser interaction is separate"
+  },
+  "artifact": {
+    "name": "package",
+    "files": 24,
+    "sha256": "9b632066fde7a42f24eeb3615d2c47e63475a6f7b991bfa430080281e60bf937"
+  },
+  "artifact_extract_and_sha_check": "passed",
+  "cloud_and_github_ci_executed": false,
+  "manual_review": "pending author-independent review",
+  "gaps": [
+    "No implemented backend authentication/search/claim API in this A snapshot",
+    "Frontend is an isolated in-memory mock, not connected to ETL",
+    "CodeArts account/pipeline and cloud deployment not executed"
+  ],
+  "source_sha256": {
+    "scripts/verify_a.py": "a93eb42fe6c349a601771383c0543e46a15b761a30a4a39a52a1ff11f2d2e308",
+    "scripts/test_verify_a.py": "434db30bb99a897e1ec9dde3b4deb6c6946ac9febb3ff49c4a600c85bb822c4c",
+    ".github/workflows/a-verification.yml": "48a83ea9d10cbb6b32fd6bd433e37e9f5bd5e84101747932f004d0499f6c6a8b"
+  },
+  "browser": {
+    "viewports": [
+      [
+        1366,
+        768
+      ],
+      [
+        360,
+        800
+      ]
+    ],
+    "routes_per_viewport": 10,
+    "checks": [
+      {
+        "empty_state": true,
+        "dependency_failure_distinct": true,
+        "search_recovery": true,
+        "mock_task_created": true
+      },
+      {
+        "empty_state": true,
+        "dependency_failure_distinct": true,
+        "search_recovery": true,
+        "mock_task_created": true
+      }
+    ],
+    "page_errors": [
+      [],
+      []
+    ],
+    "overflow_routes": [
+      [],
+      []
+    ],
+    "storage": [
+      {
+        "local": [],
+        "session": []
+      },
+      {
+        "local": [],
+        "session": []
+      }
+    ],
+    "scope": "isolated synthetic frontend only; no backend/ETL integration"
+  }
+}
