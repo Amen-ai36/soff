@@ -4,6 +4,7 @@ import sqlite3
 import sys
 from contextlib import closing
 
+from .index_feed import FeedError, IndexFeed
 from .pipeline import Pipeline, TaskError
 from .sources import SourceError
 
@@ -28,6 +29,18 @@ def parser():
     manual = commands.add_parser("approve-title", help="登记下次快照采用的人工批准标题")
     for name in ("scope", "work_id", "title", "operator", "reason"):
         manual.add_argument(name)
+    for command, help_text in (("changes", "读取已发布的索引事件"), ("projection", "读取当前可发布文档")):
+        command_parser = commands.add_parser(command, help=help_text)
+        command_parser.add_argument("scope")
+        command_parser.add_argument("--after-work-id", default="")
+        command_parser.add_argument("--limit", type=int, default=100)
+        if command == "changes":
+            version = command_parser.add_mutually_exclusive_group()
+            version.add_argument("--version", type=int)
+            version.add_argument("--after-version", type=int, default=0)
+        else:
+            command_parser.add_argument("--version", type=int)
+            command_parser.add_argument("--work-id")
     return cli
 
 
@@ -54,9 +67,22 @@ def execute(pipeline, args):
 def main():
     args = parser().parse_args()
     try:
-        with closing(Pipeline(args.db)) as pipeline:
-            result = execute(pipeline, args)
-    except (TaskError, SourceError) as exc:
+        if args.command in {"changes", "projection"}:
+            options = {"version": args.version, "after_work_id": args.after_work_id, "limit": args.limit}
+        if args.command == "changes":
+            result = IndexFeed(args.db).changes(args.scope, after_version=args.after_version, **options)
+        elif args.command == "projection":
+            feed = IndexFeed(args.db)
+            if args.work_id is not None:
+                if args.after_work_id:
+                    raise FeedError("查询单项时不使用续页游标")
+                result = feed.document(args.scope, args.version, args.work_id)
+            else:
+                result = feed.projection(args.scope, **options)
+        else:
+            with closing(Pipeline(args.db)) as pipeline:
+                result = execute(pipeline, args)
+    except (TaskError, SourceError, FeedError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
     except sqlite3.Error:

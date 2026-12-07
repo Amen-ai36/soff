@@ -1,10 +1,11 @@
 import hashlib
-import json
 import math
 import secrets
 import sqlite3
 import unicodedata
 from datetime import datetime, timezone
+
+from etl.catalog import CatalogUnavailable, PublishedCatalog
 
 
 TYPES = {"paper", "patent", "project", "award"}
@@ -32,10 +33,13 @@ class ServiceError(ValueError):
 
 
 class Service:
-    def __init__(self, db_path):
+    def __init__(self, db_path, *, catalog=None, initialize=True):
+        self.catalog = catalog if catalog is not None else PublishedCatalog(db_path)
         self.db = sqlite3.connect(db_path, isolation_level=None)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
+        if not initialize:
+            return
         self.db.executescript("""
         CREATE TABLE IF NOT EXISTS svc_account(
           id TEXT PRIMARY KEY, password_hash TEXT NOT NULL, role TEXT NOT NULL,
@@ -91,16 +95,24 @@ class Service:
                             (hashlib.sha256(token.encode()).hexdigest(),))
 
     def _published(self, scope, simulated=True):
-        row = self.db.execute("SELECT snapshot_id FROM etl_published WHERE scope=?", (scope,)).fetchone()
-        if not row:
+        try:
+            snapshot = self.catalog.read(scope, simulated=simulated)
+        except CatalogUnavailable as exc:
+            raise ServiceError("DEPENDENCY_UNAVAILABLE", str(exc)) from exc
+        if snapshot is None:
             return []
-        rows = self.db.execute("SELECT * FROM etl_snapshot_entry WHERE snapshot_id=? AND simulated=?",
-                               (row[0], int(simulated))).fetchall()
         result = []
-        for item in rows:
-            value = json.loads(item["projection"])
-            value.setdefault("work_id", item["work_id"])
-            value.setdefault("type", item["work_type"])
+        for work in snapshot.works:
+            value = dict(work)
+            publication = value.get("publication_date")
+            if "year" not in value and isinstance(publication, str) and publication[:4].isdigit():
+                value["year"] = int(publication[:4])
+            if "organization_ids" not in value and "authors" in value:
+                value["organization_ids"] = sorted({
+                    organization["institution_id"]
+                    for author in value["authors"] or []
+                    for organization in author.get("institutions", [])
+                })
             result.append(value)
         return result
 

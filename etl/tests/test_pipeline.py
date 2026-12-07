@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from etl.normalize import doi, orcid, publication_date
+from etl.normalize import LEGACY_RULE_VERSION, doi, orcid, publication_date
 from etl.pipeline import LEASE_SECONDS, LeaseLost, Pipeline, TaskError
 from etl.sources import SourceError, load_manifest
 
@@ -90,6 +90,19 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(repeated["counts"]["NEW"], 0)
         self.assertEqual(repeated["counts"]["FAILED"], 1)
         self.assertEqual(repeated["snapshot_id"], task)
+
+    def test_rule_upgrade_preserves_existing_task_identity_and_checkpoints(self):
+        base = DEMO / "manifest.json"
+        with patch("etl.pipeline.RULE_VERSION", LEGACY_RULE_VERSION):
+            task = self.pipeline.create(base, batch_size=3)
+        self.assertEqual(self.pipeline.run(task, stop_after_batches=1)["checkpoint"], 3)
+        self.assertEqual(self.pipeline.create(base, batch_size=3), task)
+        resumed = self.pipeline.run(task, resume=True)
+        self.assertEqual((resumed["status"], resumed["checkpoint"]), ("SUCCEEDED", 8))
+        self.assertEqual({work["rule_version"] for work in self.pipeline.preview("demo", True)},
+                         {LEGACY_RULE_VERSION})
+        replay = self.pipeline.create(base, "legacy-replay")
+        self.assertTrue(self.pipeline.run(replay)["published"]["replay"])
 
     def test_incremental_retraction_and_manual_title(self):
         self.run_demo()
@@ -213,6 +226,39 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(result["published"]["counts"]["UNCHANGED"], 1)
         self.assertEqual(self.pipeline.db.execute("SELECT count(*) FROM etl_observation").fetchone()[0], 1)
         self.assertEqual(self.pipeline.db.execute("SELECT count(*) FROM etl_outbox WHERE snapshot_id=?", (task,)).fetchone()[0], 0)
+
+    def test_ambiguous_institution_alias_stays_unresolved(self):
+        manifest, _ = self.write_source([
+            {"id": "one", "title": "First", "authors": [
+                {"name": "Synthetic", "institutions": [{"name": "Demo Lab"}]},
+            ]},
+            {"id": "two", "title": "Second", "authors": [
+                {"name": "Synthetic", "institutions": [{"name": "Demo Lab", "ror": "01abcde12"}]},
+            ]},
+        ])
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        data["organization_aliases"] = {"Demo Lab": "01abcde12", "Ｄｅｍｏ　Ｌａｂ": "02abcde12"}
+        manifest.write_text(json.dumps(data), encoding="utf-8")
+        task = self.pipeline.create(manifest)
+        self.pipeline.run(task)
+        entries = {work["title"]: work["authors"][0]["institutions"][0]
+                   for work in self.pipeline.preview("example", True)}
+        self.assertIsNone(entries["First"]["ror"])
+        self.assertEqual(entries["Second"]["ror"], "https://ror.org/01abcde12")
+        self.assertNotEqual(entries["First"]["institution_id"], entries["Second"]["institution_id"])
+        report = self.pipeline.quality_report(task)
+        self.assertEqual(report["issues"]["INSTITUTION_ALIAS_CONFLICT"], 2)
+        self.assertEqual({row["external_id"] for row in report["institution_alias_conflicts"]}, {"one", "two"})
+
+        data["version"] = 2
+        data["organization_aliases"] = {"Demo Lab": "01abcde12"}
+        reviewed = self.folder / "reviewed.json"
+        reviewed.write_text(json.dumps(data), encoding="utf-8")
+        revised = self.pipeline.create(reviewed)
+        self.pipeline.run(revised)
+        self.assertNotIn("INSTITUTION_ALIAS_CONFLICT", self.pipeline.quality_report(revised)["issues"])
+        self.assertEqual({work["authors"][0]["institutions"][0]["institution_id"]
+                          for work in self.pipeline.preview("example", True)}, {entries["Second"]["institution_id"]})
 
     def test_policy_tightening_filters_existing_records(self):
         base, _ = self.write_source([{"id": "1", "title": "Fictional", "doi": "10.9999/local",

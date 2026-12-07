@@ -1,12 +1,21 @@
 import json
+from contextlib import closing, nullcontext
+from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+from etl.management import TaskManager
+
 from .domain import Service, ServiceError
+from .etl_admin import handle_etl_admin, is_etl_admin_path
 
 
 class Handler(BaseHTTPRequestHandler):
-    service = None
+    def __init__(self, *args, db_path, etl_manager=None, **kwargs):
+        # Handler instances execute in separate HTTP worker threads.
+        self.etl_manager = etl_manager
+        with closing(Service(db_path, initialize=False)) as self.service:
+            super().__init__(*args, **kwargs)
 
     def _send(self, status, payload):
         body = json.dumps(payload, ensure_ascii=False).encode()
@@ -25,6 +34,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlparse(self.path)
+        if is_etl_admin_path(parsed.path):
+            return handle_etl_admin(self)
         query = parse_qs(parsed.query)
         try:
             if parsed.path == "/health":
@@ -40,10 +51,13 @@ class Handler(BaseHTTPRequestHandler):
             raise ServiceError("NOT_FOUND", "资源不存在")
         except ServiceError as exc:
             return self._send({"UNAUTHENTICATED": 401, "FORBIDDEN": 403, "NOT_FOUND": 404,
-                               "INVALID_INPUT": 400, "CONFLICT": 409}.get(exc.category, 500),
+                               "INVALID_INPUT": 400, "CONFLICT": 409, "DEPENDENCY_UNAVAILABLE": 503}.get(exc.category, 500),
                               {"category": exc.category, "message": str(exc)})
 
     def do_POST(self):
+        path = urlparse(self.path).path
+        if is_etl_admin_path(path):
+            return handle_etl_admin(self)
         try:
             body = self._body()
             if self.path == "/api/v1/sessions":
@@ -62,10 +76,17 @@ class Handler(BaseHTTPRequestHandler):
                               {"category": exc.category, "message": str(exc)})
 
 
-def serve(db_path, host="127.0.0.1", port=8080):
-    Handler.service = Service(db_path)
-    server = ThreadingHTTPServer((host, port), Handler)
-    server.serve_forever()
+def create_server(db_path, host="127.0.0.1", port=8080, *, etl_manager=None):
+    with closing(Service(db_path)):
+        pass
+    handler = partial(Handler, db_path=db_path, etl_manager=etl_manager)
+    return ThreadingHTTPServer((host, port), handler)
+
+
+def serve(db_path, host="127.0.0.1", port=8080, *, manifests=None):
+    manager_context = closing(TaskManager(db_path, manifests)) if manifests else nullcontext()
+    with manager_context as manager, create_server(db_path, host, port, etl_manager=manager) as server:
+        server.serve_forever()
 
 
 if __name__ == "__main__":
@@ -73,5 +94,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--db", required=True)
     parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument("--etl-manifest", action="append", default=[], metavar="ID=PATH")
     args = parser.parse_args()
-    serve(args.db, port=args.port)
+    manifests = {}
+    for value in args.etl_manifest:
+        name, separator, path = value.partition("=")
+        if not separator or not name or not path or name in manifests:
+            parser.error("--etl-manifest expects a unique ID=PATH")
+        manifests[name] = path
+    serve(args.db, port=args.port, manifests=manifests)
