@@ -1,5 +1,13 @@
 # 模型 A 使用记录
 
+## 2026-12-07 · M3-IMPLEMENTATION-01
+
+- 远端：拉取 `origin/a` 到 `a537ae1`，本地未推送提交先变基保留；当前 A 组已有成员二 ETL 和成员四前端候选，成员三此前没有后端运行代码。
+- 产物：新增 `service/` 标准库后端候选，复用 ETL 发布快照，提供公开成果检索/分页排序、基础统计、会话认证、认领申请和管理员审核；新增启动说明与单元测试。
+- 依据：SPEC-M3-AUTH/SEARCH/CLAIM/STATS、成员三构件设计和 ETL 的 `etl_snapshot_entry` / `etl_published` 结构。没有修改公共 API 文档或 ETL 公共语义。
+- 验证：`python -m unittest discover -s service/tests -v` 与 `python -m unittest discover -s etl/tests -v` 均通过；后者 15 项，前者 5 项。真实 ES、生产并发、CSRF、百万规模和端到端部署仍需后续联调。
+- 人工审查：本轮为成员三代码候选，公共契约和实现框架仍待团队评审；未推送远端。
+
 ## 2026-11-26 · 成员 2 功能实现
 
 - 模型为 Codex（GPT-6.2 Sol）。用户在确认 §5.6 的成员 2 分工后授权开始实现，先跑通四类样例，再验证停止、恢复、重试和增量。

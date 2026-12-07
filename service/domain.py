@@ -1,0 +1,212 @@
+import hashlib
+import json
+import math
+import secrets
+import sqlite3
+import unicodedata
+from datetime import datetime, timezone
+
+
+TYPES = {"paper", "patent", "project", "award"}
+SORTS = {"relevance", "year_desc", "year_asc"}
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def norm(value):
+    value = unicodedata.normalize("NFKC", str(value or "")).strip()
+    value = " ".join(value.split())
+    return value.casefold()
+
+
+def tokens(value):
+    return [item for item in norm(value).split(" ") if item]
+
+
+class ServiceError(ValueError):
+    def __init__(self, category, message):
+        super().__init__(message)
+        self.category = category
+
+
+class Service:
+    def __init__(self, db_path):
+        self.db = sqlite3.connect(db_path, isolation_level=None)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA foreign_keys=ON")
+        self.db.executescript("""
+        CREATE TABLE IF NOT EXISTS svc_account(
+          id TEXT PRIMARY KEY, password_hash TEXT NOT NULL, role TEXT NOT NULL,
+          enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)));
+        CREATE TABLE IF NOT EXISTS svc_session(
+          token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES svc_account,
+          expires_at TEXT NOT NULL, revoked INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS svc_claim(
+          id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES svc_account,
+          portal_id TEXT NOT NULL, evidence_ref TEXT NOT NULL, statement TEXT NOT NULL,
+          status TEXT NOT NULL CHECK(status IN ('PENDING','APPROVED','REJECTED')),
+          version INTEGER NOT NULL DEFAULT 1, reason TEXT, created_at TEXT NOT NULL);
+        CREATE UNIQUE INDEX IF NOT EXISTS svc_pending_claim ON svc_claim(account_id,portal_id)
+          WHERE status='PENDING';
+        CREATE TABLE IF NOT EXISTS svc_grant(
+          portal_id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES svc_account,
+          claim_id TEXT NOT NULL UNIQUE REFERENCES svc_claim);
+        """)
+
+    def close(self):
+        self.db.close()
+
+    def seed_account(self, account_id, password, role="user"):
+        self.db.execute("INSERT OR REPLACE INTO svc_account(id,password_hash,role) VALUES(?,?,?)",
+                        (account_id, self._hash(password), role))
+
+    @staticmethod
+    def _hash(password):
+        return hashlib.sha256(password.encode("utf-8")).hexdigest()
+
+    def login(self, account_id, password):
+        row = self.db.execute("SELECT * FROM svc_account WHERE id=? AND enabled=1", (account_id,)).fetchone()
+        if row is None or not secrets.compare_digest(row["password_hash"], self._hash(password)):
+            raise ServiceError("UNAUTHENTICATED", "凭据无效")
+        token = secrets.token_urlsafe(24)
+        self.db.execute("INSERT INTO svc_session VALUES(?,?,datetime('now','+1 day'),0)",
+                        (hashlib.sha256(token.encode()).hexdigest(), account_id))
+        return token
+
+    def principal(self, token):
+        if not token:
+            raise ServiceError("UNAUTHENTICATED", "需要登录")
+        digest = hashlib.sha256(token.encode()).hexdigest()
+        row = self.db.execute("""SELECT a.* FROM svc_session s JOIN svc_account a ON a.id=s.account_id
+          WHERE s.token_hash=? AND s.revoked=0 AND a.enabled=1 AND s.expires_at>datetime('now')""", (digest,)).fetchone()
+        if row is None:
+            raise ServiceError("UNAUTHENTICATED", "会话无效")
+        return row
+
+    def logout(self, token):
+        if token:
+            self.db.execute("UPDATE svc_session SET revoked=1 WHERE token_hash=?",
+                            (hashlib.sha256(token.encode()).hexdigest(),))
+
+    def _published(self, scope, simulated=True):
+        row = self.db.execute("SELECT snapshot_id FROM etl_published WHERE scope=?", (scope,)).fetchone()
+        if not row:
+            return []
+        rows = self.db.execute("SELECT * FROM etl_snapshot_entry WHERE snapshot_id=? AND simulated=?",
+                               (row[0], int(simulated))).fetchall()
+        result = []
+        for item in rows:
+            value = json.loads(item["projection"])
+            value.setdefault("work_id", item["work_id"])
+            value.setdefault("type", item["work_type"])
+            result.append(value)
+        return result
+
+    @staticmethod
+    def _score(row, query):
+        wanted = set(tokens(query))
+        if not wanted:
+            return 0, False
+        title, keywords, abstract = (norm(row.get(key, "")) for key in ("title", "keywords", "abstract"))
+        if not all(any(token in field for field in (title, keywords, abstract)) for token in wanted):
+            return None, False
+        score = 5 * sum(token in title for token in wanted)
+        score += 3 * sum(token in keywords for token in wanted)
+        score += sum(token in abstract for token in wanted)
+        return score, norm(row.get("title")) == norm(query)
+
+    def search(self, scope="demo", query="", work_type=None, year_from=None, year_to=None,
+               page=1, page_size=20, sort="relevance", simulated=True):
+        if sort not in SORTS or work_type not in (None, *TYPES):
+            raise ServiceError("INVALID_INPUT", "筛选或排序值无效")
+        try:
+            page, page_size = int(page), int(page_size)
+        except (TypeError, ValueError):
+            raise ServiceError("INVALID_INPUT", "分页参数无效")
+        if page < 1 or not 1 <= page_size <= 100:
+            raise ServiceError("INVALID_INPUT", "分页范围无效")
+        rows = []
+        for row in self._published(scope, simulated):
+            if work_type and row.get("type") != work_type:
+                continue
+            year = row.get("year")
+            if year_from is not None and (year is None or int(year) < int(year_from)):
+                continue
+            if year_to is not None and (year is None or int(year) > int(year_to)):
+                continue
+            score, exact = self._score(row, query)
+            if score is None:
+                continue
+            row["_score"], row["_exact"] = score, exact
+            rows.append(row)
+        if sort == "relevance":
+            rows.sort(key=lambda r: (-int(r["_exact"]), -r["_score"], -(r.get("year") or -1), str(r["work_id"])))
+        elif sort == "year_desc":
+            rows.sort(key=lambda r: (-(r.get("year") or -1), str(r["work_id"])))
+        else:
+            rows.sort(key=lambda r: (r.get("year") is None, r.get("year") or 0, str(r["work_id"])))
+        total = len(rows)
+        start = (page - 1) * page_size
+        for row in rows:
+            row.pop("_score", None); row.pop("_exact", None)
+        return {"items": rows[start:start + page_size], "total": total, "page": page,
+                "page_size": page_size, "total_pages": max(1, math.ceil(total / page_size))}
+
+    def statistics(self, scope="demo", simulated=True):
+        rows = self._published(scope, simulated)
+        by_type = {kind: sum(row.get("type") == kind for row in rows) for kind in sorted(TYPES)}
+        organizations = {}
+        fields = {}
+        for row in rows:
+            for key, target in (("organization_ids", organizations), ("field_ids", fields)):
+                for value in set(row.get(key) or []):
+                    target[value] = target.get(value, 0) + 1
+        return {"total": len(rows), "by_type": by_type,
+                "organizations": sorted(organizations.items(), key=lambda x: (-x[1], x[0])),
+                "fields": sorted(fields.items(), key=lambda x: (-x[1], x[0])),
+                "unknown_year_count": sum(row.get("year") is None for row in rows)}
+
+    def create_claim(self, token, portal_id, evidence_ref, statement):
+        principal = self.principal(token)
+        if not all(str(value or "").strip() for value in (portal_id, evidence_ref, statement)):
+            raise ServiceError("INVALID_INPUT", "认领字段不能为空")
+        claim_id = secrets.token_hex(12)
+        try:
+            self.db.execute("INSERT INTO svc_claim VALUES(?,?,?,?,?,'PENDING',1,NULL,?)",
+                            (claim_id, principal["id"], portal_id, evidence_ref, statement, now()))
+        except sqlite3.IntegrityError:
+            raise ServiceError("CONFLICT", "同一用户已有待审申请")
+        return self.claim(claim_id, token)
+
+    def claim(self, claim_id, token):
+        principal = self.principal(token)
+        row = self.db.execute("SELECT * FROM svc_claim WHERE id=?", (claim_id,)).fetchone()
+        if row is None or (row["account_id"] != principal["id"] and principal["role"] != "admin"):
+            raise ServiceError("NOT_FOUND", "申请不可访问")
+        return dict(row)
+
+    def decide_claim(self, token, claim_id, decision, reason):
+        principal = self.principal(token)
+        if principal["role"] != "admin":
+            raise ServiceError("FORBIDDEN", "需要管理员权限")
+        if decision not in ("APPROVED", "REJECTED") or not reason.strip():
+            raise ServiceError("INVALID_INPUT", "审核决定或理由无效")
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            row = self.db.execute("SELECT * FROM svc_claim WHERE id=?", (claim_id,)).fetchone()
+            if not row or row["status"] != "PENDING":
+                raise ServiceError("CONFLICT", "申请已处理")
+            if decision == "APPROVED":
+                try:
+                    self.db.execute("INSERT INTO svc_grant VALUES(?,?,?)", (row["portal_id"], row["account_id"], claim_id))
+                except sqlite3.IntegrityError:
+                    raise ServiceError("CONFLICT", "门户已被认领")
+            self.db.execute("UPDATE svc_claim SET status=?,version=version+1,reason=? WHERE id=?",
+                            (decision, reason, claim_id))
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+        return dict(self.db.execute("SELECT * FROM svc_claim WHERE id=?", (claim_id,)).fetchone())
