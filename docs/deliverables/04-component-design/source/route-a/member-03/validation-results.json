@@ -1,10 +1,10 @@
 {
   "status": "PASS",
   "date": "2026-11-11",
-  "python": "3.13.2",
+  "python": "3.13.1",
   "sqlite": "3.45.3",
   "static": {
-    "local_links": 34,
+    "local_links": 32,
     "requirements": 16,
     "mapped_acceptance_definitions": 24,
     "diagram_sources": 4,

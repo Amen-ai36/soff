@@ -13,6 +13,7 @@
 - [规范评审记录](review/规范评审记录.md)、[图表目录](models/图表目录.md)
 - [提交清单与时间](handoff/提交清单与时间.md)、[修改说明与版本记录](review/修改说明与版本记录.csv)、[AI使用声明](handoff/AI使用声明.md)
 - [交接核查记录](handoff/交接核查记录.md)：检查范围、结果及不能代替人工审批的限制
+- [当前主线集成就绪核验](implementation/20261210-current-integration-readiness.md)：统一构件设计归档的实际复跑结果、已修复路径与未完成边界
 
 ## 交接前必须知道
 

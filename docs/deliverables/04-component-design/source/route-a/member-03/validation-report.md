@@ -1,10 +1,10 @@
 # 架构与构件设计 · 实际检验结果
 
-2026-11-11；状态：**PASS**。Python 3.13.2，SQLite 3.45.3。
+2026-11-11；状态：**PASS**。Python 3.13.1，SQLite 3.45.3。
 
-命令：`python docs/contributions/member-03/component-design/validate.py`。只使用标准库和临时内存数据库。
+命令：`python docs/deliverables/04-component-design/source/route-a/member-03/validate.py`。只使用标准库和临时内存数据库。
 
-- 静态检查：34个本地引用、16条需求、24项AC定义映射、4张图源、18个候选API操作、175个内部引用、12项固定Git来源。
+- 静态检查：32个本地引用、16条需求、24项AC定义映射、4张图源、18个候选API操作、175个内部引用、12项固定Git来源。
 - SQLite：25个试验方法，0项失败、0项错误；覆盖约束、事务六处故障回滚、顺序争用、幂等、不可变快照与发布指针/水位。
 - OpenAPI仅执行自定义结构/引用/敏感字段/安全与版本规则检查，未使用正式验证器。
 - Mermaid仅检查源文件入口，未执行渲染器或CodeArts导入。
