@@ -5,7 +5,7 @@ import unittest
 from etl_b.pipeline import approve_title, ledger_errors, public_works
 from etl_b.sources import SourceError, load_manifest
 from etl_b.tasks import MAX_AUTO_RETRIES, TaskError
-from etl_b.tests.helpers import EtlTestCase, paper, write_manifest, write_source
+from etl_b.tests.helpers import EtlTestCase, paper, write_csv_source, write_manifest, write_source
 
 
 def basic_rows():
@@ -121,6 +121,28 @@ class SourceContractTests(EtlTestCase):
         self.assertEqual((task["status"], task["error_code"], task["auto_retries"]),
                          ("FAILED", "SOURCE_CONTRACT_MISMATCH", 0))
         self.assertEqual(self.rows("SELECT * FROM data_version"), [])
+
+    def test_csv_source_reads_coerces_and_isolates_bad_rows(self):      # B-C01
+        header = ["id", "title", "year", "doi"]
+        lines = ["C1,CSV Paper One,2021,10.1000/csv.1",
+                 "C2,CSV Paper Two,,10.1000/csv.2",
+                 "C3,Too,Many,Cols,Here,Extra"]
+        src = write_csv_source(self.dir, "csvsrc", header, lines, bom=False)
+        manifest = write_manifest(self.dir, [src])
+        task_id, result = self.run_all(manifest)
+        self.assertEqual(result, "SUCCEEDED")
+        counts = self.sched.get(task_id)["counts"]
+        self.assertEqual(ledger_errors(counts), [])
+        self.assertEqual(counts["read"], 3)
+        self.assertEqual(counts["new"], 2)
+        self.assertEqual(counts["quarantine"], 1)
+
+    def test_csv_bad_header_fails_contract(self):
+        src = write_csv_source(self.dir, "nohdr", ["title", "year"], ["A,2020"])
+        manifest = write_manifest(self.dir, [src])
+        task_id, result = self.run_all(manifest)
+        self.assertEqual(result, "FAILED")
+        self.assertEqual(self.sched.get(task_id)["error_code"], "SOURCE_CONTRACT_MISMATCH")
 
     def test_policy_blocked_source_cannot_create_task(self):
         src = write_source(self.dir, "papers", basic_rows())

@@ -45,6 +45,18 @@ def write_source(directory, name, rows, *, approved=True, simulated=True, work_t
     }
 
 
+def write_csv_source(directory, name, header, lines, *, work_type="paper", bom=False):
+    """lines 是已经拼好的 CSV 文本行，便于构造畸形行。"""
+    path = directory / f"{name}.csv"
+    text = ",".join(header) + "\n" + "".join(line + "\n" for line in lines)
+    path.write_bytes((b"\xef\xbb\xbf" if bom else b"") + text.encode("utf-8"))
+    src = write_source(directory, name + "_tmp", [], work_type=work_type)
+    src.update(id=name, path=path.name, format="csv", sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+               url=f"https://example.invalid/{name}")
+    (directory / f"{name}_tmp.jsonl").unlink()
+    return src
+
+
 def write_manifest(directory, sources, *, scope="demo", version=1, aliases=None, name="manifest.json"):
     path = directory / name
     path.write_text(json.dumps({"scope": scope, "version": version, "sources": sources,
@@ -60,9 +72,12 @@ class EtlTestCase(unittest.TestCase):
         self.db = str(self.dir / "etl.sqlite3")
         self.clock = Clock()
         self.sched = Scheduler(self.db, clock=self.clock, owner="A")
+        self.addCleanup(self.sched.close)
 
     def scheduler(self, owner):
-        return Scheduler(self.db, clock=self.clock, owner=owner)
+        other = Scheduler(self.db, clock=self.clock, owner=owner)
+        self.addCleanup(other.close)
+        return other
 
     def run_all(self, manifest_path, key="k1", **create):
         task_id = self.sched.create("admin", str(manifest_path), request_key=key, **create)

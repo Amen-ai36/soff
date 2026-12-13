@@ -9,7 +9,7 @@
 在仓库根目录执行：
 
 ```bash
-python -B -m unittest discover -s etl_b/tests -t . -v        # 65 项测试
+python -B -m unittest discover -s etl_b/tests -t . -v        # 79 项测试
 python -B -m etl_b.tests.benchmark --rows 10000              # 1 万条合成数据
 
 python -B -m etl_b --db etl.sqlite3 create <manifest.json> --key <幂等键> --batch-size 100
@@ -31,15 +31,16 @@ python -B -m etl_b --db etl.sqlite3 approve-title <work_id> <标题> <操作人>
 | `sources.py` | 清单校验（HTTPS、路径越界、许可、白名单）、冻结文件哈希校验、JSONL/CSV 读取 | INGEST §2 |
 | `pipeline.py` | 逐行处置、强键去重、稳定 ID 注册、人工标题、弱匹配提议、账目 | CLEAN/RESOLVE/INGEST §5–6 |
 | `tasks.py` | 幂等创建、同范围互斥、租约+执行代次令牌、批次事务与回执、退避、停止/重试、候选版本发布 | INGEST §1、§3–5，设计 01 §3 |
+| `online.py` | 响应分类（429/5xx 可重试、挑战页判契约不匹配）、Retry-After 秒/日期、游标翻页与循环检测；不联网，取数函数注入 | INGEST §2.4，设计 01 |
 | `store.py` | SQLite 表结构 | 设计 02 |
 
 ## 验收场景对照（设计稿 03 的 B-C01～B-C17）
 
 | 场景 | 测试 | 状态 |
 | --- | --- | --- |
-| B-C01 来源映射 | `PipelineTests`、`SourceContractTests`（JSONL；CSV 读取路径已实现但**无专门测试**） | 部分 |
-| B-C02 接入异常 | `test_hash_mismatch_fails_not_retried`、`test_manifest_rejects_http_and_path_escape` | 部分：只覆盖哈希、清单契约；200 挑战页、重复游标属在线适配器，**未实现** |
-| B-C03 限流与退避 | `BackoffTests` | 通过：Retry-After 秒值、指数退避、第 5 次转 FAILED。**Retry-After 的 HTTP 日期格式未实现** |
+| B-C01 来源映射 | `PipelineTests`、`SourceContractTests`、`test_csv_source_*`（JSONL 与 CSV，含坏行隔离、表头无效） | 部分：无真实来源映射 |
+| B-C02 接入异常 | `test_hash_mismatch_fails_not_retried`、`test_manifest_rejects_http_and_path_escape` | 部分：哈希、清单契约、`test_online.py` 的 200 挑战页/非 JSON/重复游标/页数上限（模拟响应）；**未接任何真实来源** |
+| B-C03 限流与退避 | `BackoffTests` | 通过：Retry-After 秒值、指数退避、第 5 次转 FAILED。Retry-After HTTP 日期格式由 `online.parse_retry_after` 解析并测试 |
 | B-C04 互斥与幂等 | `test_idempotent_create_and_conflicts`、`test_scope_released_after_terminal_state` | 通过 |
 | B-C05 租约接管 | `test_lease_takeover_and_stale_writer_rejected`、`test_crash_before/after_commit_*` | 通过 |
 | B-C06 停止 | `test_stop_semantics`、`test_stop_running_settles_at_batch_boundary`、`test_stop_after_success_keeps_success`、`test_stop_wins_over_publish` | 通过 |
@@ -63,12 +64,12 @@ python -B -m etl_b --db etl.sqlite3 approve-title <work_id> <标题> <操作人>
 
 ## 未完成与已知限制
 
-- **没有真实来源。** 只读冻结 JSONL/CSV。OpenAlex、DBLP、NSF、CORDIS 在线适配器未实现，设计里"待核实"的接入路径仍待核实。因此**「不少于 10,000 条真实学术成果入库」这条核心要求目前没有满足**，现有 1 万条是合成数据。
+- **没有真实来源。** 只读冻结 JSONL/CSV。`online.py` 只含与来源无关的协议处理；OpenAlex、DBLP、NSF、CORDIS 的具体适配器（字段映射、认证、限速）未实现，设计里"待核实"的接入路径仍待核实。因此**「不少于 10,000 条真实学术成果入库」这条核心要求目前没有满足**，现有 1 万条是合成数据。
 - **没有对接外部索引或成员 8 的数据库。** 存储是本地 SQLite；`outbox` 只落库，没有消费者。发布对账只比对本地快照。
 - **STOPPED 为终态**是 B 组语义，与 A 组可恢复不同，需成员 1/6 确认（C-2）。
 - 账目新增 `review`、`withdrawn` 两类，扩展了 SPEC-M7-INGEST §6 的提案账目，需确认。
 - 退避参数（1/2/4/8 秒、最多 4 次）、租约 30 秒是候选配置，不是已批准值。
 - 簇级冲突检测（`cluster_records`）有单测但没有接入管线；管线只在写入时逐条检查成果级冲突。
-- 没有覆盖率统计、没有坏编码/超大输入/XXE 测试（未实现 XML 适配器）。
+- 行覆盖率（标准库 `trace`，2026-12-13，79 项测试）：`etl_b` 非测试代码合计约 88%（clean 81%、sources 86%、tasks 86%、resolve 90%、pipeline 95%、online 96%、gate/store 100%）。这只是行覆盖，不代表分支或边界覆盖；`resolve.py` 的 95～100 行（机构别名表构建）和 `tasks.py` 部分错误分支未被执行。没有坏编码/超大输入/XXE 测试（未实现 XML 适配器）。
 - 作者消歧的 Precision/Recall/F1（SPEC-M7-RESOLVE §6）没有独立标注样本，**没有测量**。
 - **人工审查尚未进行**，见 `docs/ai/model-b/usage-log.md` B-M7-001。

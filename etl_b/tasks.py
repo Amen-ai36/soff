@@ -46,6 +46,9 @@ class Scheduler:
         self.rng = rng or random.Random()
         self.owner = owner or uuid.uuid4().hex[:8]
 
+    def close(self):
+        self.conn.close()
+
     # ---------------- 命令入口（TaskControl） ----------------
     def create(self, account_id, manifest_path, *, request_key, is_admin=True, batch_size=100,
                mode="live", previous_task_id=None):
