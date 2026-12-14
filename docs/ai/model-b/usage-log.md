@@ -36,7 +36,7 @@
 | 模型 | Claude Sonnet 5.5（`claude-sonnet-5-5`），通过 Claude Code 使用 |
 | 任务 | 实现清洗、权限闸门、去重/消歧/机构归一化、来源适配（冻结文件）、任务控制与调度、批次事务、增量与撤回、候选版本发布及命令行 |
 | 对应 SPEC | SPEC-M7-CLEAN v0.1、SPEC-M7-RESOLVE v0.1、SPEC-M7-INGEST v0.1；设计稿 `docs/contributions/member-07/component-design/` 01、02、03 |
-| 提示词 | [prompts/B-M7-001.md](prompts/B-M7-001.md) |
+| 提示词 | [prompts/B-M7-001.md](prompts/B-M7-001.md) 为意图摘要，非逐字记录；完整对话在使用者本机会话记录中 |
 | 生成范围 | `etl_b/`：clean、gate、resolve、sources、pipeline、tasks、store、`__main__` 共 9 个模块（含 online：响应分类、Retry-After 日期、游标循环检测，仅模拟响应）；`etl_b/tests/`：test_rules、test_pipeline、test_online、helpers、benchmark；`etl_b/README.md` |
 | 测试命令 | `python -B -m unittest discover -s etl_b/tests -t . -v`；`python -B -m etl_b.tests.benchmark --rows 10000` |
 | 测试结果 | 79 项全部通过（规则级 30 项，管线/任务/故障注入/增量/CSV 37 项，在线协议 12 项）；行覆盖率约 88%（标准库 trace）；1 万条合成数据约 1.2～1.6 秒入库，账目平衡，规范成果 9000（全部为模拟，真实公开成果为 0） |
@@ -53,7 +53,7 @@
 | 模型 | Claude Sonnet 5.5（`claude-sonnet-5-5`），通过 Claude Code 使用 |
 | 任务 | 实现 OpenAlex 抓取脚本（字段映射、key 检查、断点续抓、重试与退避）；为来源读取补坏编码、超大行、BOM 测试；补成员 7 实现说明与成员 2 交叉核对清单 |
 | 对应 SPEC | SPEC-M7-INGEST v0.1 §2；构件设计 01 |
-| 提示词 | [prompts/B-M7-002.md](prompts/B-M7-002.md) |
+| 提示词 | [prompts/B-M7-002.md](prompts/B-M7-002.md) 为意图摘要，非逐字记录；完整对话在使用者本机会话记录中 |
 | 生成范围 | `etl_b/fetch_openalex.py`、`etl_b/tests/test_fetch_openalex.py`；改 `etl_b/sources.py`（新增 `MAX_LINE_CHARS`）、`etl_b/tasks.py`（`Scheduler.close`）、`etl_b/tests/`；`docs/contributions/member-07/etl-implementation-b.md`、`cross-check-member-02.md` |
 | 测试命令 | `python -B -m unittest discover -s etl_b/tests -t . -v`（无 `OPENALEX_API_KEY` 环境变量时） |
 | 测试结果 | 111 项通过（新增抓取 29、来源契约 3）；行覆盖率 87%。真实联网只做过一次 200 条样本抓取并入库验证（临时目录），**没有抓取 1 万条** |
