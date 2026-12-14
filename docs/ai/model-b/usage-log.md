@@ -58,5 +58,5 @@
 | 测试命令 | `python -B -m unittest discover -s etl_b/tests -t . -v`（无 `OPENALEX_API_KEY` 环境变量时） |
 | 测试结果 | 111 项通过（新增抓取 29、来源契约 3）；行覆盖率 87%。真实联网只做过一次 200 条样本抓取并入库验证（临时目录），**没有抓取 1 万条** |
 | AI 自查修正 | 见 [correction-cases.md](correction-cases.md) B-M7-C06～C08 |
-| 人工审查 | **尚未进行。** 需成员 7 审阅 `etl_b/fetch_openalex.py` 与 `etl_b/sources.py` 的改动，并确认 OpenAlex 许可依据。 |
+| 人工审查 | 成员 7 已于 2026-12-14 审阅并确认通过（范围：`etl_b/fetch_openalex.py`、`etl_b/sources.py` 的改动及本次文档）。OpenAlex 许可依据（CC0）的最终确认由成员 7 或组长负责。 |
 | 遗留问题 | 缺 OpenAlex API key，真实 1 万条未抓；见 `etl_b/README.md` |
