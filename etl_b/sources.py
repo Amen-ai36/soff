@@ -143,6 +143,7 @@ def _reject_constant(name):
 
 
 _INT_COLUMNS = ("year", "citation_count", "award_year")
+MAX_LINE_CHARS = 1024 * 1024          # 单行上限（候选值）；超过的行按坏行隔离，不解析
 
 
 def _coerce_csv(row):
@@ -186,6 +187,9 @@ def source_rows(source):
                 else:
                     for line in stream:
                         if not line.strip():
+                            continue
+                        if len(line) > MAX_LINE_CHARS:
+                            yield None
                             continue
                         try:
                             row = json.loads(line, parse_constant=_reject_constant)

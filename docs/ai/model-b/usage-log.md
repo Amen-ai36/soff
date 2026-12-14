@@ -43,3 +43,20 @@
 | AI 自查修正 | 见 [correction-cases.md](correction-cases.md) B-M7-C01～C05 |
 | 人工审查 | **尚未进行。** 成员 7 需审阅 `etl_b/` 全部代码并在此处补充审查人、日期、结论和修改。AGENT.md §11 要求人工审查，本条在补充前不算完成。 |
 | 遗留问题 | 见 `etl_b/README.md`「未完成与已知限制」 |
+
+## B-M7-002 OpenAlex 抓取脚本、断点续抓与 ETL 补测
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-14 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.5（`claude-sonnet-5-5`），通过 Claude Code 使用 |
+| 任务 | 实现 OpenAlex 抓取脚本（字段映射、key 检查、断点续抓、重试与退避）；为来源读取补坏编码、超大行、BOM 测试；补成员 7 实现说明与成员 2 交叉核对清单 |
+| 对应 SPEC | SPEC-M7-INGEST v0.1 §2；构件设计 01 |
+| 提示词 | [prompts/B-M7-002.md](prompts/B-M7-002.md) |
+| 生成范围 | `etl_b/fetch_openalex.py`、`etl_b/tests/test_fetch_openalex.py`；改 `etl_b/sources.py`（新增 `MAX_LINE_CHARS`）、`etl_b/tasks.py`（`Scheduler.close`）、`etl_b/tests/`；`docs/contributions/member-07/etl-implementation-b.md`、`cross-check-member-02.md` |
+| 测试命令 | `python -B -m unittest discover -s etl_b/tests -t . -v`（无 `OPENALEX_API_KEY` 环境变量时） |
+| 测试结果 | 111 项通过（新增抓取 29、来源契约 3）；行覆盖率 87%。真实联网只做过一次 200 条样本抓取并入库验证（临时目录），**没有抓取 1 万条** |
+| AI 自查修正 | 见 [correction-cases.md](correction-cases.md) B-M7-C06～C08 |
+| 人工审查 | **尚未进行。** 需成员 7 审阅 `etl_b/fetch_openalex.py` 与 `etl_b/sources.py` 的改动，并确认 OpenAlex 许可依据。 |
+| 遗留问题 | 缺 OpenAlex API key，真实 1 万条未抓；见 `etl_b/README.md` |

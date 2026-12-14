@@ -1,9 +1,10 @@
 """端到端与故障注入测试，对应设计稿 03 的 B-C01～B-C17（逐项映射见 etl_b/README.md）。"""
+import hashlib
 import json
 import unittest
 
 from etl_b.pipeline import approve_title, ledger_errors, public_works
-from etl_b.sources import SourceError, load_manifest
+from etl_b.sources import MAX_LINE_CHARS, SourceError, load_manifest
 from etl_b.tasks import MAX_AUTO_RETRIES, TaskError
 from etl_b.tests.helpers import EtlTestCase, paper, write_csv_source, write_manifest, write_source
 
@@ -136,6 +137,34 @@ class SourceContractTests(EtlTestCase):
         self.assertEqual(counts["read"], 3)
         self.assertEqual(counts["new"], 2)
         self.assertEqual(counts["quarantine"], 1)
+
+    def test_oversized_line_is_quarantined_without_parsing(self):         # 超大输入
+        src = write_source(self.dir, "papers", basic_rows())
+        path = self.dir / "papers.jsonl"
+        big = '{"id":"BIG","title":"' + "x" * (MAX_LINE_CHARS + 10) + '"}\n'
+        path.write_text(path.read_text(encoding="utf-8") + big, encoding="utf-8")
+        src["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        task_id, result = self.run_all(write_manifest(self.dir, [src]))
+        self.assertEqual(result, "SUCCEEDED")
+        counts = self.sched.get(task_id)["counts"]
+        self.assertEqual(ledger_errors(counts), [])
+        self.assertEqual((counts["read"], counts["quarantine"]), (7, 3))   # 基础数据已有 P4、P5 两条隔离
+
+    def test_invalid_utf8_fails_contract_not_retried(self):               # 坏编码
+        src = write_source(self.dir, "papers", basic_rows())
+        path = self.dir / "papers.jsonl"
+        path.write_bytes(path.read_bytes() + b'{"id":"X","title":"\xff\xfe bad"}\n')
+        src["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        task_id, result = self.run_all(write_manifest(self.dir, [src]))
+        self.assertEqual(result, "FAILED")
+        task = self.sched.get(task_id)
+        self.assertEqual((task["error_code"], task["auto_retries"]), ("SOURCE_CONTRACT_MISMATCH", 0))
+
+    def test_utf8_bom_is_accepted_in_csv(self):
+        src = write_csv_source(self.dir, "bom", ["id", "title", "year", "doi"],
+                               ["B1,Bom Paper,2020,10.1000/bom.1"], bom=True)
+        task_id, result = self.run_all(write_manifest(self.dir, [src]))
+        self.assertEqual((result, self.sched.get(task_id)["counts"]["new"]), ("SUCCEEDED", 1))
 
     def test_csv_bad_header_fails_contract(self):
         src = write_csv_source(self.dir, "nohdr", ["title", "year"], ["A,2020"])

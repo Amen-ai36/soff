@@ -9,7 +9,7 @@
 在仓库根目录执行：
 
 ```bash
-python -B -m unittest discover -s etl_b/tests -t . -v        # 79 项测试
+python -B -m unittest discover -s etl_b/tests -t . -v        # 111 项测试
 python -B -m etl_b.tests.benchmark --rows 10000              # 1 万条合成数据
 
 python -B -m etl_b --db etl.sqlite3 create <manifest.json> --key <幂等键> --batch-size 100
@@ -32,6 +32,7 @@ python -B -m etl_b --db etl.sqlite3 approve-title <work_id> <标题> <操作人>
 | `pipeline.py` | 逐行处置、强键去重、稳定 ID 注册、人工标题、弱匹配提议、账目 | CLEAN/RESOLVE/INGEST §5–6 |
 | `tasks.py` | 幂等创建、同范围互斥、租约+执行代次令牌、批次事务与回执、退避、停止/重试、候选版本发布 | INGEST §1、§3–5，设计 01 §3 |
 | `online.py` | 响应分类（429/5xx 可重试、挑战页判契约不匹配）、Retry-After 秒/日期、游标翻页与循环检测；不联网，取数函数注入 | INGEST §2.4，设计 01 |
+| `fetch_openalex.py` | OpenAlex 抓取（需 API key 才能翻页）、断点续抓、生成冻结 JSONL 和清单；清单默认 `approved=false` | INGEST §2 |
 | `store.py` | SQLite 表结构 | 设计 02 |
 
 ## 验收场景对照（设计稿 03 的 B-C01～B-C17）
@@ -56,6 +57,19 @@ python -B -m etl_b --db etl.sqlite3 approve-title <work_id> <标题> <操作人>
 | B-C16 同版本对账 | `test_publish_swaps_versions_and_reconciles` | 部分：只对账快照与权威表的 ID 集合；**没有对接外部索引**（C-4 待成员 8） |
 | B-C17 计数口径 | `test_batch_ledger_example_from_design`、`test_end_to_end_counts_and_ledger` | 通过；真实/模拟单列 |
 
+## 真实数据抓取（OpenAlex）
+
+```bash
+export OPENALEX_API_KEY=<免费 key，https://openalex.org/settings/api>
+python -B -m etl_b.fetch_openalex --out <目录> --count 10000 --approve
+python -B -m etl_b --db etl.sqlite3 create <目录>/manifest.json --key real1 --batch-size 200
+python -B -m etl_b --db etl.sqlite3 run <task_id>
+```
+
+- 无 key 只能取第一页（实测第二页起 401），所以 `--count` 超过 200 且无 key 时脚本直接拒绝，不发请求。
+- 中途失败后重跑同一条命令即可续抓；换过滤条件会被拒绝。`--approve` 表示已人工确认许可（OpenAlex 数据为 CC0，最终确认由成员 7 或组长负责）。
+- 已用 200 条真实样本在临时目录验证过完整流水线；**1 万条尚未抓取**，所以真实成果计数仍不满足要求。
+
 ## 容量
 
 `python -B -m etl_b.tests.benchmark --rows 10000`：1 万条合成论文（含 10% 重复、1% 非法 DOI）约 1.2～1.6 秒入库，账目平衡，规范成果 9000，其中**真实公开成果计数为 0**（全部为模拟标记数据）。
@@ -64,12 +78,12 @@ python -B -m etl_b --db etl.sqlite3 approve-title <work_id> <标题> <操作人>
 
 ## 未完成与已知限制
 
-- **没有真实来源。** 只读冻结 JSONL/CSV。`online.py` 只含与来源无关的协议处理；OpenAlex、DBLP、NSF、CORDIS 的具体适配器（字段映射、认证、限速）未实现，设计里"待核实"的接入路径仍待核实。因此**「不少于 10,000 条真实学术成果入库」这条核心要求目前没有满足**，现有 1 万条是合成数据。
+- **真实数据未达标。** 抓取脚本已写好并验证过 200 条，但满 1 万条需要 API key，尚未执行。`online.py` 只含与来源无关的协议处理；OpenAlex、DBLP、NSF、CORDIS 的具体适配器（字段映射、认证、限速）未实现，设计里"待核实"的接入路径仍待核实。因此**「不少于 10,000 条真实学术成果入库」这条核心要求目前没有满足**，现有 1 万条是合成数据。
 - **没有对接外部索引或成员 8 的数据库。** 存储是本地 SQLite；`outbox` 只落库，没有消费者。发布对账只比对本地快照。
 - **STOPPED 为终态**是 B 组语义，与 A 组可恢复不同，需成员 1/6 确认（C-2）。
 - 账目新增 `review`、`withdrawn` 两类，扩展了 SPEC-M7-INGEST §6 的提案账目，需确认。
 - 退避参数（1/2/4/8 秒、最多 4 次）、租约 30 秒是候选配置，不是已批准值。
 - 簇级冲突检测（`cluster_records`）有单测但没有接入管线；管线只在写入时逐条检查成果级冲突。
-- 行覆盖率（标准库 `trace`，2026-12-13，79 项测试）：`etl_b` 非测试代码合计约 88%（clean 81%、sources 86%、tasks 86%、resolve 90%、pipeline 95%、online 96%、gate/store 100%）。这只是行覆盖，不代表分支或边界覆盖；`resolve.py` 的 95～100 行（机构别名表构建）和 `tasks.py` 部分错误分支未被执行。没有坏编码/超大输入/XXE 测试（未实现 XML 适配器）。
+- 行覆盖率（标准库 `trace`，2026-12-14，111 项测试）：`etl_b` 非测试代码合计 87%（clean 81%、fetch_openalex 82%、tasks 86%、sources 87%、resolve 90%、pipeline 95%、online 96%、gate/store 100%）。这只是行覆盖，不代表分支或边界覆盖；`fetch_openalex.py` 未覆盖的是真实联网部分，`resolve.py` 的机构别名表构建和 `tasks.py` 部分错误分支未被执行。单行超过 1 MiB 的行按坏行隔离，非法 UTF-8 判契约不匹配且不重试（均有测试）；没有 XXE 测试（未实现 XML 适配器）。
 - 作者消歧的 Precision/Recall/F1（SPEC-M7-RESOLVE §6）没有独立标注样本，**没有测量**。
 - **人工审查尚未进行**，见 `docs/ai/model-b/usage-log.md` B-M7-001。
