@@ -8,7 +8,8 @@ from itertools import islice
 from pathlib import Path
 from uuid import uuid4
 
-from .normalize import RULE_VERSION, normalize, ror, text
+from .catalog import read_snapshot
+from .normalize import LEGACY_RULE_VERSION, RULE_VERSION, normalize, normalize_aliases, text
 from .sources import SourceError, digest, json_text, load_manifest, source_rows
 
 
@@ -25,16 +26,21 @@ class LeaseLost(TaskError):
     pass
 
 
+class TaskNotFound(TaskError):
+    pass
+
+
 def utc_now():
     return datetime.now(timezone.utc).isoformat()
 
 
 class Pipeline:
-    def __init__(self, db_path, clock=time.time):
+    def __init__(self, db_path, clock=time.time, *, initialize=True):
         self.db = sqlite3.connect(db_path, isolation_level=None, timeout=10)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
-        self.db.executescript(Path(__file__).with_name("001_local_etl.sql").read_text(encoding="utf-8"))
+        if initialize:
+            self.db.executescript(Path(__file__).with_name("001_local_etl.sql").read_text(encoding="utf-8"))
         self.clock = clock
 
     def close(self):
@@ -53,7 +59,7 @@ class Pipeline:
     def task(self, task_id):
         row = self.db.execute("SELECT * FROM etl_task WHERE id=?", (task_id,)).fetchone()
         if row is None:
-            raise TaskError("找不到采集任务")
+            raise TaskNotFound("找不到采集任务")
         return row
 
     def create(self, manifest_path, request_key=None, batch_size=200):
@@ -61,9 +67,14 @@ class Pipeline:
             raise TaskError("批大小必须在 1～5000 之间")
         path = Path(manifest_path).resolve()
         manifest = load_manifest(path)
-        manifest_hash = digest([manifest.fingerprint, RULE_VERSION])
-        request_key = request_key or digest([manifest_hash, batch_size])
+        legacy_hash = digest([manifest.fingerprint, LEGACY_RULE_VERSION])
         with self.transaction():
+            # A frozen input already used under the previous version keeps its task identity.
+            legacy = self.db.execute("""
+                SELECT 1 FROM etl_task WHERE scope=? AND version=? AND manifest_hash=? LIMIT 1
+            """, (manifest.scope, manifest.version, legacy_hash)).fetchone()
+            manifest_hash = legacy_hash if legacy else digest([manifest.fingerprint, RULE_VERSION])
+            request_key = request_key or digest([manifest_hash, batch_size])
             existing = self.db.execute("SELECT * FROM etl_task WHERE request_key=?", (request_key,)).fetchone()
             if existing:
                 if (existing["manifest_hash"], existing["batch_size"]) != (manifest_hash, batch_size):
@@ -173,12 +184,12 @@ class Pipeline:
             return self.status(task_id)
         try:
             manifest = load_manifest(task["manifest_path"])
-            if digest([manifest.fingerprint, RULE_VERSION]) != task["manifest_hash"]:
+            rule_version = next((version for version in (RULE_VERSION, LEGACY_RULE_VERSION)
+                                 if digest([manifest.fingerprint, version]) == task["manifest_hash"]), None)
+            if rule_version is None:
                 raise SourceError("SOURCE_CONTRACT_MISMATCH", "清单或清洗规则已变更")
-            aliases = {text(alias).casefold(): ror(value) for alias, value in manifest.organization_aliases.items()}
-            if not all(aliases.values()):
-                raise SourceError("SOURCE_CONTRACT_MISMATCH", "机构别名必须指向有效 ROR 格式")
-            records = ((source.id, normalize(row, source, aliases))
+            aliases = normalize_aliases(manifest.organization_aliases, rule_version)
+            records = ((source.id, normalize(row, source, aliases, rule_version))
                        for source in manifest.sources for row in source_rows(source))
             checkpoint = task["checkpoint"]
             remaining = islice(records, checkpoint, None)
@@ -193,16 +204,28 @@ class Pipeline:
                     with self.transaction():
                         self._active(task_id, task["epoch"])
                     return self.status(task_id)
-            self._publish(task, manifest)
+            self._publish(task, manifest, rule_version)
         except SourceError as exc:
             self._handle_source_failure(task, exc)
         return self.status(task_id)
 
     def status(self, task_id):
-        task = self.task(task_id)
+        return self._status(self.task(task_id))
+
+    @staticmethod
+    def _status(task):
         summary = {k: task[k] for k in ("id", "scope", "version", "status", "checkpoint", "attempt", "error", "retry_at")}
         summary["published"] = json.loads(task["result"]) if task["result"] else None
         return summary
+
+    def list_tasks(self, *, scope=None, status=None, before=None, limit=20):
+        rows = self.db.execute("""
+            SELECT rowid AS cursor,* FROM etl_task
+            WHERE (? IS NULL OR scope=?) AND (? IS NULL OR status=?) AND (? IS NULL OR rowid<?)
+            ORDER BY rowid DESC LIMIT ?
+        """, (scope, scope, status, status, before, before, limit + 1)).fetchall()
+        return {"items": [self._status(row) for row in rows[:limit]],
+                "next_before": rows[limit - 1]["cursor"] if len(rows) > limit else None}
 
     def _record_issue(self, task_id, row, record, code):
         self.db.execute("INSERT OR IGNORE INTO etl_issue VALUES (?,?,?,?,?)",
@@ -249,7 +272,7 @@ class Pipeline:
                 INSERT INTO etl_manual_title (scope,work_id,title,operator,reason,recorded_at) VALUES (?,?,?,?,?,?)
             """, (scope, work_id, *values, utc_now()))
 
-    def _apply_record(self, task, manifest, source, row, record):
+    def _apply_record(self, task, manifest, source, row, record, rule_version):
         task_id, scope, version = task["id"], manifest.scope, manifest.version
         for code in record.get("issues", []):
             self._record_issue(task_id, row, record, code)
@@ -262,7 +285,7 @@ class Pipeline:
         """, key).fetchone()
         evidence = {
             "source_id": source.id, "external_id": record["id"], "source_url": source.url,
-            "source_version": version, "license_ref": source.license_ref, "rule_version": RULE_VERSION,
+            "source_version": version, "license_ref": source.license_ref, "rule_version": rule_version,
             "display_fields": sorted(source.display_fields),
         }
         fingerprint = digest([record, source.url, source.license_ref, source.approved,
@@ -319,7 +342,7 @@ class Pipeline:
             return "DELETED"
         return "UPDATED" if prior else "NEW"
 
-    def _publish(self, task, manifest):
+    def _publish(self, task, manifest, rule_version):
         task_id, scope, version = task["id"], manifest.scope, manifest.version
         with self.transaction():
             if not self._active(task_id, task["epoch"]):
@@ -350,7 +373,9 @@ class Pipeline:
             counts = Counter()
             rows = self.db.execute("SELECT * FROM etl_staged WHERE task_id=? ORDER BY row_no", (task_id,))
             for row in rows:
-                counts[self._apply_record(task, manifest, sources[row["source_id"]], row, json.loads(row["data"]))] += 1
+                record = json.loads(row["data"])
+                source = sources[row["source_id"]]
+                counts[self._apply_record(task, manifest, source, row, record, rule_version)] += 1
             self.db.execute("INSERT INTO etl_snapshot VALUES (?,?,?,?,?)",
                             (task_id, scope, version, task["manifest_hash"], utc_now()))
             self._write_projection(task_id, scope, current["id"] if current else None)
@@ -426,10 +451,13 @@ class Pipeline:
         summary["input_rows_by_source"] = {row["source_id"]: row["n"] for row in self.db.execute("""
             SELECT source_id,count(*) AS n FROM etl_staged WHERE task_id=? GROUP BY source_id ORDER BY source_id
         """, (task_id,))}
+        if "INSTITUTION_ALIAS_CONFLICT" in summary["issues"]:
+            summary["institution_alias_conflicts"] = [dict(row) for row in self.db.execute("""
+                SELECT row_no,source_id,external_id FROM etl_issue
+                WHERE task_id=? AND code='INSTITUTION_ALIAS_CONFLICT' ORDER BY row_no LIMIT 100
+            """, (task_id,))]
         return summary
 
     def preview(self, scope, simulated, limit=20):
-        return [json.loads(row[0]) for row in self.db.execute("""
-            SELECT e.projection FROM etl_published p JOIN etl_snapshot_entry e ON p.snapshot_id=e.snapshot_id
-            WHERE p.scope=? AND e.simulated=? ORDER BY e.work_id LIMIT ?
-        """, (scope, int(simulated), limit))]
+        snapshot = read_snapshot(self.db, scope, simulated, limit)
+        return list(snapshot.works) if snapshot else []
