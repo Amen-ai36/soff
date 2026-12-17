@@ -18,6 +18,7 @@
 - `02-a-progress-matrix.csv`：A组功能完成情况台账。
 - `03-ab-difference-matrix.md`：A/B两组统一功能与差异对比表。
 - `04-integration-gates.md`：成员1负责的同步、评审和合并门禁。
+- `phase-1-cloud-baseline.md`：部署、测试与优化阶段第一阶段的云环境、契约和验收基线候选，待成员6及各模块负责人共同复核。
 
 下一步由成员2～5分别提交实现、SPEC链接、测试证据和运行说明，成员1据此更新台账；成员6在 B 组同步维护对应版本。
 
