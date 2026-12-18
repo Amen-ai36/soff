@@ -15,6 +15,9 @@
 - [交接核查记录](handoff/交接核查记录.md)：检查范围、结果及不能代替人工审批的限制
 - [当前主线集成就绪核验](implementation/20261210-current-integration-readiness.md)：统一构件设计归档的实际复跑结果、已修复路径与未完成边界
 - [一期服务器部署核验](implementation/20261218-phase-1-server-verification.md)：已购 ECS 上 A 组现有阶段一 API 的实际状态、已验证边界与后续部署清单
+- [阶段一运维脚本与运行说明](implementation/ops/README.md)：可回滚发布、周期健康检查及实际执行命令；不含任何凭据
+- [阶段一测试协调包](implementation/20261218-test-coordination-kit.md)：已执行冒烟、A/B 统一记录字段、责任分界和当前阻塞项
+- [发布、回滚与巡检执行记录](implementation/20261218-release-and-healthcheck-execution.md)：已实际完成的 systemd 巡检和无业务变更的 release/rollback 演练
 
 ## 交接前必须知道
 

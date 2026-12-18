@@ -35,6 +35,8 @@ GET /api/v1/statistics?simulated=true          -> 200
 2. 先以密钥登录读取系统状态，再完成服务、端口、日志、资源和 API 冒烟检查。
 3. 已确认部署目录使用版本化 release 目录和 `current` 软链接；运行数据位于专用数据目录，属主均为 `softwork-a`。
 4. 已确认服务日志由 journald 收集。近期日志中健康检查和模拟查询均返回成功，未观察到服务重启失败。
+5. 已安装成员 5 的[可回滚发布与周期巡检脚本](ops/README.md)。`softwork-a-healthcheck.timer` 已启用，首次巡检成功；巡检以 `softwork-a` 用户在回环地址访问服务，失败由 journald 留痕。
+6. 已实际完成一次无业务代码变化的 release/rollback 演练：创建新 release、健康检查通过，回退到原有 legacy release 后再次健康检查通过，最后恢复至新 release。详细命令、版本号和结果见[执行记录](20261218-release-and-healthcheck-execution.md)。
 
 ## 当前边界：还不能宣称完成的内容
 
@@ -45,7 +47,7 @@ GET /api/v1/statistics?simulated=true          -> 200
 - 当前是 SQLite + 模拟夹具的阶段一 API，不是完整的“采集→处理→检索→前端”链路。
 - 服务器未安装 Docker/Compose，当前部署也不是容器化部署。
 - 主机 UFW 当前未启用；华为云安全组规则必须由具备控制台权限的成员另行核验，不能由主机内观测替代。
-- 没有执行服务重启、数据库恢复或回滚演练，因而不能声称这些动作已经通过。
+- 已演练服务 restart 与代码 release 回滚；但**没有**执行 SQLite 数据恢复、RDS/CSS/OBS 恢复或任何真实数据故障演练，不能把前者扩大为完整备份恢复结论。
 
 ## 下一步和责任分界
 

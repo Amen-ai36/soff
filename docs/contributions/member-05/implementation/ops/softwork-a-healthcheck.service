@@ -1,0 +1,9 @@
+[Unit]
+Description=Softwork A local API health check
+After=softwork-a.service
+Wants=softwork-a.service
+
+[Service]
+Type=oneshot
+User=softwork-a
+ExecStart=/usr/local/lib/softwork-a/healthcheck.sh
