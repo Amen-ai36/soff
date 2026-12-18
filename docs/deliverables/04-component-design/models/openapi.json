@@ -1,14 +1,14 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "成员8第10周接口设计评审草案",
-    "version": "0.1.0-review",
-    "description": "2026-11-11 B组个人供稿。非已发布公共契约；URI/字段/协议须3及1/6联合评审。统一分析10/27已复核，百万规模为规划输入，无后端/性能测试。"
+    "title": "学术成果分享平台公共 API 基线",
+    "version": "0.2.0-joint-baseline",
+    "description": "基于成员8接口提案，经成员1、6于2026-12-07联合确认的公共契约基线。未标为待确认的公共路由、会话认证、分页及错误语义供A/B共同遵循；文中明确标记待批准的安全参数与输入约束仍需联合确认。当前无后端或性能测试结论。"
   },
   "servers": [
     {
       "url": "/api/v1",
-      "description": "候选相对服务根路径，未部署。"
+      "description": "公共 API 根路径；部署环境地址由环境配置提供。"
     }
   ],
   "paths": {
@@ -3399,7 +3399,7 @@
     }
   },
   "security": [],
-  "x-review-status": "PROPOSED_NOT_PUBLISHED",
+  "x-review-status": "JOINT_BASELINE_CONFIRMED_DETAILS_OPEN",
   "x-no-business-tests-executed": true,
   "x-publication-protocol": "Immutable published generation plus DB public-policy gate; see architecture/02-consistency-and-failure.md."
 }

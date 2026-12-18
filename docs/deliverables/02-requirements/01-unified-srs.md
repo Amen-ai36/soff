@@ -1,6 +1,6 @@
 # 学术成果分享平台系统需求规格说明书
 
-版本：0.1联合汇编稿；日期：2026-10-13；汇编负责人：成员1、6。本文连同下述详细章节构成唯一SRS评审包。来源提案不等于已冻结公共契约。
+版本：0.2联合基线稿；日期：2026-12-07；汇编负责人：成员1、6。本文连同下述详细章节构成唯一SRS评审包。公共接口、一期范围及验收基线已由成员1、6共同确认，细项以[一期部署与验收公共基线](../05-implementation/phase-1-joint-baseline.md)为准；其中明确标记待确认的参数仍须联合确认。
 
 ## 1 引言与系统边界
 
@@ -47,13 +47,13 @@
 
 接入前审批来源与许可，不绕过登录、验证码和收费限制。保留来源链接、采集时间、规则版本和处理状态；未知值不表示0；低置信度不自动合并；模拟数据明确标记。来源记录与规范成果计数分开。证明材料不进入公开响应、索引或日志正文。
 
-[成员3接口约束](../../contributions/member-03/requirements/03-interface-constraints.md)与[成员8接口约束](../../contributions/member-08/requirements/03-interface-constraints.md)作为A/B提案并列。尚无共同批准OpenAPI，禁止用本次汇编单方面冻结字段、状态枚举、错误码或数据库语义。
+[成员3接口约束](../../contributions/member-03/requirements/03-interface-constraints.md)与[成员8接口约束](../../contributions/member-08/requirements/03-interface-constraints.md)作为A/B提案并列；公共 API 以[OpenAPI 基线](../04-component-design/models/openapi.json)为准。仍待确认的参数见基线文档及 OpenAPI 标注，不得单方面更改公共路由、会话认证、分页、错误语义或已确认业务字段。
 
 ## 6 非功能、异常及可用性
 
 应拒绝越权和自审；写失败不能产生部分维护授权；故障不能伪装正常空结果；同版本查询排序和统计可复现；关键变更与人工修正可追溯。采集应限速、退避、可停止、可查失败原因。界面保留输入条件、定位错误字段、区分空态和失败、展示来源与更新信息。
 
-[成员1非功能总纲](../../contributions/member-01/requirements/03-non-functional-and-acceptance.md)、[成员4可用性](../../contributions/member-04/requirements/04-usability-and-acceptance.md)、[成员9可用性](../../contributions/member-09/requirements/04-usability-requirements.md)为详细章节。P95秒数、并发负载、上传大小、30天过期提示、消歧阈值等均为候选指标，须确定数据集、环境与测量方法后共同批准。
+[成员1非功能总纲](../../contributions/member-01/requirements/03-non-functional-and-acceptance.md)、[成员4可用性](../../contributions/member-04/requirements/04-usability-and-acceptance.md)、[成员9可用性](../../contributions/member-09/requirements/04-usability-requirements.md)为详细章节。共同确认的数据规模与性能验收口径见[一期部署与验收公共基线](../05-implementation/phase-1-joint-baseline.md)；上传大小、30天过期提示、消歧阈值等未列入该基线的候选指标仍待单独确认。
 
 ## 7 用例与模型
 
@@ -67,4 +67,4 @@
 
 ## 9 联合评审与版本
 
-所有差异与责任见[人工核查表](04-review-and-conflicts.md)。收件清单见[来源manifest](05-source-manifest.csv)。成员5、10材料已纳入追踪/证据附件，但不能把收件等同于签字。文档汇编及用户指定统计、年份更新由用户授权；公共语义仍待成员1、6共同确认后再更新为冻结版。
+所有差异与责任见[人工核查表](04-review-and-conflicts.md)。收件清单见[来源manifest](05-source-manifest.csv)。成员5、10材料已纳入追踪/证据附件。成员1、6已共同确认的公共语义与验收基线见[一期部署与验收公共基线](../05-implementation/phase-1-joint-baseline.md)；确认不代表部署、测试或课程验收已经完成。
