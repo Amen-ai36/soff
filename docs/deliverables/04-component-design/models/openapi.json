@@ -1,14 +1,14 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "成员8第10周接口设计评审草案",
-    "version": "0.1.0-review",
-    "description": "2026-11-11 B组个人供稿。非已发布公共契约；URI/字段/协议须3及1/6联合评审。统一分析10/27已复核，百万规模为规划输入，无后端/性能测试。"
+    "title": "学术成果分享平台公共 API 基线",
+    "version": "0.2.0-joint-baseline",
+    "description": "基于成员8接口提案，经成员1、6于2026-12-07共同确认的公共契约基线。公共路由、会话认证、分页、错误语义及关键安全/输入参数均已确认，具体策略见 docs/deliverables/05-implementation/phase-1-joint-baseline.md。当前无后端或性能测试结论。"
   },
   "servers": [
     {
       "url": "/api/v1",
-      "description": "候选相对服务根路径，未部署。"
+      "description": "公共 API 根路径；部署环境地址由环境配置提供。"
     }
   ],
   "paths": {
@@ -44,7 +44,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "description": "候选HttpOnly;Secure服务端会话cookie；正文不返回cookie值；期限及SameSite策略待联合确认。"
+                "description": "服务端会话cookie设HttpOnly、Secure、SameSite=Lax、Path=/；闲置30分钟失效，绝对有效期12小时；正文不返回cookie值。"
               }
             }
           },
@@ -90,7 +90,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "description": "候选HttpOnly;Secure服务端会话cookie；正文不返回cookie值；期限及SameSite策略待联合确认。"
+                "description": "服务端会话cookie设HttpOnly、Secure、SameSite=Lax、Path=/；闲置30分钟失效，绝对有效期12小时；正文不返回cookie值。"
               }
             }
           },
@@ -197,7 +197,7 @@
       "get": {
         "operationId": "searchWorks",
         "summary": "检索公开成果",
-        "description": "保持M8-SEARCH的NFKC/AND匹配、完全相等优先、5/3/1权重及稳定ID次序；先完整合法集合过滤、再排序分页。首次省略query_context创建上下文，非第一页省略上下文返回400。 候选细化：原始q/name及NFKC、空白、大小写归一化后长度均不超过200；归一化扩张超限400。该限制待联合确认。",
+        "description": "保持M8-SEARCH的NFKC/AND匹配、完全相等优先、5/3/1权重及稳定ID次序；先完整合法集合过滤、再排序分页。首次省略query_context创建上下文，非第一页省略上下文返回400。q/name在NFKC及空白归一化后最多200个Unicode码点，超限返回400。",
         "tags": [
           "discovery"
         ],
@@ -336,7 +336,7 @@
       "get": {
         "operationId": "searchScholars",
         "summary": "同名学者检索",
-        "description": "同名保持不同规范ID。完全姓名匹配优先，再不同token命中及ID排序；拒绝学者年份排序。非第一页须query_context。 候选细化：原始q/name及NFKC、空白、大小写归一化后长度均不超过200；归一化扩张超限400。该限制待联合确认。",
+        "description": "同名保持不同规范ID。完全姓名匹配优先，再不同token命中及ID排序；拒绝学者年份排序。非第一页须query_context。q/name在NFKC及空白归一化后最多200个Unicode码点，超限返回400。",
         "tags": [
           "discovery"
         ],
@@ -599,7 +599,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "description": "新资源或异步状态查询的相对URI候选。"
+                "description": "新资源或异步状态查询的相对URI。"
               },
               "Cache-Control": {
                 "schema": {
@@ -952,7 +952,7 @@
       "post": {
         "operationId": "uploadEvidence",
         "summary": "受控上传及异步校验证明材料",
-        "description": "认证及CSRF后接收私有材料。实际类型、大小、内容安全和归属由服务端按批准配置检查，不信任客户端媒体类型。202仅表示已登记并受理校验；Location指向受控元数据，valid=true后才可用于申请，绝不等价真实身份审核通过。幂等摘要包含文件内容摘要；临时私有对象与DB登记失败的孤儿清理由批准生命周期策略管理。",
+        "description": "认证及CSRF后接收私有材料。仅接受PDF、JPEG、PNG且单文件不超过10 MiB；服务端校验真实类型并检查恶意内容，不信任客户端媒体类型。申请终态后保留30天并删除文件，审计元数据保留；法定保全或正式复核可暂停删除并记录原因。202仅表示已登记并受理校验；Location指向受控元数据，valid=true后才可用于申请，绝不等价真实身份审核通过。幂等摘要包含文件内容摘要。",
         "tags": [
           "claim"
         ],
@@ -976,7 +976,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "description": "新资源或异步状态查询的相对URI候选。"
+                "description": "新资源或异步状态查询的相对URI。"
               },
               "Cache-Control": {
                 "schema": {
@@ -1312,7 +1312,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "description": "新资源或异步状态查询的相对URI候选。"
+                "description": "新资源或异步状态查询的相对URI。"
               },
               "Cache-Control": {
                 "schema": {
@@ -1515,7 +1515,7 @@
       "get": {
         "operationId": "getCooperations",
         "summary": "基础专家合作网络",
-        "description": "无自环的规范ID无向对，权重为共享不同成果数。cursor绑定query_context，候选排序按source、target规范ID。限制输出边数，next_cursor标明截断；单边支撑集合过大时应明确资源限制而非伪造支撑。上限200为设计候选，未冻结性能指标。",
+        "description": "无自环的规范ID无向对，权重为共享不同成果数。cursor绑定query_context，排序按source、target规范ID。每页最多返回200条边，next_cursor标明是否仍有结果；单边支撑集合过大时应明确资源限制而非伪造支撑。",
         "tags": [
           "statistics"
         ],
@@ -1679,7 +1679,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "description": "新资源或异步状态查询的相对URI候选。"
+                "description": "新资源或异步状态查询的相对URI。"
               },
               "Cache-Control": {
                 "schema": {
@@ -1832,7 +1832,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "description": "新资源或异步状态查询的相对URI候选。"
+                "description": "新资源或异步状态查询的相对URI。"
               },
               "Cache-Control": {
                 "schema": {
@@ -1922,7 +1922,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "description": "新资源或异步状态查询的相对URI候选。"
+                "description": "新资源或异步状态查询的相对URI。"
               },
               "Cache-Control": {
                 "schema": {
@@ -2062,7 +2062,7 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 64,
-        "description": "服务生成的规范标识，长度不超过候选DDL的64；原始来源ID在来源映射中另存。"
+        "description": "服务生成的规范标识，长度为1至64个字符；原始来源ID在来源映射中另存。"
       },
       "Version": {
         "type": "integer",
@@ -2094,7 +2094,7 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 128,
-        "description": "按当前账号+操作+键唯一，并记录规范参数摘要；保存期限待批准。"
+        "description": "按当前账号+操作+键唯一，并记录规范参数摘要；保存24小时。相同键和相同参数重放原结果，相同键但参数不同返回409。"
       },
       "Error": {
         "type": "object",
@@ -2641,7 +2641,7 @@
             "$ref": "#/components/schemas/Time"
           }
         },
-        "description": "受控元数据，processing_state为候选材料处理字符串；有效引用不等于真实身份审核通过。不返回公开OBS链接；格式/大小/保留期待确认。",
+        "description": "受控元数据，processing_state表示材料处理状态；有效引用不等于真实身份审核通过。不返回公开OBS链接；仅接受PDF/JPEG/PNG，最大10 MiB，申请终态后文件保留30天，审计元数据保留。",
         "required": [
           "evidence_id",
           "valid",
@@ -2663,7 +2663,7 @@
             "$ref": "#/components/schemas/RequestKey"
           }
         },
-        "description": "multipart文件及幂等键；真实类型/字节数由服务端验证，限制来自经批准配置。",
+        "description": "multipart文件及幂等键；仅PDF/JPEG/PNG且最大10 MiB，真实类型/字节数由服务端验证。",
         "required": [
           "file",
           "request_key"
@@ -3211,7 +3211,7 @@
           "type": "string",
           "minLength": 1
         },
-        "description": "候选会话CSRF令牌；同时验证Origin和服务端会话绑定。"
+        "description": "会话绑定的CSRF令牌；所有状态变更请求必须提供，并同时通过Origin校验。"
       },
       "Page": {
         "name": "page",
@@ -3318,14 +3318,6 @@
               "$ref": "#/components/schemas/Error"
             }
           }
-        },
-        "headers": {
-          "WWW-Authenticate": {
-            "schema": {
-              "type": "string"
-            },
-            "description": "认证挑战语法待公共认证设计确认。"
-          }
         }
       },
       "403": {
@@ -3359,12 +3351,21 @@
         }
       },
       "429": {
-        "description": "请求超限；阈值待批准。",
+        "description": "请求超限；匿名只读按IP每分钟60次、已认证只读按账号每分钟120次、写请求按账号每分钟30次。",
         "content": {
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/Error"
             }
+          }
+        },
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "建议客户端等待的秒数。"
           }
         }
       },
@@ -3394,12 +3395,12 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "soff_session",
-        "description": "候选服务端会话，cookie设HttpOnly和Secure；SameSite与期限待批准。"
+        "description": "服务端会话Cookie；HttpOnly、Secure、SameSite=Lax、Path=/；闲置30分钟失效，绝对有效期12小时。"
       }
     }
   },
   "security": [],
-  "x-review-status": "PROPOSED_NOT_PUBLISHED",
+  "x-review-status": "JOINT_BASELINE_CONFIRMED",
   "x-no-business-tests-executed": true,
   "x-publication-protocol": "Immutable published generation plus DB public-policy gate; see architecture/02-consistency-and-failure.md."
 }
