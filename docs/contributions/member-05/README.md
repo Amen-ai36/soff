@@ -14,6 +14,7 @@
 - [提交清单与时间](handoff/提交清单与时间.md)、[修改说明与版本记录](review/修改说明与版本记录.csv)、[AI使用声明](handoff/AI使用声明.md)
 - [交接核查记录](handoff/交接核查记录.md)：检查范围、结果及不能代替人工审批的限制
 - [当前主线集成就绪核验](implementation/20261210-current-integration-readiness.md)：统一构件设计归档的实际复跑结果、已修复路径与未完成边界
+- [一期服务器部署核验](implementation/20261218-phase-1-server-verification.md)：已购 ECS 上 A 组现有阶段一 API 的实际状态、已验证边界与后续部署清单
 
 ## 交接前必须知道
 
