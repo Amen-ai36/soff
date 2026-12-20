@@ -2,6 +2,25 @@
 
 这套脚本服务于已存在的 A 组阶段一 API：应用进程仍由 `softwork-a` 用户运行，数据仍位于 `/var/lib/softwork-a/`。它**不是**容器化、HTTPS、RDS/CSS/OBS 或完整前后端部署方案。
 
+12 月 20 日新增的 A/B 环境巡检和在线备份见 [SPEC-M5-OPS-002](SPEC-M5-OPS-002.md)，实际运行结果与团队访问方法见[环境交付记录](../20261220-environment-handoff.md)。
+
+## A/B 巡检与备份安装（12 月 20 日新增）
+
+在 ECS 以 root 执行；下列文件均取自本目录。备份保存于本机，尚未上传 OBS。
+
+```bash
+install -m 0644 environment_check.py sqlite_backup.py /usr/local/lib/softwork-a/
+install -d -m 0700 /var/backups/soff
+install -m 0644 soff-environment-check.service soff-environment-check.timer \
+  soff-sqlite-backup.service soff-sqlite-backup.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now soff-environment-check.timer soff-sqlite-backup.timer
+systemctl start soff-environment-check.service soff-sqlite-backup.service
+systemctl show soff-environment-check.service soff-sqlite-backup.service -p Result -p ExecMainStatus
+```
+
+三个应用均应已部署，两个运行数据库均须存在；缺失时明确失败。环境巡检默认磁盘剩余至少 2 GiB、可用内存至少 512 MiB。备份目录不自动删除；当前是小型演示库，接 OBS 或数据扩容前需设置容量、保留和异机恢复策略。
+
 ## 本次脚本解决的边界
 
 - `deploy-release.sh`：将一个已准备好的源码目录复制为新的版本目录；切换 `current` 软链接、重启服务、调用本机 `/health`。若新版本不健康，自动恢复旧软链接并再次检查。
