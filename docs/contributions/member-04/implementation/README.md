@@ -1,27 +1,36 @@
-# 成员 4：A 组前端实现候选
+# 成员 4 · A 组前端联调
 
-本目录落实 `SPEC-M4-FRONTEND-001`，承接成员 4 的 UI4 页面、状态和异常设计。实现是 A 组候选，使用浏览器原生 HTML、CSS 和 ES modules，数据全部为明确标记的合成夹具。
+[静态规范](SPEC-M4-FRONTEND-001.md) · [联调规范](integration/SPEC-M4-FRONTEND-002.md) · [实测和交接](integration/verification.md)
 
-## 目录
+## 三种运行方式
 
-- `SPEC-M4-FRONTEND-001.md`：实现范围、约束和验收条件。
-- `frontend/index.html`：应用入口和页面语义骨架。
-- `frontend/src/data.js`：合成夹具和内存模拟数据提供者。
-- `frontend/src/domain.js`：查询、分页、认领校验、隐私过滤和合作关系纯函数。
-- `frontend/src/app.js`：路由、页面渲染、状态迁移和操作处理。
-- `frontend/src/styles.css`：候选视觉令牌、响应式布局和焦点样式。
-- `frontend/test/domain.test.mjs`：无第三方依赖的行为测试。
+| 方式 | 配置 | 数据与用途 |
+|---|---|---|
+| 静态演示 | 仓库默认 `mode: 'mock'` | 浏览器内存中的合成样例，可展示有共同署名的合作关系。刷新会清空修改。 |
+| A 组私有联调 | 发布包生成 `mode: 'http', base: '/api/v1', sandbox: true` | 读取已经运行的 A 组服务。隔离库复用 Service 和 TaskManager，限定合成证明和课程清单。 |
+| 公共接口客户端 | `mode: 'http', base: '/api/v1', sandbox: false` | 对接 main@039dd9e 的同源 API。要求后端已支持会话 Cookie、CSRF 和公开契约，当前未完成全量验收。 |
 
-## 运行
+仓库保留静态模式以兼容成员 5 的制品。发布包只写公开配置，网站不包含账号文件和私钥。HTTP 失败不会自动切换到本地夹具。
 
-```powershell
-cd docs/contributions/member-04/implementation/frontend
-npm test
-python -m http.server 4174
-```
+## 本地复现
 
-打开 `http://localhost:4174/`。页面顶部会持续显示模拟模式提示。可以使用 `#works`、`#scholar/scholar-01`、`#stats`、`#claims`、`#admin/review` 和 `#admin/tasks` 直接进入主要页面。
+在本目录运行 `node --test frontend/test/*.test.mjs` 和 `python -m http.server 4174 --bind 127.0.0.1 --directory frontend`。浏览器打开 http://127.0.0.1:4174/ 。前端无需构建，无新增运行时依赖。
 
-## 事实边界
+使用 Chrome 与仅测试用的 playwright-core 1.66.1，确保 Node 从本目录上级可解析该包。`python integration/check_static.py` 自动启动临时站点，执行 5 项交互回归。联调站通过 SSH 转发到本机 17404 后，执行 `node integration/online.mjs` 做只读走查。脚本的写入路径仅在显式设置 M4_CHECK=yes 并从标准输入提供专用测试账号 JSON 时运行，应使用全新测试库。不要在共享演示库或公共接口上运行写入测试。
 
-认领、门户维护、反馈、审核和采集任务只更新当前浏览器会话内的模拟状态。实现没有新增公共 API、数据库字段、业务状态枚举或依赖版本，也没有把候选创新功能写成已批准功能。
+联调契约抽查使用 Python jsonschema。执行 `python integration/contract.py <从主分支取得的openapi.json路径>`。脚本校验响应结构和检索统计版本，不替代全部公共验收。
+
+## 部署、隔离和回退
+
+`python integration/pack.py <输出文件.tgz>` 从本次 A 分支构建发布包，包含浏览器文件、A 服务和 ETL 模块、SQL、冻结夹具及联调适配器。运行依赖为 Linux、Python 3.10+、systemd、Nginx 和本机 8080 的 A 组后端。部署目录为 `/opt/soff-m4/releases/<版本>`，`/opt/soff-m4/current` 指向生效版本。
+
+1. 将包解压到新版本目录，检查公开夹具清单和 SQL 完整后切换 current。systemd 服务采用独立动态用户和私有状态目录，首启生成两个随机口令。只有本机授权维护者可读取。不要使用服务器登录信息登录网站。
+2. 服务配置见 [soff-m4.service](integration/soff-m4.service)，站点配置见 [nginx.conf](integration/nginx.conf)。适配器只监听回环 18084，Nginx 只监听回环 17404、17443。HTTPS 使用单独的 localhost 证书和私钥，位置见配置。变更 Nginx 前执行语法检查，通过后再平滑重载。
+3. 管理员经 SSH 本地端口转发从 http://localhost:17404/ 访问。仅本地浏览器到本地转发端用 HTTP，跨机器传输由 SSH 加密。Chrome 将 localhost 视为本地可信来源。另在回环 17443 用受指定证书校验的 HTTPS 检查。未开放公网端口。
+4. 回退仅切回已验证的上一版 current，重启 soff-m4，核验检索、统计与原 8080、8081 服务。首次上线如需停用，仅停用 soff-m4 及它自己的站点链接，检查 Nginx 再重载，保留私有状态目录。不要覆盖团队数据库或成员 9 站点。
+
+## 技术边界
+
+- 只读适配使用 /api/v1/works 与 /api/v1/statistics 的 simulated=true 数据，限定同批小样本，超过 100 条拒绝聚合。读取时间用于本次联调观察，不能替代来源发表时间。正式部署应直接接入公共分页、详情、学者和统计服务。
+- 私有联调在 /demo/ 下补充机构名称、审核列表和任务列表。公共模式按编号查审核与任务，审核采用版本控制。演示服务器只收 demo-proof 证明引用。正式凭证上传、扫描、授权下载和删除需服务端及私有 OBS 配合，尚未完成。演示反馈仅登记，不直接改权威成果。
+- 任务使用成员 2 的同一套 ETL 实现但只写独立库。它不会发布到团队 8080 的共享快照。合作关系按规范 ID 和共同成果聚合，属于创新候选。完整生产部署、负载均衡和大规模 API 验收另行核验。

@@ -1,0 +1,27 @@
+[Unit]
+Description=SOFF A member 4 course integration (loopback)
+After=network.target softwork-a.service
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=soff-m4
+StateDirectoryMode=0700
+WorkingDirectory=/opt/soff-m4/current
+Environment=PYTHONPATH=/opt/soff-m4/current
+Environment=M4_STATE=/var/lib/soff-m4
+ExecStart=/usr/bin/python3 -B integration/demo.py
+Restart=on-failure
+RestartSec=4
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateDevices=true
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target

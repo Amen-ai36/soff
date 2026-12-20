@@ -243,12 +243,17 @@ export function createMockProvider() {
     async decideClaim(id, decision) {
       const claim = claims.find((item) => item.id === id)
       if (!claim) throw new Error('申请不可访问')
+      if (!['APPROVED', 'REJECTED'].includes(decision.decision)) throw new Error('审核决定无效')
       if (claim.status !== 'PENDING') {
         const error = new Error('申请已被处理，请刷新权威状态')
         error.code = 'VERSION_CONFLICT'
         throw error
       }
       claim.status = decision.decision
+      if (claim.status === 'APPROVED') {
+        const target = scholars.find(p => p.id === claim.scholarId)
+        if (target) target.claimed = true
+      }
       claim.reason = decision.reason
       return delay(claim)
     },
