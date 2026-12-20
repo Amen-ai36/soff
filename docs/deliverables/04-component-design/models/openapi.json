@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "学术成果分享平台公共 API 基线",
-    "version": "0.2.0-joint-baseline",
+    "version": "0.3.0-joint-baseline",
     "description": "基于成员8接口提案，经成员1、6于2026-12-07共同确认的公共契约基线。公共路由、会话认证、分页、错误语义及关键安全/输入参数均已确认，具体策略见 docs/deliverables/05-implementation/phase-1-joint-baseline.md。当前无后端或性能测试结论。"
   },
   "servers": [
@@ -1655,7 +1655,7 @@
       "post": {
         "operationId": "createCollectionTask",
         "summary": "异步受理采集任务",
-        "description": "成员7协同草案；只接受已审批source_configuration_id，不接受任意URL和凭据。202仅表示受理，Location指向任务进度；规范化公开规模与处理条数不同。",
+        "description": "仅接受已审批source_configuration_id。省略previous_task_id为全新采集；指定时从已停止任务的已提交检查点新建任务，范围、输入或规则不一致返回409。202仅表示受理，Location指向任务进度。",
         "tags": [
           "collection"
         ],
@@ -1808,7 +1808,7 @@
       "post": {
         "operationId": "stopCollectionTask",
         "summary": "异步受理STOP操作意图",
-        "description": "资格/版本检查后保存幂等操作意图，Location指向命令进展。受理不等于已经停止/重试完成；B组新任务/重试规则由成员7确认，不擅自重置旧终态。",
+        "description": "仅PENDING、RUNNING、RETRY_WAIT可停止。校验权限、幂等键与版本，Location指向命令进展，受理不代表停止完成。",
         "tags": [
           "collection"
         ],
@@ -1898,7 +1898,7 @@
       "post": {
         "operationId": "retryCollectionTask",
         "summary": "异步受理RETRY操作意图",
-        "description": "资格/版本检查后保存幂等操作意图，Location指向命令进展。受理不等于已经停止/重试完成；B组新任务/重试规则由成员7确认，不擅自重置旧终态。",
+        "description": "仅FAILED可重试，保持任务ID并增加尝试次数。校验权限、幂等键与版本，Location指向命令进展。STOPPED返回409，应新建任务续跑。",
         "tags": [
           "collection"
         ],
@@ -3084,6 +3084,10 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "previous_task_id": {
+            "description": "可选，仅用于从STOPPED任务续跑，需新request_key。",
+            "allOf": [{ "$ref": "#/components/schemas/Id" }]
+          },
           "source_configuration_id": {
             "$ref": "#/components/schemas/Id"
           },
@@ -3114,7 +3118,7 @@
           },
           "state": {
             "type": "string",
-            "minLength": 1
+            "enum": ["PENDING", "RUNNING", "RETRY_WAIT", "STOPPING", "STOPPED", "FAILED", "SUCCEEDED"]
           },
           "version": {
             "$ref": "#/components/schemas/Version"
@@ -3130,13 +3134,15 @@
           },
           "data_version": {
             "type": "string",
+            "description": "公开快照标识，未发布为null；与任务并发控制号version无关。",
+            "minLength": 1,
             "nullable": true
           },
           "updated_at": {
             "$ref": "#/components/schemas/Time"
           }
         },
-        "description": "数据侧生命周期字符串待统一；处理条数不等于公开成果数。",
+        "description": "生命周期见SPEC-DEPLOY-ETL-001；processed_count为已提交输入条数，不是公开成果数。",
         "required": [
           "task_id",
           "state",
