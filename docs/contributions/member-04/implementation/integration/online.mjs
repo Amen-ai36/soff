@@ -81,7 +81,16 @@ try {
   console.log(
     'PASS live search, page, sort, empty, failure/retry, detail, stats, graph and distinct scholars',
   )
+  await go('published')
+  await wait('h1')
+  assert.equal(await page.locator('h1').innerText(), '已发布的真实成果')
+  await wait('form[data-form=published]')
+  await page.fill('#term', 'course')
+  await click('form[data-form=published] button')
+  await wait('form[data-form=published]')
+  assert.equal(await page.locator('[role=alert]').count(), 0)
   if (auth) {
+    await go(paths[0])
     await click('a[href^="#claim/"]')
     await click('main a[href="#login"]')
     await login('reader')
@@ -112,6 +121,7 @@ try {
     await click('form[data-form=task] button')
     await click('[data-action=reload]')
     await match(/SUCCEEDED/)
+    await match(/独立库检索 6 条 · 类型统计合计 6 条/)
     await shoot('admin')
     await signout()
     await go('login')

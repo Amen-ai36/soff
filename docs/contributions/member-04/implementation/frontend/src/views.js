@@ -79,12 +79,41 @@ export function stats(s) {
       .join('')}</div>`
   )
 }
+// Bound the drawing, but keep all supporting works in the list below.
+function graph(edges, names) {
+  if (!edges.length) return ''
+  const top = [...edges].sort((x, y) => y.weight - x.weight).slice(0, 10)
+  const ids = [...new Set(top.flatMap((e) => [e.a, e.b]))].slice(0, 8)
+  const points = new Map(
+    ids.map((id, i) => {
+      const angle = (i / ids.length) * 2 * Math.PI - Math.PI / 2
+      return [id, { x: 260 + 173 * Math.cos(angle), y: 179 + 139 * Math.sin(angle) }]
+    }),
+  )
+  const lines = top
+    .filter((e) => points.has(e.a) && points.has(e.b))
+    .map((e) => {
+      const u = points.get(e.a),
+        v = points.get(e.b)
+      return `<line x1="${u.x}" y1="${u.y}" x2="${v.x}" y2="${v.y}" stroke="#79adab" stroke-width="${Math.min(10, 2 + Math.sqrt(e.weight))}"><title>共同成果 ${Number(e.weight)} 条</title></line>`
+    })
+    .join('')
+  const nodes = ids
+    .map((id, i) => {
+      const { x, y } = points.get(id)
+      const name = names.get(id) || id
+      return `<a href="#scholar/${enc(id)}" aria-label="打开学者 ${i + 1} ${esc(name)}"><title>${esc(name)}</title><rect x="${x - 62}" y="${y - 20}" width="124" height="40" rx="20" fill="#105c55"/><text x="${x}" y="${y + 6}" font-size="16" text-anchor="middle" fill="white">${i + 1} · ${esc([...name].slice(0, 5).join(''))}</text></a>`
+    })
+    .join('')
+  return `<article class="card graph"><h2>合作网络</h2><p>选取本页共同成果较多的关系，最多展示 8 人。线越粗，共同成果越多。点击姓名进入门户。</p><svg viewBox="0 0 520 358" aria-label="共同署名关系图">${lines}${nodes}</svg></article>`
+}
 export function network(data) {
   const names = new Map(data.nodes.map((n) => [n.id, n.name]))
   const edges = data.edges
   const high = Math.max(1, ...edges.map((e) => e.weight))
   return (
     heading('合作关系探索', `${data.version} · 按共同公开成果计算，点击成果可查看依据。`) +
+    graph(edges, names) +
     (edges.length
       ? `<div class="result-list">${edges
           .map(

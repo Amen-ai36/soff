@@ -159,3 +159,11 @@ main:focus { outline:none; }
   .form-actions { flex-wrap:wrap; }
   .main-content { padding-bottom:36px; }
 }
+.graph svg { display:block; width:100%; max-width:620px; margin:0 auto; }
+.graph a:hover rect, .graph a:focus rect { fill:#163e65; stroke:#d39922; stroke-width:3; }
+.work-section { margin:18px 0; }
+.work-section button { margin-top:12px; }
+@media (max-width:640px) {
+  .graph { padding:12px; }
+  .graph svg text { font-size:18px; }
+}

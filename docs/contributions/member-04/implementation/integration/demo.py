@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import urlsplit, parse_qsl
 from urllib.error import HTTPError
 
-from catalog import Catalog, Problem, require, now, page, digest
+from catalog import upstream, Catalog, Problem, require, now, page, digest
 from service.domain import Service, ServiceError
 from etl.management import TaskManager
 from etl.pipeline import TaskError
@@ -28,10 +28,41 @@ token = lambda: secrets.token_urlsafe(32)
 ident = lambda: secrets.token_hex(12)
 
 
+def load_state():
+    """Migrate once. Never replace a valid SQLite snapshot with an old sidecar."""
+    db = svc.db
+    db.execute(
+        Path(__file__).with_name("004_001_demo_state.sql").read_text(encoding="utf8")
+    )
+    row = db.execute("SELECT payload FROM m4_state WHERE singleton=1").fetchone()
+    if row:
+        data = json.loads(row[0])
+    elif STORE.exists():
+        data = json.loads(STORE.read_text(encoding="utf8"))
+    else:
+        data = {"profiles": {}, "feedback": {}, "keys": {}}
+    required = ("profiles", "feedback", "keys")
+    if not isinstance(data, dict) or any(
+        not isinstance(data.get(k), dict) for k in required
+    ):
+        raise ValueError("演示状态格式异常，请核对原始备份")
+    kept = {k: data[k] for k in required}
+    if not row:
+        db.execute(
+            "INSERT INTO m4_state(singleton,payload) VALUES (1,?)", (json.dumps(kept),)
+        )
+    return kept
+
+
 def save():
-    tmp = STORE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(state), encoding="utf8")
-    tmp.replace(STORE)
+    # Service uses autocommit. SQLite commits the mutations and replay keys together.
+    if (
+        svc.db.execute(
+            "UPDATE m4_state SET payload=? WHERE singleton=1", (json.dumps(state),)
+        ).rowcount
+        != 1
+    ):
+        raise RuntimeError("缺少状态记录")
 
 
 def initialize():
@@ -39,20 +70,37 @@ def initialize():
     os.umask(0o077)
     BASE.mkdir(parents=True, exist_ok=True)
     svc = Service(str(DB))
+    state = load_state()
     manager = TaskManager(str(DB), {"demo": "etl/fixtures/manifest.json"})
-    state = (
-        json.loads(STORE.read_text())
-        if STORE.exists()
-        else dict(profiles={}, feedback={}, claims=[], keys={})
-    )
+    sessions.clear()
+    limits.clear()
     accounts = BASE / "demo-users.json"
     if not accounts.exists():
+        # After a database-only restore there are no plaintext credentials.
+        # Rotate just the two course identities without replacing referenced rows.
         credentials = {
             name: secrets.token_urlsafe(15) for name in ("reader", "reviewer")
         }
-        for name, password in credentials.items():
-            svc.seed_account(name, password, "admin" if name == "reviewer" else "user")
-        accounts.write_text(json.dumps(credentials))
+        svc.db.execute("BEGIN IMMEDIATE")
+        try:
+            for name, password in credentials.items():
+                if not svc.db.execute(
+                    "UPDATE svc_account SET password_hash=? WHERE id=?",
+                    (svc._hash(password), name),
+                ).rowcount:
+                    svc.seed_account(
+                        name, password, "admin" if name == "reviewer" else "user"
+                    )
+                svc.db.execute(
+                    "UPDATE svc_session SET revoked=1 WHERE account_id=?", (name,)
+                )
+            svc.db.commit()
+        except Exception:
+            svc.db.rollback()
+            raise
+        tmp = accounts.with_suffix(".tmp")
+        tmp.write_text(json.dumps(credentials))
+        tmp.replace(accounts)
 
 
 def view_claim(row):
@@ -87,18 +135,44 @@ def view_task(t):
 
 
 def claim_rows(s):
-    return [
-        svc.claim(i, s["token"])
-        for i, owner in state["claims"]
-        if owner == s["user"] or s["admin"]
-    ]
+    # Only the isolated copy of the A service is used. Keep authorization in Service.
+    principal = svc.principal(s["token"])
+    rows = svc.db.execute(
+        "SELECT id FROM svc_claim WHERE account_id=? OR ? ORDER BY rowid DESC",
+        (principal["id"], principal["role"] == "admin"),
+    )
+    return [svc.claim(row[0], s["token"]) for row in rows]
 
 
 def owner(sid):
-    return state.get("grants", {}).get(sid)
+    row = svc.db.execute(
+        "SELECT account_id FROM svc_grant WHERE portal_id=?", (sid,)
+    ).fetchone()
+    return row[0] if row else None
 
 
 def read(p, q, s):
+    if p == ["demo", "published"]:
+        term = q.get("q", "")
+        n = int(q.get("page", 1))
+        require(1 <= n <= 1000000 and len(term) <= 200)
+        data = upstream(
+            "works", {"q": term, "page": n, "page_size": 10}, simulated=False
+        )
+        require(all(r.get("is_simulated") is False for r in data["items"]), 503)
+        return dict(
+            total=data["total"],
+            items=[
+                dict(
+                    title=r.get("title"),
+                    type=r["type"],
+                    source=r.get("source_id"),
+                    year=r.get("year"),
+                    doi=r.get("doi"),
+                )
+                for r in data["items"]
+            ],
+        )
     if p == ["demo", "institutions"]:
         return Catalog().names
     if p[0] in ("works", "scholars", "statistics"):
@@ -126,7 +200,13 @@ def read(p, q, s):
                         for r in c.works
                         if sid in r["scholar_ids"] and r["type"] == kind
                     ]
-                    return {**page(rows, q), **c.meta(kind, q)}
+                    return {
+                        **page(rows, q),
+                        **c.meta(
+                            kind,
+                            {key: val for key, val in q.items() if key != "category"},
+                        ),
+                    }
 
                 if len(p) == 4 and p[3] == "works":
                     return category(q["category"])
@@ -153,6 +233,26 @@ def read(p, q, s):
     require(s["admin"], 403)
     if p == ["demo", "reviews"]:
         return dict(items=[view_claim(r) for r in claim_rows(s)])
+    if p == ["demo", "snapshot"]:
+        snapshot = svc.catalog.read("demo", simulated=True)
+        if snapshot is None:
+            return {"ready": False}
+        result = svc.search(simulated=True, page_size=5)
+        stats = svc.statistics(simulated=True)
+        after = svc.catalog.read("demo", simulated=True)
+        require(
+            after
+            and snapshot.id == after.id
+            and result["total"] == sum(stats["by_type"].values()),
+            409,
+        )
+        return dict(
+            ready=True,
+            version=snapshot.id,
+            total=result["total"],
+            count=sum(stats["by_type"].values()),
+            titles=[r.get("title") or "无标题" for r in result["items"]],
+        )
     if p == ["demo", "tasks"]:
         return dict(items=[view_task(t) for t in manager.list()["items"]])
     if len(p) == 3 and p[:2] == ["admin", "collection-tasks"]:
@@ -191,7 +291,6 @@ def write(p, b, s, method):
         require(sid in Catalog().people and b["evidence_refs"] == ["demo-proof"])
         require(not owner(sid), 409)
         r = svc.create_claim(s["token"], sid, "demo-proof", "课程演示认领")
-        state["claims"].append([r["id"], user])
         return 201, view_claim(r)
     if p == ["governance-requests"]:
         w = Catalog().by_id.get(b["work_id"])
@@ -214,8 +313,6 @@ def write(p, b, s, method):
         require(row["account_id"] != user, 403)
         require(row["version"] == b["expected_version"], 409)
         r = svc.decide_claim(s["token"], p[2], b["decision"], b["reason"])
-        if r["status"] == "APPROVED":
-            state.setdefault("grants", {})[r["portal_id"]] = r["account_id"]
         return 200, view_claim(r)
     if p == ["admin", "collection-tasks"]:
         require(
@@ -250,6 +347,28 @@ def write(p, b, s, method):
             updated_at=now(),
         )
     raise Problem(404, "未提供该接口")
+
+
+def persist(p, b, s, method, stamp):
+    global state
+    try:
+        cache = state["keys"]
+        for key in list(cache):
+            if stamp - cache[key][0] > 86400:
+                del cache[key]
+        key = json.dumps([s["user"], method, p, b["request_key"]])
+        if key in cache:
+            _, prev, result = cache[key]
+            require(prev == digest(b), 409)
+            return result
+        result = write(p, b, s, method)
+        cache[key] = [stamp, digest(b), result]
+        save()
+        return result
+    except Exception:
+        # Discard dirty in-memory changes on validation, disk or serialization failure.
+        state = load_state()
+        raise
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -328,19 +447,7 @@ class Handler(BaseHTTPRequestHandler):
         require(s["user"], 401)
         k = b["request_key"]
         require(isinstance(k, str) and 1 <= len(k) <= 128)
-        cache = state["keys"]
-        for key in list(cache):
-            if stamp - cache[key][0] > 86400:
-                del cache[key]
-        key = json.dumps([s["user"], method, p, k])
-        if key in cache:
-            _, prev, result = cache[key]
-            require(prev == digest(b), 409)
-            return result
-        result = write(p, b, s, method)
-        cache[key] = [stamp, digest(b), result]
-        save()
-        return result
+        return persist(p, b, s, method, stamp)
 
     def handle_api(self):
         self.sid = ""

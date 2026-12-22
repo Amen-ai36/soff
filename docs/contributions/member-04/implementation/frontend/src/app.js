@@ -32,7 +32,8 @@ let session = null,
   people = false,
   submitting = false
 let query = { ...normalizeQuery(), sort: 'relevance' }
-let context = ''
+let context = '',
+  publicationQuery = ''
 const action = (key, text) => `<button type="button" data-action="${key}">${text}</button>`
 const primary = (text) => `<button class="primary">${text}</button>`
 const form = (name, body, attrs = '') =>
@@ -55,12 +56,13 @@ function shell(content) {
     ['stats', '统计'],
     ['collab', '合作探索'],
   ]
+  if (config.sandbox) nav.push(['published', '真实成果'])
   if (session) nav.push(['claims', '我的认领'])
   if (authenticated()) nav.push(['admin/review', '审核'], ['admin/tasks', '采集任务'])
   app.innerHTML = `<header class="site-header"><div class="container header-inner">
     <a class="brand" href="#home">学术成果分享平台</a><nav class="nav-links" aria-label="主导航">${nav.map(([url, name]) => `<a href="#${url}" ${route() === url ? 'aria-current="page"' : ''}>${name}</a>`).join('')}</nav>
     <div class="session-actions">${session ? `<span class="session-name">${esc(session.displayName)}</span>` + action('logout', '退出') : link('login', '登录')}</div></div></header>
-    <div class="simulation-banner">${mock ? '本地模拟演示 · 数据只在本页保留' : config.sandbox ? 'A 组联调 · 课程模拟数据 · 请勿输入真实材料' : '在线服务 · 公开数据以来源标记为准'}</div>
+    <div class="simulation-banner">${mock ? '本地模拟演示 · 数据只在本页保留' : config.sandbox ? (route().split('/')[0] === 'published' ? 'A 组联调 · 只读真实成果' : 'A 组联调 · 课程模拟数据 · 请勿输入真实材料') : '在线服务 · 公开数据以来源标记为准'}</div>
     <main class="container main-content" tabindex="-1" id="main"><div id="notice"></div>${content}</main>`
   document.title = (app.querySelector('h1')?.textContent || '首页') + ' · 学术成果分享平台'
 }
@@ -107,6 +109,10 @@ async function page(name, id) {
       if (route() === name && q.page === query.page) context = r.context
       return top + results(r, people)
     } catch (e) {
+      if (e.status === 409) {
+        context = ''
+        query.page = 1
+      }
       return top + failure(e)
     }
   }
@@ -123,13 +129,35 @@ async function page(name, id) {
       ${link('feedback/' + enc(id), '提交纠错')} ${link('works', '返回成果')}</article><aside><h2>署名学者</h2>${authors.filter(Boolean).map(person).join('') || empty('暂无可核对的学者信息。')}</aside></div>`
     )
   }
+  if (name === 'published' && config.sandbox) {
+    const current = Math.max(1, Number.parseInt(id, 10) || 1)
+    const data = await provider.published(current, publicationQuery)
+    return (
+      heading('已发布的真实成果', 'A 组后端公开记录，和课程模拟数据分开统计。') +
+      form(
+        'published',
+        input('term', '成果关键词', publicationQuery, 'maxlength="200"') + primary('搜索'),
+      ) +
+      (data.total
+        ? `<p>共 ${Number(data.total)} 条 · 第 ${current} 页</p>` +
+          data.items
+            .map(
+              (w) =>
+                `<article class="result-card"><h2>${esc(w.title)}</h2><p>${label(w.type)} · ${label(w.year, '年份未知')} · ${label(w.source)}</p><p>${label(w.doi, '无 DOI')}</p></article>`,
+            )
+            .join('') +
+          (current > 1 ? link('published/' + (current - 1), '上一页') : '') +
+          (data.total > current * 10 ? link('published/' + (current + 1), '下一页') : '')
+        : empty(publicationQuery ? '没有匹配的真实成果。' : '后端当前没有已发布的真实成果。'))
+    )
+  }
   if (name === 'scholar') {
     const p = await provider.portal(id)
     return (
       heading(p.name, [p.institution, p.field].filter(Boolean).join(' · ')) +
-      `<div class="two-columns"><article><h2>已展示 ${p.rows.length} / ${p.total} 条公开成果</h2>${p.rows.map(card).join('') || empty('暂无成果')}</article>
+      `<div class="two-columns"><article><h2>已展示 ${p.rows.length} / ${p.total} 条公开成果</h2>${p.sections ? p.sections.map((s) => `<section class="work-section"><h3>${s.label} · ${Number(s.total)}</h3>${s.items.map(card).join('')}${s.total > s.items.length ? `<button data-action="more" data-id="${esc(id)}" data-context="${esc(s.context)}" data-version="${esc(s.version)}" data-category="${s.category}" data-page="1" data-total="${Number(s.total)}">加载更多${s.label}</button>` : ''}</section>`).join('') : p.rows.map(card).join('') || empty('暂无成果')}</article>
       <aside class="card"><h2>学者简介</h2><p>${label(p.bio)}</p><details><summary>学者编号</summary>${esc(id)}</details>${p.claimed ? '<p>已认领</p>' : link('claim/' + enc(id), '申请认领')}
-      ${session ? link('maintain/' + enc(id), '维护门户') : ''} ${link('collab', '合作探索')}</aside></div>`
+      ${session && (mock || p.claimed) ? link('maintain/' + enc(id), '维护门户') : ''} ${link('collab', '合作探索')}</aside></div>`
     )
   }
   if (name === 'login') return loginView()
@@ -148,7 +176,10 @@ async function page(name, id) {
       ) +
         (mock
           ? area('relation', '关系说明（至少 8 个字）')
-          : input('evidence', '证明编号', demo ? 'demo-proof' : '', 'required maxlength="64"')) +
+          : demo
+            ? input('evidence', '模拟证明编号', 'demo-proof', 'readonly')
+            : '<label>上传私有证明（PDF、JPEG、PNG，不超过 10 MiB）<input type="file" name="proof" accept="application/pdf,image/jpeg,image/png"></label><p>也可以直接填写已核验的证明编号。文件将提交给平台审核。</p>' +
+              input('evidence', '证明编号', '', 'maxlength="64" autocomplete="off"')) +
         primary('提交申请'),
     )
   }
@@ -214,11 +245,15 @@ async function page(name, id) {
   }
   if (id === 'tasks') {
     const rows = await provider.listTasks(lookup.tasks)
+    const snapshot = config.sandbox ? await provider.snapshot() : null
     return (
       heading('采集任务', '创建后刷新查看进度。') +
       (demo ? '' : find) +
       form('task', input('source', '清单编号', demo ? 'demo' : '') + primary('创建采集任务')) +
       action('reload', '刷新状态') +
+      (snapshot?.ready
+        ? `<article class="card"><h2>本次发布结果</h2><p>独立库检索 ${Number(snapshot.total)} 条 · 类型统计合计 ${Number(snapshot.count)} 条</p><p>${esc(snapshot.titles.join('、'))}</p><small>快照 ${esc(snapshot.version)} · 不影响团队数据</small></article>`
+        : '') +
       rows
         .map(
           (
@@ -242,6 +277,10 @@ async function render() {
   try {
     body = await page(...url.split('/').map(decodeURIComponent))
   } catch (e) {
+    if (e.status === 401 && gate.isCurrent(token) && route() === url) {
+      session = null
+      returnTo = url
+    }
     body = failure(e)
   }
   if (!gate.isCurrent(token) || route() !== url) return
@@ -258,6 +297,9 @@ async function submit(f, button) {
   const id = decodeURIComponent(route().split('/')[1] || '')
   const version = Number(f.dataset.version)
   switch (f.dataset.form) {
+    case 'published':
+      publicationQuery = v.term.trim()
+      return go('published/1')
     case 'search':
       if ([...v.keyword.normalize('NFKC')].length > 200) throw Error('关键词最多 200 个字符。')
       context = ''
@@ -278,6 +320,20 @@ async function submit(f, button) {
       if (mock) {
         const check = validateClaim(v)
         if (!check.ok) throw Error(check.message)
+      }
+      if (!demo) {
+        if (v.proof?.name) {
+          message('正在上传私有证明…')
+          const meta = await provider.upload(v.proof)
+          v.evidence = meta.evidence_id
+          f.elements.proof.value = ''
+          f.elements.evidence.value = v.evidence
+          if (!meta.valid) {
+            message('材料已登记，请稍后再次点击提交，系统将复查校验结果。')
+            return
+          }
+        }
+        if (!v.evidence.trim()) throw Error('请选择文件或填写已核验的证明编号。')
       }
       await provider.createClaim({ ...v, scholarId: id })
       return go('claims')
@@ -310,6 +366,16 @@ async function submit(f, button) {
 }
 async function click(b) {
   const k = b.dataset.action
+  if (k === 'more') {
+    const { id, category, context, version, total } = b.dataset
+    const next = Number(b.dataset.page) + 1
+    const rows = await provider.portalPage(id, category, next, context, version)
+    if (!b.isConnected) return
+    b.insertAdjacentHTML('beforebegin', rows.map(card).join(''))
+    b.dataset.page = String(next)
+    if (!rows.length || b.parentElement.querySelectorAll('.result-card').length >= Number(total)) b.remove()
+    return
+  }
   if (k === 'logout') {
     await provider.logout()
     session = null

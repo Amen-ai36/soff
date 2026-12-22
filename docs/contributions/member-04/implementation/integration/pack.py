@@ -21,6 +21,7 @@ with tempfile.TemporaryDirectory() as tmp:
         "frontend/index.html",
         "frontend/styles.css",
         "integration/demo.py",
+        "integration/004_001_demo_state.sql",
         "integration/catalog.py",
         "integration/nginx.conf",
         "integration/soff-m4.service",

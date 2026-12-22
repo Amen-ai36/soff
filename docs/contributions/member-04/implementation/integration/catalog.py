@@ -28,8 +28,10 @@ def require(ok, status=400, msg="请检查输入。"):
         raise Problem(status, msg)
 
 
-def upstream(path, params):
-    query = urllib.parse.urlencode(dict(params, simulated="true"))
+def upstream(path, params, *, simulated=True):
+    query = urllib.parse.urlencode(
+        dict(params, simulated="true" if simulated else "false")
+    )
     with urllib.request.urlopen(
         "http://127.0.0.1:8080/api/v1/" + path + "?" + query, timeout=4
     ) as response:

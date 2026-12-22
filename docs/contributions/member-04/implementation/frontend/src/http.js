@@ -156,9 +156,11 @@ export function createHttpProvider(config) {
     searchPeople: (q) => search(q, true),
     getWork: async (id) => work(await get('/works/' + checkPath(id))),
     getScholar: async (id) => scholar(await get('/scholars/' + checkPath(id))),
+    published: (page, q) => get('/demo/published?' + new URLSearchParams({ page, q })),
+    snapshot: () => get('/demo/snapshot'),
     async portal(id) {
       const path = '/scholars/' + checkPath(id) + '/portal'
-      const p = await get(path + '?page_size=100')
+      const p = await get(path + '?page_size=5')
       const pages = Object.entries(types).map(([k]) => p[k])
       return {
         ...scholar(p.scholar),
@@ -167,8 +169,24 @@ export function createHttpProvider(config) {
         claimed: p.is_claimed,
         version: p.version,
         rows: pages.flatMap((r) => r.items.map(work)),
+        sections: Object.keys(types).map((k) => ({
+          category: k,
+          label: types[k],
+          items: p[k].items.map(work),
+          total: p[k].total,
+          page: p[k].page,
+          size: p[k].page_size,
+          context: p[k].query_context,
+          version: p[k].data_version,
+        })),
         total: pages.reduce((n, r) => n + r.total, 0),
       }
+    },
+    async portalPage(id, category, page, context, version) {
+      const params = new URLSearchParams({ category, page, page_size: 5, query_context: context })
+      const result = await get('/scholars/' + checkPath(id) + '/portal/works?' + params)
+      if (result.data_version !== version) throw Error('数据已更新，请刷新门户。')
+      return result.items.map(work)
     },
     async getStats() {
       const sets = await Promise.all(
@@ -214,14 +232,42 @@ export function createHttpProvider(config) {
     login: async (input) =>
       session(await post('/auth/session', { username: input.username, password: input.password })),
     logout: () => request('/auth/session', 'DELETE'),
+    async upload(file) {
+      if (config.sandbox) throw Error('演示环境不接受真实文件。')
+      if (
+        !['application/pdf', 'image/jpeg', 'image/png'].includes(file?.type) ||
+        !file.size ||
+        file.size > 10 * 1024 * 1024
+      )
+        throw Error('请选择非空 PDF、JPEG 或 PNG，单份不超过 10 MiB。')
+      const body = new FormData()
+      body.append('file', file)
+      body.append('request_key', key())
+      const meta = await post('/private/evidence', body)
+      if (!meta.evidence_id) throw Error('服务未返回材料编号。')
+      return meta
+    },
     async createClaim({ scholarId, evidence }) {
+      if (!config.sandbox) {
+        const meta = await get('/private/evidence/' + checkPath(evidence))
+        if (meta.evidence_id !== evidence || meta.valid !== true)
+          throw Error(
+            meta.failure_reason ? '材料校验失败，请重新选择文件。' : '材料尚未通过校验，请稍后重试。',
+          )
+      }
       return claim(
         await post('/claims', { scholar_id: scholarId, evidence_refs: [evidence], request_key: key() }),
       )
     },
     async listClaims() {
-      const r = await get('/me/claims?page_size=100')
-      return r.items.map(claim)
+      const rows = []
+      for (let page = 1; ; page++) {
+        const r = await get('/me/claims?page_size=100&page=' + page)
+        if (r.page !== page || (!r.items.length && rows.length < r.total))
+          throw Error('申请列表已变化，请刷新。')
+        rows.push(...r.items.map(claim))
+        if (rows.length >= r.total) return rows
+      }
     },
     async listReviewClaims(id) {
       if (id) return [claim(await get('/claims/' + checkPath(id)))]
