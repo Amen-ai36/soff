@@ -158,8 +158,8 @@ def frontend_http():
 
 
 def package(out):
-    files = [*sorted((ROOT / 'etl').rglob('*.py')), ROOT / 'etl/001_local_etl.sql',
-             ROOT / 'etl/README.md', *sorted((ROOT / 'etl/fixtures').glob('*')),
+    files = [*sorted((ROOT / 'etl').rglob('*.py')), *sorted((ROOT / 'etl').glob('*.sql')),
+             ROOT / 'etl/README.md', ROOT / 'etl/development-a.env.example', *sorted((ROOT / 'etl/fixtures').glob('*')),
              *sorted(p for p in FRONTEND.rglob('*') if p.is_file() and 'test' not in p.relative_to(FRONTEND).parts)]
     files = [p for p in files if '__pycache__' not in p.parts]
     checksums = {}

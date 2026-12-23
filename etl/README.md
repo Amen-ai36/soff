@@ -1,5 +1,7 @@
 # A 组数据采集与 ETL 本地实现
 
+[A 组云部署与联调记录](../docs/contributions/member-02/deployment/README.md) · [开发环境变量示例](development-a.env.example)
+
 成员 2 · §5.6 功能实现 · 2026-11-26
 
 从冻结 JSONL 和人工 CSV 导入论文、专利、项目和获奖记录。SQLite 保存批次检查点、来源证据、治理问题及规范成果快照。命令行可创建、执行、停止、恢复采集任务，查询质量报告及预览当前快照。

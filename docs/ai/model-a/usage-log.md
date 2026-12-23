@@ -1,5 +1,12 @@
 # 模型 A 使用记录
 
+## 2026-12-23 · 成员 2 部署与采集联调
+
+- 使用 Codex（GPT-6）按组长部署分工完成成员 2 的 A 组工作。以 `main@09e82c1` 的 SPEC-DEPLOY-ETL-001 为依据，从 `a@4e2d054` 创建 `member-02/deployment-etl-20261223`。
+- `etl/deployment.py` 与 `002_deployment.sql` 适配停止、续跑、重试及请求幂等。`etl/cloud.py` 与 `003_postgres.sql` 提供冻结输入核验、OBS 归档及 RDS/CSS 发布入口。配置样例不含凭据。`scripts/verify_a.py` 将迁移与配置样例纳入候选包。
+- 执行 `python -B scripts/verify_a.py`、ECS 上的 28 项 ETL 测试、`etl.cloud check` 和 `archive`。实测输入 8 条、有效 7 条、唯一成果 6 条。OBS 成功写入 12 个归档对象，单独探测的回读与删除被拒绝。PostgreSQL 事务仅在本地 PGlite 验证，CSS 以模拟响应测试，未切换线上版本。
+- [执行记录、容量测试与接入条件](../../contributions/member-02/deployment/README.md)列出复现命令和范围。统一输入计数口径与云端权限由项目负责人协调。
+
 ## 2026-12-07 · 成员 2 实现交接与百万条恢复
 
 - 模型为 Codex（GPT-6）。用户要求补齐成员 2 的实现交付，按 DATA-001、002、005、006 和 [SPEC-M2-ETL-HANDOFF-001](../../contributions/member-02/component-design/SPEC-M2-ETL-HANDOFF-001.md) 完成来源接入、管理接口、索引读取端口和恢复实测。
