@@ -78,11 +78,11 @@ export function createRealProvider(config) {
     updateProfile: async (id, input) => request('/portals/' + encodeURIComponent(id) + '/profile', { method: 'POST', body: JSON.stringify({ biography: input.bio, interests: input.field.split(/[,，、]/).filter(Boolean), expected_version: input.version }), headers: { 'Content-Type': 'application/json' } }),
     submitFeedback: unsupported,
     listTasks: async (id) => {
-      const path = id ? '/internal/etl/tasks/' + encodeURIComponent(id) : '/internal/etl/tasks?limit=100'
+      const path = id ? '/admin/collection-tasks/' + encodeURIComponent(id) : '/admin/collection-tasks?limit=100'
       const result = await request(path)
       return id ? [result] : result.items
     },
-    createTask: async (source) => request('/internal/etl/tasks', { method: 'POST', body: JSON.stringify({ manifest_id: source, idempotency_key: crypto.randomUUID() }), headers: { 'Content-Type': 'application/json' } }),
-    updateTask: async (id, action) => request('/internal/etl/tasks/' + encodeURIComponent(id) + '/' + action, { method: 'POST' }),
+    createTask: async (source) => request('/admin/collection-tasks', { method: 'POST', body: JSON.stringify({ manifest_id: source, idempotency_key: crypto.randomUUID() }), headers: { 'Content-Type': 'application/json' } }),
+    updateTask: async (id, action) => request('/admin/collection-tasks/' + encodeURIComponent(id) + '/' + action, { method: 'POST' }),
   }
 }

@@ -34,6 +34,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlparse(self.path)
+        if parsed.path.startswith("/api/v1/admin/collection-tasks"):
+            self.path = self.path.replace("/api/v1/admin/collection-tasks", "/internal/etl/tasks", 1)
+            return handle_etl_admin(self)
         if is_etl_admin_path(parsed.path):
             return handle_etl_admin(self)
         query = parse_qs(parsed.query)
@@ -68,6 +71,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
+        if path.startswith("/api/v1/admin/collection-tasks"):
+            self.path = self.path.replace("/api/v1/admin/collection-tasks", "/internal/etl/tasks", 1)
+            return handle_etl_admin(self)
         if is_etl_admin_path(path):
             return handle_etl_admin(self)
         try:
