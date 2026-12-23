@@ -1,4 +1,5 @@
 import hashlib
+import json
 import math
 import secrets
 import sqlite3
@@ -57,6 +58,10 @@ class Service:
         CREATE TABLE IF NOT EXISTS svc_grant(
           portal_id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES svc_account,
           claim_id TEXT NOT NULL UNIQUE REFERENCES svc_claim);
+        CREATE TABLE IF NOT EXISTS svc_portal(
+          portal_id TEXT PRIMARY KEY, account_id TEXT NOT NULL UNIQUE REFERENCES svc_account,
+          biography TEXT NOT NULL DEFAULT '', interests_json TEXT NOT NULL DEFAULT '[]',
+          version INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL);
         """)
 
     def close(self):
@@ -193,6 +198,8 @@ class Service:
         principal = self.principal(token)
         if not all(str(value or "").strip() for value in (portal_id, evidence_ref, statement)):
             raise ServiceError("INVALID_INPUT", "认领字段不能为空")
+        self.db.execute("INSERT OR IGNORE INTO svc_portal(portal_id,account_id,updated_at) VALUES(?,?,?)",
+                        (portal_id, principal["id"], now()))
         claim_id = secrets.token_hex(12)
         try:
             self.db.execute("INSERT INTO svc_claim VALUES(?,?,?,?,?,'PENDING',1,NULL,?)",
@@ -200,6 +207,34 @@ class Service:
         except sqlite3.IntegrityError:
             raise ServiceError("CONFLICT", "同一用户已有待审申请")
         return self.claim(claim_id, token)
+
+    def list_claims(self, token, *, admin=False):
+        principal = self.principal(token)
+        query = "SELECT * FROM svc_claim"
+        args = ()
+        if not admin or principal["role"] != "admin":
+            query += " WHERE account_id=?"
+            args = (principal["id"],)
+        return [dict(row) for row in self.db.execute(query + " ORDER BY created_at DESC", args)]
+
+    def portal(self, portal_id):
+        row = self.db.execute("SELECT * FROM svc_portal WHERE portal_id=?", (portal_id,)).fetchone()
+        if row is None:
+            raise ServiceError("NOT_FOUND", "门户不存在")
+        value = dict(row)
+        value["interests"] = json.loads(value.pop("interests_json"))
+        return value
+
+    def update_portal(self, token, portal_id, biography, interests, version):
+        principal = self.principal(token)
+        row = self.db.execute("SELECT * FROM svc_portal WHERE portal_id=?", (portal_id,)).fetchone()
+        if row is None or row["account_id"] != principal["id"]:
+            raise ServiceError("FORBIDDEN", "没有门户维护权限")
+        if version is not None and int(version) != row["version"]:
+            raise ServiceError("CONFLICT", "门户版本已变化")
+        self.db.execute("UPDATE svc_portal SET biography=?,interests_json=?,version=version+1,updated_at=? WHERE portal_id=?",
+                        (str(biography or ""), json.dumps(list(interests or []), ensure_ascii=False), now(), portal_id))
+        return self.portal(portal_id)
 
     def claim(self, claim_id, token):
         principal = self.principal(token)

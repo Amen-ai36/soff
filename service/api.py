@@ -52,6 +52,14 @@ class Handler(BaseHTTPRequestHandler):
                     work_id, scope=query.get("scope", ["demo"])[0], simulated=query.get("simulated", ["true"])[0].lower() == "true"))
             if parsed.path == "/api/v1/statistics":
                 return self._send(200, self.service.statistics(scope=query.get("scope", ["demo"])[0], simulated=query.get("simulated", ["true"])[0].lower() == "true"))
+            if parsed.path == "/api/v1/me/claims":
+                return self._send(200, {"items": self.service.list_claims(self._token()), "total": len(self.service.list_claims(self._token()))})
+            if parsed.path.startswith("/api/v1/claims/"):
+                return self._send(200, self.service.claim(parsed.path.rsplit("/", 1)[1], self._token()))
+            if parsed.path.startswith("/api/v1/portals/"):
+                return self._send(200, self.service.portal(parsed.path.split("/")[4]))
+            if parsed.path == "/api/v1/statistics/cooperations":
+                return self._send(200, {"data_version": "empty", "next_cursor": "", "nodes": [], "edges": []})
             raise ServiceError("NOT_FOUND", "资源不存在")
         except ServiceError as exc:
             return self._send({"UNAUTHENTICATED": 401, "FORBIDDEN": 403, "NOT_FOUND": 404,
@@ -69,6 +77,15 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/v1/sessions/logout":
                 self.service.logout(self._token())
                 return self._send(204, {})
+            if path == "/api/v1/claims":
+                return self._send(201, self.service.create_claim(self._token(), body.get("portal_id") or body.get("scholar_id"),
+                    body.get("evidence_ref") or (body.get("evidence_refs") or [None])[0], body.get("statement", "本人申请公开门户")))
+            if path.startswith("/api/v1/admin/claims/") and path.endswith("/reviews"):
+                claim_id = path.split("/")[4]
+                return self._send(200, self.service.decide_claim(self._token(), claim_id, body.get("decision"), body.get("reason", "")))
+            if path.startswith("/api/v1/portals/") and path.endswith("/profile"):
+                portal_id = path.split("/")[4]
+                return self._send(200, self.service.update_portal(self._token(), portal_id, body.get("biography"), body.get("interests"), body.get("expected_version")))
             if self.path == "/api/v1/claims":
                 result = self.service.create_claim(self._token(), body.get("portal_id"), body.get("evidence_ref"), body.get("statement"))
                 return self._send(201, result)

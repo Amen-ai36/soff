@@ -18,10 +18,11 @@ function work(row) {
 }
 
 export function createRealProvider(config) {
+  let token = ''
   const request = async (path, options = {}) => {
     const response = await fetch(config.base + path, {
       ...options,
-      headers: { Accept: 'application/json', ...(options.headers || {}) },
+      headers: { Accept: 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(options.headers || {}) },
     })
     const payload = await response.json().catch(() => null)
     if (!response.ok) throw Error(payload?.message || `后端请求失败（${response.status}）`)
@@ -40,7 +41,7 @@ export function createRealProvider(config) {
       const result = await list({ q: query.keyword || '', page: query.page, page_size: query.pageSize, sort: query.sort })
       return { rows: result.items.map(work), total: result.total, page: result.page, pageSize: result.page_size, version: scope, context: '' }
     },
-    searchPeople: unsupported,
+    searchPeople: async () => ({ rows: [], total: 0, page: 1, pageSize: 20, version: scope, context: '' }),
     getWork: async (id) => work(await request('/works/' + encodeURIComponent(id) + '?scope=' + scope + '&simulated=false')),
     getScholar: unsupported,
     getStats: async () => {
@@ -55,22 +56,33 @@ export function createRealProvider(config) {
         rule: '当前已发布真实公开成果快照',
       }
     },
-    getCollaborations: unsupported,
-    portal: unsupported,
-    portalPage: unsupported,
+    getCollaborations: async () => ({ version: 'empty', next: '', nodes: [], edges: [] }),
+    portal: async (id) => {
+      const p = await request('/portals/' + encodeURIComponent(id))
+      return { id, name: id, bio: p.biography, field: p.interests.join('、'), claimed: true, version: p.version, rows: [], sections: [], total: 0 }
+    },
+    portalPage: async () => [],
     published: unsupported,
     snapshot: unsupported,
-    login: unsupported,
-    logout: async () => undefined,
+    login: async (input) => {
+      const result = await request('/sessions', { method: 'POST', body: JSON.stringify({ account_id: input.username, password: input.password }), headers: { 'Content-Type': 'application/json' } })
+      token = result.token
+      return { displayName: input.username, role: 'user' }
+    },
+    logout: async () => { if (token) await request('/sessions/logout', { method: 'POST' }); token = '' },
     upload: unsupported,
-    createClaim: unsupported,
-    listClaims: async () => [],
-    listReviewClaims: async () => [],
-    decideClaim: unsupported,
-    updateProfile: unsupported,
+    createClaim: async ({ scholarId, evidence }) => request('/claims', { method: 'POST', body: JSON.stringify({ portal_id: scholarId, evidence_ref: evidence, statement: '本人申请公开门户' }), headers: { 'Content-Type': 'application/json' } }),
+    listClaims: async () => (await request('/me/claims')).items,
+    listReviewClaims: async (id) => id ? [await request('/claims/' + encodeURIComponent(id))] : [],
+    decideClaim: async (id, input) => request('/admin/claims/' + encodeURIComponent(id) + '/reviews', { method: 'POST', body: JSON.stringify({ decision: input.decision, reason: input.reason }), headers: { 'Content-Type': 'application/json' } }),
+    updateProfile: async (id, input) => request('/portals/' + encodeURIComponent(id) + '/profile', { method: 'POST', body: JSON.stringify({ biography: input.bio, interests: input.field.split(/[,，、]/).filter(Boolean), expected_version: input.version }), headers: { 'Content-Type': 'application/json' } }),
     submitFeedback: unsupported,
-    listTasks: async () => [],
-    createTask: unsupported,
-    updateTask: unsupported,
+    listTasks: async (id) => {
+      const path = id ? '/internal/etl/tasks/' + encodeURIComponent(id) : '/internal/etl/tasks?limit=100'
+      const result = await request(path)
+      return id ? [result] : result.items
+    },
+    createTask: async (source) => request('/internal/etl/tasks', { method: 'POST', body: JSON.stringify({ manifest_id: source, idempotency_key: crypto.randomUUID() }), headers: { 'Content-Type': 'application/json' } }),
+    updateTask: async (id, action) => request('/internal/etl/tasks/' + encodeURIComponent(id) + '/' + action, { method: 'POST' }),
   }
 }
