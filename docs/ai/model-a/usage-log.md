@@ -137,3 +137,9 @@
 - 根据组长反馈补做真实证据。使用 ECS 上的 `etl.openalex` 访问 OpenAlex 公共 API，限制 3 条并保存 manifest 与 JSONL 哈希。
 - 真实导入任务在 ECS 成功完成，`real_public_count=3`、`simulated_count=0`、失败数为 0。远端 API 的健康、检索、详情、统计和未登录认领边界均已复核。
 - 新增 `docs/contributions/member-03/implementation/real-backend-integration-evidence.md`。前端成员四的 Cookie/CSRF 公共客户端与成员三 Bearer 候选接口仍有契约差异，记录明确保留该联调缺口，没有把页面模拟模式写成完成。
+
+## 2026-12-23 · M3-REAL-RECHECK-07
+
+- 复核发现真实 OpenAlex 数据先前只在 `/tmp` 独立数据库，在线服务和前端仍主要使用模拟路径，原记录不能证明完整联调。
+- 修正服务 API 支持显式 `scope`，将 3 条真实 OpenAlex 论文导入 ECS 正在服务的 `/var/lib/softwork-a/soff.sqlite3` 的 `openalex-sample` 范围。
+- 前端新增 `real.js` 并将核心成果目录、详情和统计切换到真实同源 API。ECS Nginx `127.0.0.1:18080` 访问页面并代理 `/api/v1`，同源检查返回 3 条真实记录。未接入页面明确报错，未伪装成功。

@@ -2,7 +2,7 @@
 
 日期：2026-12-23  
 分支：`a`  
-代码提交：`539d111`
+代码提交：`01a7490`
 
 ## ECS 部署
 
@@ -14,9 +14,9 @@
 | --- | --- |
 | `systemctl is-active softwork-a.service` | `active` |
 | `GET /health` | `{"status":"ok"}` |
-| `GET /api/v1/works?simulated=true&page_size=2` | `total=6`，返回 2 条 |
-| `GET /api/v1/works/{work_id}?simulated=true` | 返回对应成果详情 |
-| `GET /api/v1/statistics?simulated=true` | `total=6` |
+| `GET /api/v1/works?scope=openalex-sample&simulated=false&page_size=3` | `total=3`，3 条均为真实记录 |
+| `GET /api/v1/works/{work_id}?scope=openalex-sample&simulated=false` | 返回真实成果详情 |
+| `GET /api/v1/statistics?scope=openalex-sample&simulated=false` | `total=3`，`paper=3` |
 | 未带 Bearer 的 `POST /api/v1/claims` | HTTP 401 |
 | 监听地址 | `127.0.0.1:8080` |
 
@@ -38,8 +38,8 @@ manifest.json  358ebe89f52d2cd204acf750ea4bf4d62da1e1bb904f8db652cc1bf07128017e
 works.jsonl    a7369cae8441d170fb8809cb1a39bea7335b0d1434b986a32e5ba2f369d0a753
 ```
 
-真实快照包含 3 条 `paper`，来源字段为 `https://api.openalex.org/works`，许可标记为 `OpenAlex-CC0-1.0`。本次没有把真实数据写入共享模拟数据库，避免污染课程演示快照。
+真实快照包含 3 条 `paper`，来源字段为 `https://api.openalex.org/works`，许可标记为 `OpenAlex-CC0-1.0`。真实导入任务已经写入 ECS 正在服务的 `/var/lib/softwork-a/soff.sqlite3`，使用独立的 `openalex-sample` 范围，原有 `demo` 模拟快照仍保持独立。
 
 ## 边界
 
-本记录证明成员三真实后端已部署、真实公开来源已采集入库、HTTP 检索/详情/统计/认证边界已通过远端验收。前端成员四当前默认客户端仍使用另一套公共 Cookie/CSRF 接口契约，尚未切换到成员三的 Bearer 候选接口，因此前端页面到该后端的完整联调不在本记录中宣称通过。
+前端核心成果目录和统计页面已切换到 `mode: 'real'`，通过 ECS Nginx 同源入口 `127.0.0.1:18080` 请求 `/api/v1`。远端同源检查返回 3 条真实记录，并确认页面配置加载 `real.js`。认领、学者门户维护、采集任务管理和合作图谱仍会明确提示接口未接入，这些页面没有伪装成完成。
