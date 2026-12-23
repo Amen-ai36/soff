@@ -81,7 +81,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(201, self.service.create_claim(self._token(), body.get("portal_id") or body.get("scholar_id"),
                     body.get("evidence_ref") or (body.get("evidence_refs") or [None])[0], body.get("statement", "本人申请公开门户")))
             if path.startswith("/api/v1/admin/claims/") and path.endswith("/reviews"):
-                claim_id = path.split("/")[4]
+                claim_id = path.split("/")[5]
                 return self._send(200, self.service.decide_claim(self._token(), claim_id, body.get("decision"), body.get("reason", "")))
             if path.startswith("/api/v1/portals/") and path.endswith("/profile"):
                 portal_id = path.split("/")[4]
