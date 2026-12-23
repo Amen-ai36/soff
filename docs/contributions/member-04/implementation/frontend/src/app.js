@@ -22,6 +22,8 @@ const mock = config.mode === 'mock'
 const demo = mock || config.sandbox
 const provider = mock
   ? (await import('./local.js')).createLocalProvider()
+  : config.mode === 'real'
+    ? (await import('./real.js')).createRealProvider(config)
   : (await import('./http.js')).createHttpProvider(config)
 const gate = createRequestGate()
 const app = document.querySelector('#app')

@@ -1,2 +1,2 @@
-// Static preview only. The deployment script emits an explicit same-origin HTTP configuration.
-export const config = { mode: 'mock', base: '/api/v1', sandbox: false }
+// Real A-group backend integration. The scope contains approved public OpenAlex records.
+export const config = { mode: 'real', base: '/api/v1', scope: 'openalex-sample' }
