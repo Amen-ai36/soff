@@ -42,16 +42,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"status": "ok"})
             if parsed.path == "/api/v1/works":
                 def one(name, default=None): return query.get(name, [default])[0]
-                return self._send(200, self.service.search(query=one("q", ""), work_type=one("type"),
+                return self._send(200, self.service.search(scope=one("scope", "demo"), query=one("q", ""), work_type=one("type"),
                     year_from=one("year_from"), year_to=one("year_to"), page=one("page", 1),
                     page_size=one("page_size", 20), sort=one("sort", "relevance"),
                     simulated=one("simulated", "true").lower() == "true"))
             if parsed.path.startswith("/api/v1/works/"):
                 work_id = parsed.path.removeprefix("/api/v1/works/")
                 return self._send(200, self.service.work_detail(
-                    work_id, simulated=query.get("simulated", ["true"])[0].lower() == "true"))
+                    work_id, scope=query.get("scope", ["demo"])[0], simulated=query.get("simulated", ["true"])[0].lower() == "true"))
             if parsed.path == "/api/v1/statistics":
-                return self._send(200, self.service.statistics(simulated=query.get("simulated", ["true"])[0].lower() == "true"))
+                return self._send(200, self.service.statistics(scope=query.get("scope", ["demo"])[0], simulated=query.get("simulated", ["true"])[0].lower() == "true"))
             raise ServiceError("NOT_FOUND", "资源不存在")
         except ServiceError as exc:
             return self._send({"UNAUTHENTICATED": 401, "FORBIDDEN": 403, "NOT_FOUND": 404,
