@@ -131,3 +131,9 @@
 - Codex（GPT-6）依据现有 `SPEC-M3-DESIGN-001` 和成员三阶段任务矩阵，拉取 `a` 分支后补齐成果详情读取和会话撤销的 HTTP 实现。
 - 修改 `service/domain.py`、`service/api.py`、`service/README.md`，新增 `service/tests/test_member3_http.py`，覆盖详情公开投影、未知成果 404、登录登出和会话撤销后的 401。
 - `python -B -m unittest discover -s service/tests -v` 10 项通过，成员三分析验证和构件设计验证通过，`git diff --check` 通过。门户持久化、真实 ES、生产并发和百万规模仍需对应岗位及联合验收。
+
+## 2026-12-23 · M3-REAL-INTEGRATION-06
+
+- 根据组长反馈补做真实证据。使用 ECS 上的 `etl.openalex` 访问 OpenAlex 公共 API，限制 3 条并保存 manifest 与 JSONL 哈希。
+- 真实导入任务在 ECS 成功完成，`real_public_count=3`、`simulated_count=0`、失败数为 0。远端 API 的健康、检索、详情、统计和未登录认领边界均已复核。
+- 新增 `docs/contributions/member-03/implementation/real-backend-integration-evidence.md`。前端成员四的 Cookie/CSRF 公共客户端与成员三 Bearer 候选接口仍有契约差异，记录明确保留该联调缺口，没有把页面模拟模式写成完成。
