@@ -166,6 +166,15 @@ class Service:
         return {"items": rows[start:start + page_size], "total": total, "page": page,
                 "page_size": page_size, "total_pages": max(1, math.ceil(total / page_size))}
 
+    def work_detail(self, work_id, scope="demo", simulated=True):
+        """SPEC-M3-DESIGN-001 detail read from the current public snapshot."""
+        if not str(work_id or "").strip():
+            raise ServiceError("INVALID_INPUT", "成果 ID 不能为空")
+        for row in self._published(scope, simulated):
+            if row.get("work_id") == work_id:
+                return row
+        raise ServiceError("NOT_FOUND", "成果不存在")
+
     def statistics(self, scope="demo", simulated=True):
         rows = self._published(scope, simulated)
         by_type = {kind: sum(row.get("type") == kind for row in rows) for kind in sorted(TYPES)}

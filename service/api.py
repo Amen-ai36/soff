@@ -46,6 +46,10 @@ class Handler(BaseHTTPRequestHandler):
                     year_from=one("year_from"), year_to=one("year_to"), page=one("page", 1),
                     page_size=one("page_size", 20), sort=one("sort", "relevance"),
                     simulated=one("simulated", "true").lower() == "true"))
+            if parsed.path.startswith("/api/v1/works/"):
+                work_id = parsed.path.removeprefix("/api/v1/works/")
+                return self._send(200, self.service.work_detail(
+                    work_id, simulated=query.get("simulated", ["true"])[0].lower() == "true"))
             if parsed.path == "/api/v1/statistics":
                 return self._send(200, self.service.statistics(simulated=query.get("simulated", ["true"])[0].lower() == "true"))
             raise ServiceError("NOT_FOUND", "资源不存在")
@@ -62,6 +66,9 @@ class Handler(BaseHTTPRequestHandler):
             body = self._body()
             if self.path == "/api/v1/sessions":
                 return self._send(200, {"token": self.service.login(body.get("account_id", ""), body.get("password", ""))})
+            if path == "/api/v1/sessions/logout":
+                self.service.logout(self._token())
+                return self._send(204, {})
             if self.path == "/api/v1/claims":
                 result = self.service.create_claim(self._token(), body.get("portal_id"), body.get("evidence_ref"), body.get("statement"))
                 return self._send(201, result)

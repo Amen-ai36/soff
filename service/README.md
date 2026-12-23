@@ -10,6 +10,8 @@ python -m unittest discover -s service/tests -v
 
 启动：`python -m service.api --db <etl数据库路径> --port 8080`。接口路径、字段和错误语义仍按公共契约评审；本实现不宣称已完成真实 ES、生产数据库并发或百万数据验收。
 
+当前候选还提供 `GET /api/v1/works/{work_id}?simulated=true` 读取当前已发布快照中的单项成果，以及 `POST /api/v1/sessions/logout` 撤销 Bearer 会话。详情读取沿用公开投影字段，找不到成果返回 404。
+
 使用 [ETL 运行说明](../etl/README.md) 导入基准样本后，可访问本机的 `/api/v1/works?simulated=true` 和 `/api/v1/statistics?simulated=true`，核对 6 条模拟成果。一个请求通过 ETL 的只读接口读取同一发布快照。增量任务发布后，后续请求读取新版本；尚无 ETL 库结构时返回 HTTP 503。
 
 ## 采集管理联调

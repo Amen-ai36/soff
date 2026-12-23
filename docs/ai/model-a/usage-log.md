@@ -125,3 +125,9 @@
 - Codex（GPT-6）依据 SPEC-M4-003、004 复核云端备份与可独立执行的前端验证。仅更新成员 4 的 performance.mjs、SPEC、恢复交接及此记录。
 - 复核时发现旧记录中待安排的 OBS 定时上传已在运行。核对两库隔离恢复和回执，将远端回读 403 单列为待办。浏览器检查改用总数文案匹配，避免版本号包含相同数字时误判。
 - 18 项前端单测、6 项恢复测试、10 个响应样本、8 个移动页面和四档合成数据检查通过。命令与限制见[复核记录](../../contributions/member-04/implementation/integration/recovery-1222.md)。人工复核和云端恢复由团队确认。
+
+## 2026-12-23 · M3-IMPLEMENTATION-05
+
+- Codex（GPT-6）依据现有 `SPEC-M3-DESIGN-001` 和成员三阶段任务矩阵，拉取 `a` 分支后补齐成果详情读取和会话撤销的 HTTP 实现。
+- 修改 `service/domain.py`、`service/api.py`、`service/README.md`，新增 `service/tests/test_member3_http.py`，覆盖详情公开投影、未知成果 404、登录登出和会话撤销后的 401。
+- `python -B -m unittest discover -s service/tests -v` 10 项通过，成员三分析验证和构件设计验证通过，`git diff --check` 通过。门户持久化、真实 ES、生产并发和百万规模仍需对应岗位及联合验收。
