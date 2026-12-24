@@ -158,6 +158,19 @@ def _reject_constant(name):
     raise ValueError(name)
 
 
+class _SpooledTemp(SpooledTemporaryFile):
+    """Python 3.11 起 SpooledTemporaryFile 才实现 readable/writable/seekable；3.10 补上。"""
+
+    def readable(self):
+        return True
+
+    def writable(self):
+        return True
+
+    def seekable(self):
+        return True
+
+
 _INT_COLUMNS = ("year", "citation_count", "award_year")
 MAX_LINE_CHARS = 1024 * 1024          # 单行上限（候选值）；超过的行按坏行隔离，不解析
 
@@ -184,7 +197,7 @@ def source_rows(source):
     先把文件复制到临时副本并校验 SHA-256，再从副本解析，避免原文件在校验后被改动。
     """
     try:
-        with SpooledTemporaryFile(max_size=64 * 1024 * 1024) as frozen, source.path.open("rb") as original:
+        with _SpooledTemp(max_size=64 * 1024 * 1024) as frozen, source.path.open("rb") as original:
             hasher = hashlib.sha256()
             while chunk := original.read(1024 * 1024):
                 hasher.update(chunk)

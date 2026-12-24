@@ -166,6 +166,21 @@ class SourceContractTests(EtlTestCase):
         task_id, result = self.run_all(write_manifest(self.dir, [src]))
         self.assertEqual((result, self.sched.get(task_id)["counts"]["new"]), ("SUCCEEDED", 1))
 
+    def test_source_rows_works_on_python_310(self):
+        """服务器为 Python 3.10：SpooledTemporaryFile 在 3.11 前没有 readable()，TextIOWrapper 需要它。"""
+        import io
+        from etl_b.sources import _SpooledTemp, source_rows
+        src = write_source(self.dir, "papers", [paper("P1", "Compat", "10.1000/compat")])
+        manifest = load_manifest(write_manifest(self.dir, [src]))
+        with _SpooledTemp(max_size=1024) as spool:
+            self.assertTrue(spool.readable() and spool.writable() and spool.seekable())
+        with _SpooledTemp(max_size=1024) as spool:
+            spool.write(b"a\n")
+            spool.seek(0)
+            with io.TextIOWrapper(spool, encoding="utf-8-sig", newline="") as stream:
+                self.assertEqual(list(stream), ["a\n"])
+        self.assertEqual(sum(1 for _ in source_rows(manifest.sources[0])), 1)
+
     def test_csv_bad_header_fails_contract(self):
         src = write_csv_source(self.dir, "nohdr", ["title", "year"], ["A,2020"])
         manifest = write_manifest(self.dir, [src])
