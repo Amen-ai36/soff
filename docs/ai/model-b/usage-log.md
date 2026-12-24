@@ -90,3 +90,21 @@
 | 提示词 | 本次无代码改动，按根目录规则不属于核心代码活动；本条记录供追溯 |
 | 测试 | 未运行代码变更测试 |
 | 人工审查 | 待成员 7 及成员 1/6 确认表映射与依赖选择 |
+
+
+## B-M7-005 规模口径百万级、Python 3.10 兼容修复与服务器部署验证
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-24 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.5（`claude-sonnet-5-5`），通过 Claude Code 使用 |
+| 任务 | 按用户要求把成员 7 文档中的规模门槛从 10,000 条改为百万级（1,000,000 条）；在 ECS 独立目录 `/opt/soff-m7-20261224` 部署 `etl_b`、跑测试与 `soff-smoke-v1` 联调；修复 Python 3.10 兼容问题；补写本记录 |
+| 对应 SPEC | SPEC-M7-DEPLOY-ADAPT、SPEC-M7-INGEST（规模口径仍待成员 1/6 最终确认）；未修改公共契约 |
+| 提示词 | [prompts/B-M7-005.md](prompts/B-M7-005.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 改 `docs/contributions/member-07/etl-implementation-b.md`、`etl_b/README.md`、`docs/contributions/member-07/README.md`、`requirements/01-srs-contribution.md`、`requirements/03-acceptance-and-traceability.md`、`requirements/specs/SPEC-M7-INGEST.md`（10,000/一万 → 1,000,000/百万，均注明以成员 1/6 最终确认为准）；改 `etl_b/fetch_openalex.py`（默认 `--count` 1000000 与文档）；改 `etl_b/sources.py`（`_SpooledTemp` 兼容子类）；改 `etl_b/tests/test_pipeline.py`（新增 `test_source_rows_works_on_python_310`）；本次另含 2026-12-22/24 已提交的部署适配、`etl_b/fixtures.py`、`etl_b/config.py`、`etl_b/tests/test_deploy_adapt.py`、`SPEC-M7-DEPLOY-ADAPT.md`、`SPEC-M7-PG-ADAPT.md`、`prompts/B-M7-003.md` |
+| 测试命令 | 本地 `python -B -m unittest discover -s etl_b/tests -t .`；`python -m trace --count --missing --summary ...`；服务器同命令（Python 3.10.12） |
+| 测试结果 | 本地 128 项通过（6.1 秒）；服务器首次运行报 33 个 `AttributeError: 'SpooledTemporaryFile' object has no attribute 'readable'`，修复后服务器 128 项通过（3.0 秒）；服务器 `soff-smoke-v1` 转换→创建→运行→查询→报告成功（SUCCEEDED，processed_count=8，valid 5 / quarantine 2 / review 1，data_version=b-4b93b0cb-0001-4df92410a6d5）；行覆盖率（trace --missing）列出 cover 文件的模块 89.6%，`tasks.py`/`__main__.py` 用 `trace.Trace` 另计：tasks 289/374（77.3%）、`__main__` 23/72（31.9%），全部模块合计 1355/1611 约 84.1% |
+| AI 自查修正 | 本记录编写时一次 `Edit` 误删了 `etl_b/README.md`「未完成与已知限制」头部 6 行，已用 `git checkout` 还原后重做编辑，确认 diff 仅含预期增改 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并在补充审查人、日期和结论前，本条不算完成。 |
+| 遗留问题 | 真实百万级数据未采集（无 `OPENALEX_API_KEY`；OpenAlex 返回可经 `POST https://api.openalex.org/api-keys` 用邮箱申请）；RDS PostgreSQL、OBS `dev/b/` 未实现；公共文件 `AGENT.md`/`README.md`/`phase-1-joint-baseline.md` 仍写 10,000 条，需成员 1/6 确认后统一 |

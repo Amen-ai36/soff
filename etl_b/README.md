@@ -85,11 +85,12 @@ python -B -m etl_b --db etl.sqlite3 run <task_id>
 
 10 万条在本机约 93 秒，但吞吐在约 2 万行后下降。排查结论：本机持续单核负载约 3 秒后固定 CPU 工作量耗时升至 5～6 倍（疑似降频），**不能据此得出代码性能结论**，也没有在其他机器上复测。百万级未测。
 
-## 部署适配状态（2026-12-22）
+## 部署适配状态（2026-12-24）
 
 对应 `SPEC-M7-DEPLOY-ADAPT`（`docs/contributions/member-07/requirements/specs/`）：
 
 - 已做：环境变量配置加载与启动拒绝；`ETL_MANIFEST_SHA256`/数据集版本核对；`previous_task_id` 的 STOPPED、账号、来源、类型、输入摘要、规则版本校验与检查点/回执/计数继承；`task.version` 状态更新递增；`processed_count`；不透明 `data_version` 编码（绑定组别、范围、发布序号、输入摘要、规则版本、快照摘要）；`observation.acquired_at`；`soff-smoke-v1` 原字节提取（`etl_b/fixtures/soff-smoke-v1/`）与转换（`etl_b/fixtures.py`）。
+- 服务器验证（2026-12-24，ECS `ecs-a0a1`，Ubuntu 22.04，Python 3.10.12，SQLite 3.37.2；部署在独立目录 `/opt/soff-m7-20261224`，未改动 A 组服务）：上传包 SHA-256 校验一致；先发现 Python 3.10 的 `SpooledTemporaryFile` 没有 `readable()`（3.11 才实现），在 `sources.py` 加 `_SpooledTemp` 兼容子类并补回归测试后，128 项测试全部通过；`soff-smoke-v1` 转换 → `create` → `run` → `status` → `report` 联调成功，任务 `SUCCEEDED`，`processed_count=8`，valid 5 / quarantine 2 / review 1，5 条成果写入快照与 outbox（全部 simulated=1），`data_version=b-4b93b0cb-0001-4df92410a6d5`。该目录目前以 root 运行、仅为联调验证，不是正式部署。
 - 未做：RDS PostgreSQL 适配（需驱动与实例）、OBS 上传/读取（需运行身份授权到 `dev/b/`）。
 - `soff-smoke-v1` 转换后运行结果（本地合成夹具，非公共验收）：读 8 条（`awards.csv` 两条，契约文字记 7 条，以实物为准待组长确认）；valid 5（new 5）、quarantine 2（空标题、专利号 `SIM-001-A1` 不符合 B 组专利格式）、review 1（同 DOI 标题冲突）。转换的 `acquired_at` 取 `2026-12-13T00:00:00Z`，待确认。
 
@@ -101,6 +102,7 @@ python -B -m etl_b --db etl.sqlite3 run <task_id>
 - 账目新增 `review`、`withdrawn` 两类，扩展了 SPEC-M7-INGEST §6 的提案账目，需确认。
 - 退避参数（1/2/4/8 秒、最多 4 次）、租约 30 秒是候选配置，不是已批准值。
 - 簇级冲突检测（`cluster_records`）有单测但没有接入管线；管线只在写入时逐条检查成果级冲突。
-- 行覆盖率（标准库 `trace`，2026-12-14，111 项测试；部署适配后共 127 项测试，未重新统计覆盖率）：`etl_b` 非测试代码合计 87%（clean 81%、fetch_openalex 82%、tasks 86%、sources 87%、resolve 90%、pipeline 95%、online 96%、gate/store 100%）。这只是行覆盖，不代表分支或边界覆盖；`fetch_openalex.py` 未覆盖的是真实联网部分，`resolve.py` 的机构别名表构建和 `tasks.py` 部分错误分支未被执行。单行超过 1 MiB 的行按坏行隔离，非法 UTF-8 判契约不匹配且不重试（均有测试）；没有 XXE 测试（未实现 XML 适配器）。
+- 行覆盖率（标准库 `trace --count --missing`，2026-12-24，128 项测试）：列出 cover 文件的模块合计 89.6%（clean 88.6%、config 100%、fetch_openalex 82.1%、fixtures 76.6%、gate 100%、online 96.4%、pipeline 95.6%、resolve 89.8%、sources 86.8%、store 100%）；`trace` 命令行未为 `tasks.py`、`__main__.py` 生成 cover 文件，单独用 `trace.Trace` 统计 exec 行：tasks 289/374（77.3%）、`__main__` 23/72（31.9%）。全部模块合计 1355/1611 约 84.1%。这只是行覆盖，不代表分支或边界覆盖；`fetch_openalex.py` 未覆盖的是真实联网部分，`resolve.py` 的机构别名表构建和 `tasks.py` 部分错误分支未被执行。单行超过 1 MiB 的行按坏行隔离，非法 UTF-8 判契约不匹配且不重试（均有测试）；没有 XXE 测试（未实现 XML 适配器）。
+- 服务器上没有 OpenAlex API key：无 key 时 `--count 1000000` 直接拒绝（不发请求），单页可访问（实测返回 2 条）；真实百万级采集仍待申请 key。
 - 作者消歧的 Precision/Recall/F1（SPEC-M7-RESOLVE §6）没有独立标注样本，**没有测量**。
 - **人工审查尚未进行**，见 `docs/ai/model-b/usage-log.md` B-M7-001。
