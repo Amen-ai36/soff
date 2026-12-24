@@ -179,7 +179,7 @@ class RestoreTest(unittest.TestCase):
         ) as fetch:
             report = d.read(["demo", "published"], {"page": "11", "q": "a"}, {})
             fetch.assert_called_once_with(
-                "works", {"q": "a", "page": 11, "page_size": 10}, simulated=False
+                "works", {"q": "a", "page": 11, "page_size": 10, "scope": "openalex-sample"}, simulated=False
             )
             self.assertNotIn("private", report["items"][0])
             record["is_simulated"] = True

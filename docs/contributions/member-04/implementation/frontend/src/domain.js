@@ -94,3 +94,66 @@ export function collaborationEdges(rows) {
   }
   return [...edges.values()]
 }
+
+export function coauthorPath(data, start, end) {
+  const graph = new Map(data.nodes.map(({ id }) => [id, new Map()]))
+  if (!graph.has(start) || !graph.has(end) || start === end) return []
+  for (const { a, b, workIds } of data.edges) {
+    if (!graph.has(a) || !graph.has(b) || a === b) continue
+    for (const id of workIds ?? []) {
+      if (typeof id !== 'string' || !id.trim()) continue
+      const evidence = graph.get(a).get(b) ?? new Set()
+      evidence.add(id)
+      graph.get(a).set(b, evidence)
+      graph.get(b).set(a, evidence)
+    }
+  }
+  const queue = [start],
+    previous = new Map([[start, null]])
+  for (const a of queue) {
+    for (const b of graph.get(a).keys()) {
+      if (previous.has(b)) continue
+      previous.set(b, a)
+      if (b === end) {
+        const path = []
+        for (let node = end; node !== start; node = previous.get(node)) {
+          const parent = previous.get(node)
+          path.push({ a: parent, b: node, workIds: [...graph.get(parent).get(node)] })
+        }
+        return path.reverse()
+      }
+      queue.push(b)
+    }
+  }
+  return []
+}
+
+const ignored = new Set(
+  'about after also among analysis and based being between from into method methods of on study that their these this through using with without'.split(
+    ' ',
+  ),
+)
+function terms(title) {
+  return new Set(
+    (
+      String(title ?? '')
+        .normalize('NFKC')
+        .toLowerCase()
+        .match(/[a-z]{4,}|[一-龥]{2,}/g) ?? []
+    ).filter((word) => !ignored.has(word)),
+  )
+}
+
+export function relatedWorks(seed, candidates) {
+  const words = terms(seed.title)
+  const seen = new Set([seed.id])
+  const related = []
+  for (const row of candidates) {
+    if (!row.id || seen.has(row.id) || row.simulated || row.public === false) continue
+    seen.add(row.id)
+    const other = terms(row.title)
+    const matches = [...words].filter((word) => other.has(word))
+    if (matches.length) related.push({ ...row, matches })
+  }
+  return related.sort((a, b) => b.matches.length - a.matches.length || a.id.localeCompare(b.id)).slice(0, 3)
+}

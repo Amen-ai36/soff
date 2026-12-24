@@ -157,7 +157,7 @@ def read(p, q, s):
         n = int(q.get("page", 1))
         require(1 <= n <= 1000000 and len(term) <= 200)
         data = upstream(
-            "works", {"q": term, "page": n, "page_size": 10}, simulated=False
+            "works", {"q": term, "page": n, "page_size": 10, "scope": "openalex-sample"}, simulated=False
         )
         require(all(r.get("is_simulated") is False for r in data["items"]), 503)
         return dict(

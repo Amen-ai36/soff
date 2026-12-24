@@ -1,5 +1,7 @@
 # 成员 4 · A 组前端联调
 
+[最终答辩四分钟流程、创新候选和复核结果](integration/defense-1224.md) · SSH 转发后访问 http://localhost:17404/defense.html
+
 [静态规范](SPEC-M4-FRONTEND-001.md) · [联调规范](integration/SPEC-M4-FRONTEND-002.md) · [实测和交接](integration/verification.md)
 
 [12 月 22 日恢复演练和测试结果](integration/recovery-1222.md) · [本次规范](integration/SPEC-M4-003.md)

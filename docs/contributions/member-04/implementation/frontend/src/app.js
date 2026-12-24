@@ -1,5 +1,5 @@
 import { config } from './config.js'
-import { normalizeQuery, createRequestGate, validateClaim } from './domain.js'
+import { normalizeQuery, createRequestGate, validateClaim, coauthorPath, relatedWorks } from './domain.js'
 import {
   esc,
   enc,
@@ -18,13 +18,15 @@ import {
   network,
 } from './views.js'
 
+const real = config.mode === 'real'
+let graphData
 const mock = config.mode === 'mock'
 const demo = mock || config.sandbox
 const provider = mock
   ? (await import('./local.js')).createLocalProvider()
   : config.mode === 'real'
     ? (await import('./real.js')).createRealProvider(config)
-  : (await import('./http.js')).createHttpProvider(config)
+    : (await import('./http.js')).createHttpProvider(config)
 const gate = createRequestGate()
 const app = document.querySelector('#app')
 let session = null,
@@ -54,17 +56,17 @@ function message(text, err = false) {
 function shell(content) {
   const nav = [
     ['works', '成果'],
-    ['scholars', '学者'],
+    ...(!config.readOnly ? [['scholars', real ? '门户' : '学者']] : []),
     ['stats', '统计'],
-    ['collab', '合作探索'],
+    ...(!config.readOnly ? [['collab', '合作探索']] : []),
   ]
   if (config.sandbox) nav.push(['published', '真实成果'])
   if (session) nav.push(['claims', '我的认领'])
   if (authenticated()) nav.push(['admin/review', '审核'], ['admin/tasks', '采集任务'])
   app.innerHTML = `<header class="site-header"><div class="container header-inner">
-    <a class="brand" href="#home">学术成果分享平台</a><nav class="nav-links" aria-label="主导航">${nav.map(([url, name]) => `<a href="#${url}" ${route() === url ? 'aria-current="page"' : ''}>${name}</a>`).join('')}</nav>
-    <div class="session-actions">${session ? `<span class="session-name">${esc(session.displayName)}</span>` + action('logout', '退出') : link('login', '登录')}</div></div></header>
-    <div class="simulation-banner">${mock ? '本地模拟演示 · 数据只在本页保留' : config.sandbox ? (route().split('/')[0] === 'published' ? 'A 组联调 · 只读真实成果' : 'A 组联调 · 课程模拟数据 · 请勿输入真实材料') : '在线服务 · 公开数据以来源标记为准'}</div>
+    <a class="brand" href="${config.defense ? '/defense.html' : '#home'}">学术成果分享平台</a><nav class="nav-links" aria-label="主导航">${nav.map(([url, name]) => `<a href="#${url}" ${route() === url ? 'aria-current="page"' : ''}>${name}</a>`).join('')}</nav>
+    <div class="session-actions">${config.readOnly ? '' : session ? `<span class="session-name">${esc(session.displayName)}</span>` + action('logout', '退出') : link('login', '登录')}</div></div></header>
+    <div class="simulation-banner">${config.defense ? '<a href="/defense.html">返回答辩首页</a> · ' : ''}${real ? 'A 组 · OpenAlex 真实公开样本' : mock ? '本地模拟演示 · 数据只在本页保留' : config.sandbox ? (route().split('/')[0] === 'published' ? 'A 组联调 · 只读真实成果' : 'A 组联调 · 课程模拟数据 · 请勿输入真实材料') : '在线服务 · 公开数据以来源标记为准'}</div>
     <main class="container main-content" tabindex="-1" id="main"><div id="notice"></div>${content}</main>`
   document.title = (app.querySelector('h1')?.textContent || '首页') + ' · 学术成果分享平台'
 }
@@ -82,6 +84,24 @@ function loginView() {
   )
 }
 async function page(name, id) {
+  if (real && name === 'feedback') return empty('该接口暂不支持在线纠错。')
+  if (config.readOnly && !['home', 'works', 'work', 'stats'].includes(name))
+    return empty('此入口只展示真实公开成果。')
+  if (real && name === 'home')
+    return `<section class="hero"><p class="eyebrow">OpenAlex · 真实公开样本</p>
+    <h1>检索公开学术成果</h1><p>按标题、类型和年份查找论文，打开详情查看相关成果与匹配依据。</p>
+    ${searchForm(query, false, true, {}, true)}</section>`
+  if (real && name === 'scholars')
+    return (
+      heading('按编号访问门户', '请输入已知的门户编号，当前接口未提供学者名录。') +
+      form(
+        'portal-id',
+        input('portal', '门户编号', '', 'required maxlength="128"') +
+          primary('查看门户') +
+          '<button name="intent" value="claim">申请认领</button>',
+      )
+    )
+
   if (name === 'home')
     return `<section class="hero"><p class="eyebrow">学术发现 / 研究者门户</p>
     <h1>检索学术成果与学者</h1><p class="lead">按关键词、类型与年份查找公开成果，追溯来源和合作关系。</p>${searchForm(query, false, true)}</section>
@@ -100,7 +120,7 @@ async function page(name, id) {
     }
     const top =
       heading(people ? '学者检索' : '成果检索') +
-      searchForm(query, people, false, provider.institutions?.()) +
+      searchForm(query, people, false, provider.institutions?.(), real) +
       action('clear-query', '清除筛选') +
       (mock ? action('toggle-fault', fault ? '关闭模拟故障' : '模拟依赖故障') : '')
     const q = { ...query, context: query.page > 1 ? context : '' }
@@ -119,16 +139,31 @@ async function page(name, id) {
     }
   }
   if (name === 'stats') return stats(await provider.getStats())
-  if (name === 'collab') return network(await provider.getCollaborations(id))
+  if (name === 'collab') {
+    const data = await provider.getCollaborations(id)
+    if (route().split('/')[0] === 'collab') graphData = data
+    return network(data)
+  }
   if (name === 'work') {
     const w = await provider.getWork(id)
     if (!w) return empty('该成果暂不可访问。')
+    let recommendations = ''
+    if (real) {
+      try {
+        const matches = relatedWorks(w, await provider.relatedCandidates())
+        recommendations = `<section class="card related"><h2>相关成果与推荐依据</h2>
+          <p>从当前公开范围前 100 条中，按标题共同词的数量排序，最多展示 3 条。共同词仅供探索。</p>
+          ${matches.map((r) => `<article><a href="#work/${enc(r.id)}">${esc(r.title)}</a><p>共同词 · ${esc(r.matches.join('、'))}</p></article>`).join('') || empty('当前候选中没有匹配的标题词。')}</section>`
+      } catch {
+        recommendations = empty('暂时无法读取相关成果，仍可查看当前详情。')
+      }
+    }
     const authors = await Promise.all(w.authors.map((a) => provider.getScholar(a)))
     return (
       heading(w.title, `${w.type} · ${w.year ?? '年份未知'}${w.simulated ? ' · 模拟' : ''}`) +
       `<div class="two-columns"><article class="card"><h2>成果信息</h2><p>${label(w.abstract, '暂无摘要或 DOI')}</p><p>机构　${label(w.institution)}</p>
-      <p>来源　${label(w.source)}</p><p>${config.sandbox ? '读取时间' : '更新时间'}　${label(w.updatedAt)}</p><details><summary>成果编号</summary>${esc(w.id)}</details>
-      ${link('feedback/' + enc(id), '提交纠错')} ${link('works', '返回成果')}</article><aside><h2>署名学者</h2>${authors.filter(Boolean).map(person).join('') || empty('暂无可核对的学者信息。')}</aside></div>`
+      <p>来源　${label(w.source)}</p><p>${real ? '发表时间' : config.sandbox ? '读取时间' : '更新时间'}　${label(w.updatedAt)}</p><details><summary>成果编号</summary>${esc(w.id)}</details>
+      ${real ? '' : link('feedback/' + enc(id), '提交纠错')} ${link('works', '返回成果')}</article><aside><h2>署名学者</h2>${authors.filter(Boolean).map(person).join('') || empty('暂无可核对的学者信息。')}</aside></div>${recommendations}`
     )
   }
   if (name === 'published' && config.sandbox) {
@@ -136,10 +171,7 @@ async function page(name, id) {
     const data = await provider.published(current, publicationQuery)
     return (
       heading('已发布的真实成果', 'A 组后端公开记录，和课程模拟数据分开统计。') +
-      form(
-        'published',
-        input('term', '成果关键词', publicationQuery, 'maxlength="200"') + primary('搜索'),
-      ) +
+      form('published', input('term', '成果关键词', publicationQuery, 'maxlength="200"') + primary('搜索')) +
       (data.total
         ? `<p>共 ${Number(data.total)} 条 · 第 ${current} 页</p>` +
           data.items
@@ -155,6 +187,15 @@ async function page(name, id) {
   }
   if (name === 'scholar') {
     const p = await provider.portal(id)
+    if (real) {
+      const approved =
+        session && (await provider.listClaims()).some((c) => c.scholarId === id && c.status === 'APPROVED')
+      return (
+        heading('门户 ' + id, p.field) +
+        `<article class="card"><h2>门户简介</h2><p>${label(p.bio)}</p>
+        ${approved ? link('maintain/' + enc(id), '维护门户') : link('claim/' + enc(id), '申请认领')}</article>`
+      )
+    }
     return (
       heading(p.name, [p.institution, p.field].filter(Boolean).join(' · ')) +
       `<div class="two-columns"><article><h2>已展示 ${p.rows.length} / ${p.total} 条公开成果</h2>${p.sections ? p.sections.map((s) => `<section class="work-section"><h3>${s.label} · ${Number(s.total)}</h3>${s.items.map(card).join('')}${s.total > s.items.length ? `<button data-action="more" data-id="${esc(id)}" data-context="${esc(s.context)}" data-version="${esc(s.version)}" data-category="${s.category}" data-page="1" data-total="${Number(s.total)}">加载更多${s.label}</button>` : ''}</section>`).join('') : p.rows.map(card).join('') || empty('暂无成果')}</article>
@@ -178,10 +219,12 @@ async function page(name, id) {
       ) +
         (mock
           ? area('relation', '关系说明（至少 8 个字）')
-          : demo
-            ? input('evidence', '模拟证明编号', 'demo-proof', 'readonly')
-            : '<label>上传私有证明（PDF、JPEG、PNG，不超过 10 MiB）<input type="file" name="proof" accept="application/pdf,image/jpeg,image/png"></label><p>也可以直接填写已核验的证明编号。文件将提交给平台审核。</p>' +
-              input('evidence', '证明编号', '', 'maxlength="64" autocomplete="off"')) +
+          : real
+            ? input('evidence', '已核验的证明编号', '', 'required maxlength="64" autocomplete="off"')
+            : demo
+              ? input('evidence', '模拟证明编号', 'demo-proof', 'readonly')
+              : '<label>上传私有证明（PDF、JPEG、PNG，不超过 10 MiB）<input type="file" name="proof" accept="application/pdf,image/jpeg,image/png"></label><p>也可以直接填写已核验的证明编号。文件将提交给平台审核。</p>' +
+                input('evidence', '证明编号', '', 'maxlength="64" autocomplete="off"')) +
         primary('提交申请'),
     )
   }
@@ -261,16 +304,24 @@ async function page(name, id) {
           (
             t,
           ) => `<article class="card"><h2>${esc(t.status)} · 已处理 ${Number(t.processed)} 条</h2><p>${esc(t.id)}</p>
-      <div data-id="${esc(t.id)}" data-version="${Number(t.version)}">${['PENDING', 'RUNNING'].includes(t.status) ? action('stop', '停止') : ['FAILED', 'RETRY_WAIT'].includes(t.status) ? action('retry', '重试') : t.status === 'STOPPED' ? action('resume', '恢复') : ''}</div></article>`,
+      <div data-id="${esc(t.id)}" data-version="${Number(t.version)}">${real ? realTaskControls(t) : ['PENDING', 'RUNNING'].includes(t.status) ? action('stop', '停止') : ['FAILED', 'RETRY_WAIT'].includes(t.status) ? action('retry', '重试') : t.status === 'STOPPED' ? action('resume', '恢复') : ''}</div></article>`,
         )
         .join('')
     )
   }
   return empty('页面不存在。')
 }
+function realTaskControls(t) {
+  if (['DRAFT', 'QUEUED', 'RETRY_WAIT'].includes(t.status)) return action('start', '启动')
+  if (t.status === 'RUNNING') return action('stop', '停止')
+  if (['STOPPED', 'PARTIAL_SUCCESS'].includes(t.status)) return action('resume', '恢复')
+  if (t.published)
+    return `<p>已发布 · 真实 ${Number(t.published.real_public_count)} 条 · 模拟 ${Number(t.published.simulated_count)} 条</p>`
+  return ''
+}
 const lookup = {}
 const failure = (e) =>
-  `<div class="notice error" role="alert">${esc(e.message)} ${action('reload', '重试')} ${link('login', '登录')}</div>`
+  `<div class="notice error" role="alert">${esc(e.message)} ${action('reload', '重试')} ${config.readOnly ? '' : link('login', '登录')}</div>`
 async function render() {
   const token = gate.next()
   const url = route()
@@ -299,6 +350,35 @@ async function submit(f, button) {
   const id = decodeURIComponent(route().split('/')[1] || '')
   const version = Number(f.dataset.version)
   switch (f.dataset.form) {
+    case 'portal-id':
+      if (!v.portal.trim()) throw Error('请输入门户编号')
+      return go((button?.value === 'claim' ? 'claim/' : 'scholar/') + enc(v.portal.trim()))
+    case 'path': {
+      const result = document.querySelector('#path-result')
+      const steps = coauthorPath(graphData, v.start, v.end)
+      for (const line of document.querySelectorAll('.graph line')) {
+        const { a, b } = line.dataset
+        line.classList.toggle(
+          'chosen',
+          steps.some((s) => (s.a === a && s.b === b) || (s.a === b && s.b === a)),
+        )
+      }
+      for (const node of document.querySelectorAll('.graph [data-node]')) {
+        node.classList.toggle(
+          'chosen',
+          steps.some((s) => [s.a, s.b].includes(node.dataset.node)),
+        )
+      }
+      const byId = new Map(graphData.nodes.map((n) => [n.id, n.name]))
+      const personLink = (id) => `<a href="#scholar/${enc(id)}">${esc(byId.get(id))}（${esc(id)}）</a>`
+      result.innerHTML =
+        v.start === v.end
+          ? '请选择不同的学者。'
+          : !steps.length
+            ? '本页未找到有成果佐证的路径。'
+            : `<p>最短路径 · ${steps.length} 步</p><ol>${steps.map((s) => `<li>${personLink(s.a)} → ${personLink(s.b)} <div>${s.workIds.map((wid, i) => link('work/' + enc(wid), '查看依据 ' + (i + 1))).join('')}</div></li>`).join('')}</ol>`
+      return
+    }
     case 'jump': {
       const target = Number(v.page)
       if (!Number.isSafeInteger(target) || target < 1 || target > Number(f.elements.page.max))
@@ -400,7 +480,7 @@ async function click(b) {
   if (k === 'toggle-fault') fault = !fault
   if (k === 'page-next') query.page++
   if (k === 'page-prev') query.page = Math.max(1, query.page - 1)
-  if (['stop', 'retry', 'resume'].includes(k)) {
+  if (['start', 'stop', 'retry', 'resume'].includes(k)) {
     const { id, version } = b.parentElement.dataset
     await provider.updateTask(id, k, Number(version))
   }
@@ -427,6 +507,11 @@ async function run(fn, btn) {
     if (btn) btn.disabled = false
   }
 }
+app.addEventListener('change', (event) => {
+  if (!event.target.closest('[data-form=path]')) return
+  document.querySelector('#path-result').replaceChildren()
+  document.querySelectorAll('.graph .chosen').forEach((node) => node.classList.remove('chosen'))
+})
 app.addEventListener('submit', (e) => {
   e.preventDefault()
   run(() => submit(e.target, e.submitter), e.submitter)
