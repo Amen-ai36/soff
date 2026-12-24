@@ -13,9 +13,12 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parent
-MEMBER = ROOT.parent
+# This file was moved into the unified component-design archive.  The archived
+# component-design material still cross-checks the current member-03
+# architecture and requirements records kept under docs/contributions.
+REPO = ROOT.parents[5]
+MEMBER = REPO / 'docs' / 'contributions' / 'member-03'
 MODELS = ROOT / 'models'
-REPO = ROOT.parents[3]
 DDL = (MODELS / '001_candidate_schema.sql').read_text(encoding='utf-8')
 RESULTS = ROOT / 'validation-results.json'
 
@@ -63,8 +66,14 @@ def static_checks():
         for key in ('use_case_ids', 'spec_ids', 'acceptance_ids'):
             require(set(row[key].split(';')) == set(expected[row['requirement_id']][key].split(';')),
                     f'Mapping drift: {row["requirement_id"]} / {key}')
-        for key in ('architecture_file', 'design_file'):
-            require((ROOT / row[key]).is_file(), f'Missing artifact: {row[key]}')
+        # The traceability CSV intentionally retains its original relative
+        # paths.  In the unified archive, architecture lives in the active
+        # member-03 contribution while component-design files live beside this
+        # script, so resolve the two columns against their real homes.
+        architecture = MEMBER / 'architecture' / Path(row['architecture_file']).name
+        design = ROOT / row['design_file']
+        require(architecture.is_file(), f'Missing architecture artifact: {row["architecture_file"]}')
+        require(design.is_file(), f'Missing design artifact: {row["design_file"]}')
         acceptance.update(row['acceptance_ids'].split(';'))
     require(acceptance == {f'AC3-{i:02}' for i in range(1, 25)}, 'Acceptance gap')
 
@@ -473,7 +482,7 @@ def main():
     report.write_text(
         '# 架构与构件设计 · 实际检验结果\n\n'
         f'2026-11-11；状态：**{output["status"]}**。Python {output["python"]}，SQLite {output["sqlite"]}。\n\n'
-        '命令：`python docs/contributions/member-03/component-design/validate.py`。只使用标准库和临时内存数据库。\n\n'
+        '命令：`python docs/deliverables/04-component-design/source/route-a/member-03/validate.py`。只使用标准库和临时内存数据库。\n\n'
         f'- 静态检查：{static["local_links"]}个本地引用、16条需求、24项AC定义映射、4张图源、'
         f'{static["api_operations"]}个候选API操作、{static["internal_api_refs"]}个内部引用、'
         f'{static["pinned_sources"]}项固定Git来源。\n'

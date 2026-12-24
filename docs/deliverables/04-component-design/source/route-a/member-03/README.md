@@ -16,11 +16,10 @@
 在仓库根目录运行：
 
 ```powershell
-python docs/contributions/member-03/component-design/validate.py
-python docs/contributions/member-03/analysis/validate.py
+python docs/deliverables/04-component-design/source/route-a/member-03/validate.py
 git diff --check
 ```
 
 第一条使用Python标准库，不增加项目依赖；报告明确区分静态检查、SQLite事务试验与未来系统测试。设计模型保存在 [models](models/README.md)，没有对业务数据库执行DDL。正式技术栈确定后另建项目迁移，不直接把SQLite试验模型部署到线上。
 
-AI提示及执行证据见 [本轮提示](../../../ai/model-a/prompts/M3-ARCH-COMP-20261111.md)和 [AI使用日志](../../../ai/model-a/usage-log.md)。本轮人工修正案例记录的是AI自检修正，不能冒充真人审查。
+这是统一交付物中的路线 A 归档副本。原始 AI 提示与使用记录保留在路线 A 源分支 `origin/a` 的 `docs/ai/model-a/`，没有复制到当前统一交付目录；因此不能把该分支上的记录当作当前主线已完成的人工审查。本轮人工修正案例记录的是 AI 自检修正，不能冒充真人审查。

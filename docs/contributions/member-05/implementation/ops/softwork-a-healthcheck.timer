@@ -1,0 +1,12 @@
+[Unit]
+Description=Run Softwork A local API health check every five minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+RandomizedDelaySec=30s
+Persistent=true
+Unit=softwork-a-healthcheck.service
+
+[Install]
+WantedBy=timers.target

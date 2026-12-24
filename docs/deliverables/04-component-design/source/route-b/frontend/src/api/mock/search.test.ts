@@ -12,7 +12,11 @@ const ids = (list: { id: string }[]) => list.map((x) => x.id)
 describe('夹具来源', () => {
   it('member08-fixture.json 与成员 8 原文件逐字节一致', () => {
     const copy = readFileSync(resolve(process.cwd(), 'src/api/mock/member08-fixture.json'))
-    const original = readFileSync(resolve(process.cwd(), '../docs/contributions/member-08/requirements/fixtures/demo-data.json'))
+    // 前端原型已归档到统一构件设计目录；成员 8 的原始夹具仍位于仓库的
+    // docs/contributions 下。这里回到仓库根目录再取源文件，防止归档后测试
+    // 因旧的相对路径失效而无法验证“副本未被改写”这一事实。
+    const repoRoot = resolve(process.cwd(), '../../../../../../')
+    const original = readFileSync(resolve(repoRoot, 'docs/contributions/member-08/requirements/fixtures/demo-data.json'))
     expect(copy.equals(original)).toBe(true)
   })
 

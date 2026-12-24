@@ -6,6 +6,8 @@
 
 ## 直接使用
 
+- **当前部署交付入口：[12 月 20 日环境交付](implementation/20261220-environment-handoff.md)**：真实站点、访问命令、巡检与备份结果、云控制台阻塞；这是当前状态，早期方案和记录按其日期阅读
+
 - [PPT内容与分页交接](slides/PPT内容与分页交接.md)：14页内容、来源与交接提示词；不制作PPT，不规定审美
 - [讲稿与问答](slides/讲稿与问答.md)：对应内容提纲的时间、可核查结论和问题准备
 - [证据索引](research/证据索引.md)与[来源清单](references/sources.json)：固定提交版本，可从 GitHub 打开原文
@@ -13,6 +15,11 @@
 - [规范评审记录](review/规范评审记录.md)、[图表目录](models/图表目录.md)
 - [提交清单与时间](handoff/提交清单与时间.md)、[修改说明与版本记录](review/修改说明与版本记录.csv)、[AI使用声明](handoff/AI使用声明.md)
 - [交接核查记录](handoff/交接核查记录.md)：检查范围、结果及不能代替人工审批的限制
+- [当前主线集成就绪核验](implementation/20261210-current-integration-readiness.md)：统一构件设计归档的实际复跑结果、已修复路径与未完成边界
+- [一期服务器部署核验](implementation/20261218-phase-1-server-verification.md)：已购 ECS 上 A 组现有阶段一 API 的实际状态、已验证边界与后续部署清单
+- [阶段一运维脚本与运行说明](implementation/ops/README.md)：可回滚发布、周期健康检查及实际执行命令；不含任何凭据
+- [阶段一测试协调包](implementation/20261218-test-coordination-kit.md)：已执行冒烟、A/B 统一记录字段、责任分界和当前阻塞项
+- [发布、回滚与巡检执行记录](implementation/20261218-release-and-healthcheck-execution.md)：已实际完成的 systemd 巡检和无业务变更的 release/rollback 演练
 
 ## 交接前必须知道
 

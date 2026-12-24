@@ -8,8 +8,8 @@
 2. 已完成：[存储与业务架构](01-storage-and-business.md)：模块所有权、认证、门户和认领事务。
 3. 已完成：[检索、统计与一致性](02-search-and-publication.md)：合法全集、排序、版本、双水位及故障恢复。
 4. 已完成：[决策依据与对比](03-decisions-and-evaluation.md)：向成员1/6提供三项 ADR 输入，不代替其正式 ADR。
-5. 已完成：向后推进[构件设计工作包](../component-design/README.md)，提供关系模型、索引、映射及接口草案。
-6. 已完成：静态核查与 SQLite 约束/事务设计试验，实际结果见[验证报告](../component-design/validation-report.md)。业务系统、ES 和 HTTP 服务未实现，运行验收仍待执行。
+5. 已完成：向后推进[构件设计工作包](../../../deliverables/04-component-design/README.md)，提供关系模型、索引、映射及接口草案。
+6. 已完成：静态核查与 SQLite 约束/事务设计试验，实际结果见[验证报告](../../../deliverables/04-component-design/source/route-a/member-03/validation-report.md)。业务系统、ES 和 HTTP 服务未实现，运行验收仍待执行。
 
 图源：[模块与存储](diagrams/storage-services.mmd)、[发布顺序](diagrams/publication-sequence.mmd)。汇编位置为统一架构说明书的存储层、检索服务、业务服务及一致性章节；由成员6汇编、成员1复核。
 

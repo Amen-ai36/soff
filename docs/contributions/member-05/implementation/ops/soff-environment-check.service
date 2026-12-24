@@ -1,0 +1,12 @@
+[Unit]
+Description=SOFF A/B local environment and resource check
+After=network.target
+
+[Service]
+Type=oneshot
+User=softwork-a
+ExecStart=/usr/bin/python3 -B /usr/local/lib/softwork-a/environment_check.py
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
