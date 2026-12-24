@@ -1,25 +1,32 @@
 # B 组数据采集与 ETL 本地候选实现
 
-成员 7 · 2026-12-13 · 对应 SPEC-M7-CLEAN / RESOLVE / INGEST 与构件设计 01～03。
+成员 7 · 2026-12-13 · 对应 SPEC-M7-CLEAN / RESOLVE / INGEST、SPEC-M7-DEPLOY-ADAPT 与构件设计 01～03。
 
 依赖 Python 标准库与 SQLite，本机验证环境为 Python 3.14.3 / SQLite 3.50.4。**这是本地候选实现，不是已批准的技术栈**；SQLite 与 Python 的选择不构成公共契约，最终主线由成员 1/6 决定。
 
 ## 运行
 
-在仓库根目录执行：
+部署配置由环境变量注入（不自动加载模板，见 SPEC-M7-DEPLOY-ADAPT 与 `etl-release-contract.md`）。必填：`APP_ENV`、`APP_GROUP`、`ETL_DB_PATH`、`ETL_DATASET_VERSION`、`ETL_MANIFEST_SHA256`；可选 `LOG_LEVEL`（默认 INFO）、`OPENALEX_API_KEY`，启用 OBS 时需 `OBS_ENDPOINT`/`OBS_BUCKET`/`OBS_PREFIX` 三项。缺项或跨组配置会被拒绝启动。
 
 ```bash
-python -B -m unittest discover -s etl_b/tests -t . -v        # 111 项测试
+export APP_ENV=development APP_GROUP=b ETL_DB_PATH=./var/b/etl.sqlite3 \
+       ETL_DATASET_VERSION=soff-smoke-v1 ETL_MANIFEST_SHA256=<清单原始字节 SHA-256>
+
+# 测试与本地基准直接使用 Scheduler，不要求环境变量
+python -B -m unittest discover -s etl_b/tests -t . -v        # 127 项测试
 python -B -m etl_b.tests.benchmark --rows 10000              # 1 万条合成数据
 
-python -B -m etl_b --db etl.sqlite3 create <manifest.json> --key <幂等键> --batch-size 100
-python -B -m etl_b --db etl.sqlite3 run <task_id> [--stop-after-batches N]
-python -B -m etl_b --db etl.sqlite3 status|stop|retry <task_id>
-python -B -m etl_b --db etl.sqlite3 report
-python -B -m etl_b --db etl.sqlite3 approve-title <work_id> <标题> <操作人> <原因>
+# soff-smoke-v1 夹具转换（原字节保存在 etl_b/fixtures/soff-smoke-v1/）
+python -B -m etl_b.fixtures convert --out <转换目录>
+
+python -B -m etl_b create <manifest.json> --key <幂等键> --batch-size 100 [--previous <前序任务>]
+python -B -m etl_b run <task_id> [--stop-after-batches N]
+python -B -m etl_b status|stop|retry <task_id>
+python -B -m etl_b report
+python -B -m etl_b approve-title <work_id> <标题> <操作人> <原因>
 ```
 
-清单格式见 `etl_b/sources.py` 的 `load_manifest`，测试里的 `etl_b/tests/helpers.py` 有可直接参考的生成方法。
+`--db` 默认取 `ETL_DB_PATH`。清单格式见 `etl_b/sources.py` 的 `load_manifest`，测试里的 `etl_b/tests/helpers.py` 有可直接参考的生成方法。
 
 ## 模块
 
@@ -33,6 +40,8 @@ python -B -m etl_b --db etl.sqlite3 approve-title <work_id> <标题> <操作人>
 | `tasks.py` | 幂等创建、同范围互斥、租约+执行代次令牌、批次事务与回执、退避、停止/重试、候选版本发布 | INGEST §1、§3–5，设计 01 §3 |
 | `online.py` | 响应分类（429/5xx 可重试、挑战页判契约不匹配）、Retry-After 秒/日期、游标翻页与循环检测；不联网，取数函数注入 | INGEST §2.4，设计 01 |
 | `fetch_openalex.py` | OpenAlex 抓取（需 API key 才能翻页）、断点续抓、生成冻结 JSONL 和清单；清单默认 `approved=false` | INGEST §2 |
+| `config.py` | 部署环境变量加载与启动校验（缺项/跨组拒绝）、清单摘要与数据集版本核对 | SPEC-M7-DEPLOY-ADAPT §2–3 |
+| `fixtures.py` | soff-smoke-v1 夹具转换（逐字节复制原文件、专利字段映射为 `patent`、记录原摘要与数据集版本） | SPEC-M7-DEPLOY-ADAPT §8 |
 | `store.py` | SQLite 表结构 | 设计 02 |
 
 ## 验收场景对照（设计稿 03 的 B-C01～B-C17）
@@ -61,14 +70,14 @@ python -B -m etl_b --db etl.sqlite3 approve-title <work_id> <标题> <操作人>
 
 ```bash
 export OPENALEX_API_KEY=<免费 key，https://openalex.org/settings/api>
-python -B -m etl_b.fetch_openalex --out <目录> --count 10000 --approve
+python -B -m etl_b.fetch_openalex --out <目录> --count 1000000 --approve
 python -B -m etl_b --db etl.sqlite3 create <目录>/manifest.json --key real1 --batch-size 200
 python -B -m etl_b --db etl.sqlite3 run <task_id>
 ```
 
 - 无 key 只能取第一页（实测第二页起 401），所以 `--count` 超过 200 且无 key 时脚本直接拒绝，不发请求。
 - 中途失败后重跑同一条命令即可续抓；换过滤条件会被拒绝。`--approve` 表示已人工确认许可（OpenAlex 数据为 CC0，最终确认由成员 7 或组长负责）。
-- 已用 200 条真实样本在临时目录验证过完整流水线；**1 万条尚未抓取**，所以真实成果计数仍不满足要求。
+- 已用 200 条真实样本在临时目录验证过完整流水线；**百万级真实数据尚未抓取**，所以真实成果计数仍不满足要求（规模口径已按用户要求改为百万级，以成员 1/6 最终确认为准）。
 
 ## 容量
 
@@ -76,14 +85,22 @@ python -B -m etl_b --db etl.sqlite3 run <task_id>
 
 10 万条在本机约 93 秒，但吞吐在约 2 万行后下降。排查结论：本机持续单核负载约 3 秒后固定 CPU 工作量耗时升至 5～6 倍（疑似降频），**不能据此得出代码性能结论**，也没有在其他机器上复测。百万级未测。
 
+## 部署适配状态（2026-12-22）
+
+对应 `SPEC-M7-DEPLOY-ADAPT`（`docs/contributions/member-07/requirements/specs/`）：
+
+- 已做：环境变量配置加载与启动拒绝；`ETL_MANIFEST_SHA256`/数据集版本核对；`previous_task_id` 的 STOPPED、账号、来源、类型、输入摘要、规则版本校验与检查点/回执/计数继承；`task.version` 状态更新递增；`processed_count`；不透明 `data_version` 编码（绑定组别、范围、发布序号、输入摘要、规则版本、快照摘要）；`observation.acquired_at`；`soff-smoke-v1` 原字节提取（`etl_b/fixtures/soff-smoke-v1/`）与转换（`etl_b/fixtures.py`）。
+- 未做：RDS PostgreSQL 适配（需驱动与实例）、OBS 上传/读取（需运行身份授权到 `dev/b/`）。
+- `soff-smoke-v1` 转换后运行结果（本地合成夹具，非公共验收）：读 8 条（`awards.csv` 两条，契约文字记 7 条，以实物为准待组长确认）；valid 5（new 5）、quarantine 2（空标题、专利号 `SIM-001-A1` 不符合 B 组专利格式）、review 1（同 DOI 标题冲突）。转换的 `acquired_at` 取 `2026-12-13T00:00:00Z`，待确认。
+
 ## 未完成与已知限制
 
-- **真实数据未达标。** 抓取脚本已写好并验证过 200 条，但满 1 万条需要 API key，尚未执行。`online.py` 只含与来源无关的协议处理；OpenAlex、DBLP、NSF、CORDIS 的具体适配器（字段映射、认证、限速）未实现，设计里"待核实"的接入路径仍待核实。因此**「不少于 10,000 条真实学术成果入库」这条核心要求目前没有满足**，现有 1 万条是合成数据。
+- **真实数据未达标。** 抓取脚本已写好并验证过 200 条，但百万级需要 API key，尚未执行。`online.py` 只含与来源无关的协议处理；OpenAlex、DBLP、NSF、CORDIS 的具体适配器（字段映射、认证、限速）未实现，设计里"待核实"的接入路径仍待核实。因此**「不少于 1,000,000 条真实学术成果入库」这条核心要求目前没有满足**，现有 1 万条是合成数据。
 - **没有对接外部索引或成员 8 的数据库。** 存储是本地 SQLite；`outbox` 只落库，没有消费者。发布对账只比对本地快照。
 - **STOPPED 为终态**是 B 组语义，与 A 组可恢复不同，需成员 1/6 确认（C-2）。
 - 账目新增 `review`、`withdrawn` 两类，扩展了 SPEC-M7-INGEST §6 的提案账目，需确认。
 - 退避参数（1/2/4/8 秒、最多 4 次）、租约 30 秒是候选配置，不是已批准值。
 - 簇级冲突检测（`cluster_records`）有单测但没有接入管线；管线只在写入时逐条检查成果级冲突。
-- 行覆盖率（标准库 `trace`，2026-12-14，111 项测试）：`etl_b` 非测试代码合计 87%（clean 81%、fetch_openalex 82%、tasks 86%、sources 87%、resolve 90%、pipeline 95%、online 96%、gate/store 100%）。这只是行覆盖，不代表分支或边界覆盖；`fetch_openalex.py` 未覆盖的是真实联网部分，`resolve.py` 的机构别名表构建和 `tasks.py` 部分错误分支未被执行。单行超过 1 MiB 的行按坏行隔离，非法 UTF-8 判契约不匹配且不重试（均有测试）；没有 XXE 测试（未实现 XML 适配器）。
+- 行覆盖率（标准库 `trace`，2026-12-14，111 项测试；部署适配后共 127 项测试，未重新统计覆盖率）：`etl_b` 非测试代码合计 87%（clean 81%、fetch_openalex 82%、tasks 86%、sources 87%、resolve 90%、pipeline 95%、online 96%、gate/store 100%）。这只是行覆盖，不代表分支或边界覆盖；`fetch_openalex.py` 未覆盖的是真实联网部分，`resolve.py` 的机构别名表构建和 `tasks.py` 部分错误分支未被执行。单行超过 1 MiB 的行按坏行隔离，非法 UTF-8 判契约不匹配且不重试（均有测试）；没有 XXE 测试（未实现 XML 适配器）。
 - 作者消歧的 Precision/Recall/F1（SPEC-M7-RESOLVE §6）没有独立标注样本，**没有测量**。
 - **人工审查尚未进行**，见 `docs/ai/model-b/usage-log.md` B-M7-001。

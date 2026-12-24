@@ -78,15 +78,15 @@ def _put_obs(conn, ctx, source, rid, *, chash, disposition, work_id, payload, re
              withdrawn=0):
     conn.execute(
         "INSERT INTO observation (source,source_record_id,work_type,content_hash,disposition,work_id,"
-        "simulated,withdrawn,payload,reasons,task_id,rule_version,title_key,year) "
-        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+        "simulated,withdrawn,payload,reasons,task_id,rule_version,title_key,year,acquired_at) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
         "ON CONFLICT(source,source_record_id) DO UPDATE SET content_hash=excluded.content_hash,"
         "disposition=excluded.disposition,work_id=excluded.work_id,simulated=excluded.simulated,"
         "withdrawn=excluded.withdrawn,payload=excluded.payload,reasons=excluded.reasons,"
         "task_id=excluded.task_id,rule_version=excluded.rule_version,title_key=excluded.title_key,"
-        "year=excluded.year",
+        "year=excluded.year,acquired_at=excluded.acquired_at",
         (source.id, rid, source.work_type, chash, disposition, work_id, int(source.is_simulated), withdrawn,
-         dumps(payload), dumps(reasons), ctx.task_id, ctx.rule_version, title_key, year))
+         dumps(payload), dumps(reasons), ctx.task_id, ctx.rule_version, title_key, year, source.acquired_at))
 
 
 def _review(conn, ctx, kind, source_id, rid, work_ids, detail):

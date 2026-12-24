@@ -1,11 +1,11 @@
 """从 OpenAlex 公开 API（数据 CC0）抓取论文，写成冻结 JSONL 和来源清单，供 etl_b 入库。
 
-用法：python -B -m etl_b.fetch_openalex --out <目录> --count 10000 --api-key <key>
+用法：python -B -m etl_b.fetch_openalex --out <目录> --count 1000000 --api-key <key>
 - 不带任何个人信息；User-Agent 为通用客户端名。key 也可放环境变量 OPENALEX_API_KEY。
 - 复用 online.classify_response：429/5xx 带 Retry-After 退避，挑战页会报错。
 - 断点续抓：每抓完一页就落盘并原子保存进度（fetch_state.json）。中途失败后重跑同一条命令即可接着抓。
   进度文件只记录游标、条数和字节数，不含 API key。
-- 按整页写入，所以实际条数是 --count 向上取整到每页 200 条的倍数（count=10000 时正好 10000）。
+- 按整页写入，所以实际条数是 --count 向上取整到每页 200 条的倍数（count=1000000 时正好 1000000）。
 - 输出 papers.jsonl + manifest.json（含 SHA-256）。manifest 的 approved 默认 False，需人工确认许可后用 --approve。
 """
 import argparse
@@ -180,7 +180,7 @@ def build_manifest(papers_path, *, approved, acquired_at=None):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
-    ap.add_argument("--count", type=int, default=10000)
+    ap.add_argument("--count", type=int, default=1000000)
     ap.add_argument("--from-year", type=int, default=2015)
     ap.add_argument("--to-year", type=int, default=2023)
     ap.add_argument("--api-key", default=os.environ.get("OPENALEX_API_KEY"), help="OpenAlex 免费 key；翻页必需")

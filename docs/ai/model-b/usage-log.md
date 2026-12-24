@@ -60,3 +60,33 @@
 | AI 自查修正 | 见 [correction-cases.md](correction-cases.md) B-M7-C06～C08 |
 | 人工审查 | 成员 7 已于 2026-12-14 审阅并确认通过（范围：`etl_b/fetch_openalex.py`、`etl_b/sources.py` 的改动及本次文档）。OpenAlex 许可依据（CC0）的最终确认由成员 7 或组长负责。 |
 | 遗留问题 | 缺 OpenAlex API key，真实 1 万条未抓；见 `etl_b/README.md` |
+
+## B-M7-003 ETL 部署适配（配置、恢复语义、版本与记录）
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-22 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.5（`claude-sonnet-5-5`），通过 Claude Code 使用 |
+| 任务 | 按一期部署契约适配 `etl_b/`：环境配置加载与启动拒绝、清单摘要/数据集版本核对、`previous_task_id` 恢复校验与继承、任务版本递增、`processed_count`、不透明 `data_version`、`observation.acquired_at` |
+| 对应 SPEC | SPEC-M7-DEPLOY-ADAPT v0.1；依据 `main` 上 `etl-release-contract.md`（SPEC-DEPLOY-ETL-001）§1–§3 |
+| 提示词 | [prompts/B-M7-003.md](prompts/B-M7-003.md) 为意图摘要，非逐字记录；完整对话在使用者本机会话记录中 |
+| 生成范围 | 新增 `etl_b/config.py`、`etl_b/fixtures.py`、`etl_b/fixtures/soff-smoke-v1/`（A 组原字节夹具）、`etl_b/tests/test_deploy_adapt.py`、`docs/contributions/member-07/requirements/specs/SPEC-M7-DEPLOY-ADAPT.md`；修改 `etl_b/tasks.py`、`etl_b/sources.py`、`etl_b/store.py`、`etl_b/pipeline.py`、`etl_b/__main__.py`、`etl_b/README.md`、`docs/contributions/member-07/etl-implementation-b.md` |
+| 测试命令 | `python -B -m unittest discover -s etl_b/tests -t .`；`python -B -m etl_b.tests.benchmark --rows 10000` |
+| 测试结果 | 127 项测试全部通过；1 万条合成数据约 3.8 秒入库，账目平衡，规范成果 9000（全部模拟，真实公开成果 0）；转换后的 soff-smoke-v1 本地联调读 8 条（valid 5、quarantine 2、review 1） |
+| AI 自查修正 | 新增测试中“STOPPED 任务不可作为前序恢复”的断言有误（契约允许 STOPPED 后新建任务恢复，仅不可 retry），已按契约修正测试 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并在补充审查人、日期和结论前，本条不算完成。 |
+| 遗留问题 | RDS PostgreSQL、OBS 客户端未实现，需环境授权；`soff-smoke-v1` 契约记 7 条实为 8 条、专利样例行不符合 B 组专利格式、`acquired_at` 取值待确认；见 `etl_b/README.md`「部署适配状态」 |
+
+## B-M7-004 PostgreSQL 适配设计 SPEC
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-22 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.5（`claude-sonnet-5-5`），通过 Claude Code 使用 |
+| 任务 | 编写 `SPEC-M7-PG-ADAPT`：对齐 `etl-release-contract.md`、成员 8 候选 DDL 与 `etl_b/` 现状，列出连接层、SQL 方言、表映射、迁移与待确认项 |
+| 对应 SPEC | SPEC-M7-PG-ADAPT v0.1；未修改代码 |
+| 提示词 | 本次无代码改动，按根目录规则不属于核心代码活动；本条记录供追溯 |
+| 测试 | 未运行代码变更测试 |
+| 人工审查 | 待成员 7 及成员 1/6 确认表映射与依赖选择 |

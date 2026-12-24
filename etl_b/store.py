@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS task (
   previous_task_id TEXT,
   counts TEXT NOT NULL DEFAULT '{}',
   data_version INTEGER,
+  data_version_code TEXT,
   created_at REAL NOT NULL,
   updated_at REAL NOT NULL
 );
@@ -59,7 +60,7 @@ CREATE TABLE IF NOT EXISTS observation (
   work_type TEXT NOT NULL, content_hash TEXT NOT NULL, disposition TEXT NOT NULL,
   work_id TEXT, simulated INTEGER NOT NULL, withdrawn INTEGER NOT NULL DEFAULT 0,
   payload TEXT NOT NULL, reasons TEXT NOT NULL DEFAULT '[]', task_id TEXT NOT NULL,
-  rule_version TEXT NOT NULL, title_key TEXT, year INTEGER,
+  rule_version TEXT NOT NULL, title_key TEXT, year INTEGER, acquired_at TEXT,
   PRIMARY KEY (source, source_record_id)
 );
 CREATE INDEX IF NOT EXISTS observation_work ON observation (work_id);
@@ -91,7 +92,10 @@ CREATE TABLE IF NOT EXISTS review (
 );
 CREATE TABLE IF NOT EXISTS data_version (
   id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT NOT NULL, status TEXT NOT NULL,
-  canonical_real INTEGER NOT NULL, canonical_simulated INTEGER NOT NULL, created_at REAL NOT NULL
+  canonical_real INTEGER NOT NULL, canonical_simulated INTEGER NOT NULL, created_at REAL NOT NULL,
+  code TEXT NOT NULL, group_code TEXT NOT NULL, scope_hash TEXT NOT NULL, publish_seq INTEGER NOT NULL,
+  input_hash TEXT NOT NULL, rule_version TEXT NOT NULL, snapshot_hash TEXT NOT NULL,
+  UNIQUE (group_code, scope_hash, publish_seq)
 );
 CREATE TABLE IF NOT EXISTS snapshot (
   version_id INTEGER NOT NULL, work_id TEXT NOT NULL, public TEXT NOT NULL,

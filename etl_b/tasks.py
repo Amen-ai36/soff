@@ -9,6 +9,7 @@ import random
 import time
 import uuid
 
+from .clean import RULE_VERSION
 from .pipeline import COUNT_KEYS, Ctx, ledger_errors, process_row
 from .sources import SourceError, digest, iter_rows, load_manifest
 from .store import connect, dumps
@@ -40,22 +41,25 @@ def _zero():
 
 
 class Scheduler:
-    def __init__(self, db_path, clock=time.time, rng=None, owner=None):
+    def __init__(self, db_path, clock=time.time, rng=None, owner=None, group="b"):
         self.conn = connect(db_path)
         self.clock = clock
         self.rng = rng or random.Random()
         self.owner = owner or uuid.uuid4().hex[:8]
+        self.group = group
 
     def close(self):
         self.conn.close()
 
     # ---------------- 命令入口（TaskControl） ----------------
     def create(self, account_id, manifest_path, *, request_key, is_admin=True, batch_size=100,
-               mode="live", previous_task_id=None):
+               mode="live", previous_task_id=None, config=None):
         """202 语义：只表示受理。同键同参返回原任务；同键异参 409；同范围已有非终态任务 409。"""
         if not is_admin:
             raise TaskError(403, "FORBIDDEN", "需要管理资格")
         manifest = load_manifest(manifest_path)      # 许可未放行时直接 SourceError，拒绝创建
+        if config is not None:
+            config.verify_manifest(manifest_path, manifest)
         source_code = ",".join(s.id for s in manifest.sources)
         params_hash = digest({"manifest": manifest.fingerprint, "mode": mode, "batch": batch_size})
         scope_hash = digest({"scope": manifest.scope, "mode": mode})
@@ -74,16 +78,28 @@ class Scheduler:
                                  "('PENDING','RUNNING','RETRY_WAIT','STOPPING')",
                                  (source_code, scope_hash)).fetchone():
                 raise TaskError(409, "SCOPE_BUSY", "同范围已有未结束的任务")
+            inherited = None
+            if previous_task_id is not None:
+                inherited = self._validate_previous(previous_task_id, account_id, manifest, source_code)
             task_id = "T" + uuid.uuid4().hex[:12]
+            counts = inherited["counts"] if inherited else dumps(_zero())
+            checkpoint = inherited["checkpoint"] if inherited else 0
+            batch_no = inherited["batch_no"] if inherited else 0
             self.conn.execute(
                 "INSERT INTO task (id,account_id,request_key,source_code,scope_hash,params_hash,manifest_path,"
-                "manifest_hash,rule_version,mode,status,stage,batch_size,previous_task_id,counts,created_at,"
-                "updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,'PENDING','queued',?,?,?,?,?)",
+                "manifest_hash,rule_version,mode,status,stage,batch_size,previous_task_id,counts,checkpoint,"
+                "batch_no,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,'PENDING','queued',?,?,?,?,?,?,?)",
                 (task_id, account_id, request_key, source_code, scope_hash, params_hash, str(manifest.path),
-                 manifest.fingerprint, "b-etl-1", mode, batch_size, previous_task_id, dumps(_zero()), now, now))
+                 manifest.fingerprint, RULE_VERSION, mode, batch_size, previous_task_id, counts, checkpoint,
+                 batch_no, now, now))
+            if inherited:
+                self.conn.execute(
+                    "INSERT INTO batch_receipt (task_id,batch_no,receipt) SELECT ?,batch_no,receipt "
+                    "FROM batch_receipt WHERE task_id=?", (task_id, previous_task_id))
             self.conn.execute("INSERT INTO idempotency (account_id,operation,request_key,params_hash,task_id) "
                               "VALUES (?,?,?,?,?)", (account_id, "create", request_key, params_hash, task_id))
-            _event(self.conn, task_id, 1, "create", f"account={account_id}", now)
+            _event(self.conn, task_id, 1, "create",
+                   f"account={account_id}" + (f" previous={previous_task_id}" if inherited else ""), now)
             self.conn.execute("COMMIT")
             return task_id
         except BaseException:
@@ -91,12 +107,38 @@ class Scheduler:
                 self.conn.execute("ROLLBACK")
             raise
 
+    def _validate_previous(self, previous_task_id, account_id, manifest, source_code):
+        """恢复前校验：前序任务存在、已 STOPPED、账号/来源/类型/输入摘要/规则版本一致。"""
+        prev = self.conn.execute("SELECT * FROM task WHERE id=?", (previous_task_id,)).fetchone()
+        if not prev:
+            raise TaskError(404, "NOT_FOUND", "前序任务不存在")
+        if prev["status"] != "STOPPED":
+            raise TaskError(409, "PREVIOUS_NOT_STOPPED", "前序任务不是 STOPPED，不能恢复")
+        if prev["account_id"] != account_id:
+            raise TaskError(409, "PREVIOUS_PERMISSION_MISMATCH", "前序任务账号不一致")
+        if prev["source_code"] != source_code:
+            raise TaskError(409, "PREVIOUS_SOURCE_MISMATCH", "前序任务来源不一致")
+        try:
+            prev_manifest = load_manifest(prev["manifest_path"])
+        except SourceError as exc:
+            raise TaskError(409, "PREVIOUS_MANIFEST_INVALID", "前序任务清单无法读取或已失效") from exc
+        if ({s.id: s.work_type for s in prev_manifest.sources}
+                != {s.id: s.work_type for s in manifest.sources}):
+            raise TaskError(409, "PREVIOUS_TYPE_MISMATCH", "前序任务来源类型不一致")
+        if prev["manifest_hash"] != manifest.fingerprint:
+            raise TaskError(409, "PREVIOUS_INPUT_MISMATCH", "前序任务输入摘要不一致")
+        if prev["rule_version"] != RULE_VERSION:
+            raise TaskError(409, "PREVIOUS_RULE_VERSION_MISMATCH", "前序任务规则版本不一致")
+        return prev
+
     def get(self, task_id):
         row = self.conn.execute("SELECT * FROM task WHERE id=?", (task_id,)).fetchone()
         if not row:
             raise TaskError(404, "NOT_FOUND", "任务不存在")
         task = dict(row)
         task["counts"] = json.loads(task["counts"])
+        task["processed_count"] = task["counts"]["read"]
+        task["data_version"] = task["data_version_code"] or None
         return task
 
     def stop(self, task_id, *, expected_version=None):
@@ -172,9 +214,10 @@ class Scheduler:
                 return None
             token = row["token"] + 1
             status = "STOPPING" if row["status"] == "STOPPING" else "RUNNING"
-            self.conn.execute("UPDATE task SET status=?,stage=?,token=?,lease_owner=?,lease_until=?,updated_at=? "
-                              "WHERE id=?", (status, "running" if status == "RUNNING" else "stopping", token,
-                                             self.owner, now + LEASE_SECONDS, now, row["id"]))
+            self.conn.execute("UPDATE task SET status=?,stage=?,token=?,lease_owner=?,lease_until=?,"
+                              "version=version+1,updated_at=? WHERE id=?",
+                              (status, "running" if status == "RUNNING" else "stopping", token,
+                               self.owner, now + LEASE_SECONDS, now, row["id"]))
             _event(self.conn, row["id"], row["attempt"], "claim", f"owner={self.owner} token={token}", now)
             self.conn.execute("COMMIT")
             return row["id"], token
@@ -353,16 +396,31 @@ class Scheduler:
                                       "ORDER BY work_id").fetchall()
             real = sum(1 for w in works if not w["simulated"])
             now = self.clock()
-            cur = self.conn.execute("INSERT INTO data_version (task_id,status,canonical_real,canonical_simulated,"
-                                    "created_at) VALUES (?,?,?,?,?)",
-                                    (task_id, "candidate", real, len(works) - real, now))
-            version_id = cur.lastrowid
+            scope_hash = self.conn.execute("SELECT scope_hash FROM task WHERE id=?", (task_id,)).fetchone()["scope_hash"]
+            seq_row = self.conn.execute(
+                "SELECT COALESCE(MAX(publish_seq),0)+1 AS next FROM data_version "
+                "WHERE group_code=? AND scope_hash=?", (self.group, scope_hash)).fetchone()
+            publish_seq = seq_row["next"]
+            snapshot_items = []
             for w in works:
                 fields, public = json.loads(w["fields"]), json.loads(w["public_fields"])
                 item = {"work_id": w["work_id"], "simulated": bool(w["simulated"])}
                 item.update({k: fields[k] for k in public if k in fields})
+                snapshot_items.append((w["work_id"], dumps(item)))
+            snapshot_hash = digest(snapshot_items)
+            version_code = f"{self.group}-{scope_hash[:8]}-{publish_seq:04d}-{snapshot_hash[:12]}"
+            task_row = self.conn.execute("SELECT manifest_hash,rule_version FROM task WHERE id=?",
+                                         (task_id,)).fetchone()
+            cur = self.conn.execute(
+                "INSERT INTO data_version (task_id,status,canonical_real,canonical_simulated,created_at,"
+                "code,group_code,scope_hash,publish_seq,input_hash,rule_version,snapshot_hash) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                (task_id, "candidate", real, len(works) - real, now, version_code, self.group, scope_hash,
+                 publish_seq, task_row["manifest_hash"], task_row["rule_version"], snapshot_hash))
+            version_id = cur.lastrowid
+            for wid, item in snapshot_items:
                 self.conn.execute("INSERT INTO snapshot (version_id,work_id,public) VALUES (?,?,?)",
-                                  (version_id, w["work_id"], dumps(item)))
+                                  (version_id, wid, item))
             snap = self.conn.execute("SELECT COUNT(*) c FROM snapshot WHERE version_id=?", (version_id,)).fetchone()["c"]
             if snap != len(works):
                 raise SourceError("PUBLISH_RECONCILE_FAILED", "候选快照与权威成果数量不一致")
@@ -372,9 +430,10 @@ class Scheduler:
                 self.conn.execute("INSERT INTO outbox (version_id,work_id,op,epoch) VALUES (?,?,?,?)",
                                   (version_id, w["work_id"], "upsert", version_id))
             self.conn.execute("UPDATE task SET status='SUCCEEDED',stage='published',data_version=?,"
-                              "lease_owner=NULL,lease_until=NULL,version=version+1,updated_at=? WHERE id=?",
-                              (version_id, now, task_id))
-            _event(self.conn, task_id, 1, "succeeded", f"data_version={version_id}", now)
+                              "data_version_code=?,lease_owner=NULL,lease_until=NULL,version=version+1,"
+                              "updated_at=? WHERE id=?",
+                              (version_id, version_code, now, task_id))
+            _event(self.conn, task_id, 1, "succeeded", f"data_version={version_code}", now)
             self.conn.execute("COMMIT")
             return "SUCCEEDED"
         except SourceError as exc:
