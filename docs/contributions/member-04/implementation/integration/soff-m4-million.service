@@ -1,0 +1,23 @@
+[Unit]
+Description=SOFF A group read-only synthetic capacity demo
+After=network.target
+
+[Service]
+DynamicUser=yes
+WorkingDirectory=/opt/soff-m4-million
+ExecStart=/usr/bin/python3 -IB integration/million.py catalog.db
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+Restart=on-failure
+MemoryMax=384M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

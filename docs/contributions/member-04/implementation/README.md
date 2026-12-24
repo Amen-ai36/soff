@@ -4,11 +4,17 @@
 
 [12 月 22 日恢复演练和测试结果](integration/recovery-1222.md) · [本次规范](integration/SPEC-M4-003.md)
 
-## 三种运行方式
+## 百万条答辩演示
+
+[百万条入库、检索和复核步骤](integration/million-1224.md) · [演示规范](integration/SPEC-M4-005.md)
+
+## 运行方式
 
 | 方式 | 配置 | 数据与用途 |
 |---|---|---|
-| 静态演示 | 仓库默认 `mode: 'mock'` | 浏览器内存中的合成样例，可展示有共同署名的合作关系。刷新会清空修改。 |
+| 百万条容量演示 | 独立运行 `integration/million.py` | 成员 2 的 ETL 发布快照，100 万条模拟论文，只读检索，单独统计。 |
+| A 组真实样本 | 仓库默认 `mode: 'real'` | 需要同源 A 组后端，使用 openalex-sample 范围。 |
+| 静态演示 | 测试使用 `mode: 'mock'` | 浏览器内存中的合成样例，可展示有共同署名的合作关系。刷新会清空修改。 |
 | A 组私有联调 | 发布包生成 `mode: 'http', base: '/api/v1', sandbox: true` | 读取已经运行的 A 组服务。隔离库复用 Service 和 TaskManager，限定合成证明和课程清单。 |
 | 公共接口客户端 | `mode: 'http', base: '/api/v1', sandbox: false` | 对接 main@039dd9e 的同源 API。要求后端已支持会话 Cookie、CSRF 和公开契约，当前未完成全量验收。 |
 
@@ -16,7 +22,7 @@
 
 ## 本地复现
 
-在本目录运行 `node --test frontend/test/*.test.mjs` 和 `python -m http.server 4174 --bind 127.0.0.1 --directory frontend`。浏览器打开 http://127.0.0.1:4174/ 。前端无需构建，无新增运行时依赖。
+在本目录运行 `node --test frontend/test/*.test.mjs`。仅提供静态文件时默认的真实接口不可用。下方静态回归脚本仅在临时测试站指定模拟模式，不修改线上配置。
 
 使用 Chrome 与仅测试用的 playwright-core 1.66.1，确保 Node 从本目录上级可解析该包。`python integration/check_static.py` 自动启动临时站点，执行 5 项交互回归。联调站通过 SSH 转发到本机 17404 后，执行 `node integration/online.mjs` 做只读走查。脚本的写入路径仅在显式设置 M4_CHECK=yes 并从标准输入提供专用测试账号 JSON 时运行，应使用全新测试库。不要在共享演示库或公共接口上运行写入测试。
 

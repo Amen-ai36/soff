@@ -6,7 +6,7 @@ import { performance } from 'node:perf_hooks'
 import assert from 'node:assert/strict'
 
 const seconds = Number(process.argv[2] || 300)
-const total = Number(process.argv[3] || 10000)
+const total = Number(process.argv[3] || 1000000)
 assert(Number.isSafeInteger(seconds) && seconds >= 2, 'Measure for at least two whole seconds')
 assert([10000, 100000, 500000, 1000000].includes(total), 'Unsupported fixture size')
 const workers = 10
@@ -132,8 +132,17 @@ async function checkMobile() {
   await p.click('[data-action=page-prev]')
   await p.getByText('学术成果样例 0', { exact: true }).waitFor()
   const lastTitle = '学术成果样例 ' + (total - 1)
+  const jump = p.locator('[data-form=jump] input')
+  await jump.fill(String(Math.ceil(total / size) + 1))
+  assert.equal(await jump.evaluate((el) => el.checkValidity()), false)
+  await jump.fill(String(Math.ceil(total / size)))
+  await p.click('[data-form=jump] button')
+  await p.getByText(lastTitle, { exact: true }).waitFor()
+  assert(await p.locator('[data-action=page-next]').isDisabled())
+  await fits()
   await p.fill('#keyword', lastTitle)
   await p.click('form[data-form=search] button.primary')
+  await p.locator('.result-footer span').filter({ hasText: '共 1 条' }).waitFor()
   await p.getByText(lastTitle, { exact: true }).waitFor()
   assert.equal(await p.locator('.result-card').count(), 1)
   assert(await p.locator('[data-action=page-next]').isDisabled())

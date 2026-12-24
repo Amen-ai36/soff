@@ -62,7 +62,10 @@ export function results(r, people) {
   return `<div class="result-list">${r.rows.map(people ? person : card).join('') || empty('没有匹配记录，请调整关键词或筛选条件。')}</div>
     <div class="result-footer"><span>共 ${Number(r.total)} 条 · ${esc(r.version)}</span><div class="pagination">
     <button data-action="page-prev" ${r.page <= 1 ? 'disabled' : ''}>上一页</button>第 ${Number(r.page)}/${pages} 页
-    <button data-action="page-next" ${r.page >= pages ? 'disabled' : ''}>下一页</button></div></div>`
+    <button data-action="page-next" ${r.page >= pages ? 'disabled' : ''}>下一页</button></div>
+    ${pages > 2 ? `<form data-form="jump" class="page-jump">
+      <input aria-label="目标页码" name="page" type="number" inputmode="numeric" min="1" max="${pages}" step="1" required value="${Number(r.page)}">
+      <button>跳转</button></form>` : ''}</div>`
 }
 export function stats(s) {
   return (

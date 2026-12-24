@@ -299,6 +299,13 @@ async function submit(f, button) {
   const id = decodeURIComponent(route().split('/')[1] || '')
   const version = Number(f.dataset.version)
   switch (f.dataset.form) {
+    case 'jump': {
+      const target = Number(v.page)
+      if (!Number.isSafeInteger(target) || target < 1 || target > Number(f.elements.page.max))
+        throw Error('请输入有效页码。')
+      query.page = target
+      return render()
+    }
     case 'published':
       publicationQuery = v.term.trim()
       return go('published/1')

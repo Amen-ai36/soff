@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>百万成果检索 · A 组容量演示</title>
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/million.css">
+    <script type="module" src="/million.js"></script>
+  </head>
+  <body>
+    <header class="site-header"><div class="container header-inner">
+      <strong class="brand">学术成果分享平台</strong><span class="badge">A 组 · 容量演示</span>
+    </div></header>
+    <main class="container main-content">
+      <section class="overview">
+        <div>
+          <p class="eyebrow">已发布的模拟论文</p>
+          <h1><span id="total">读取中</span> <small>条</small></h1>
+          <p>数据来自 A 组合成数据导入任务。当前快照不含真实成果。</p>
+        </div>
+        <div>
+          <h2>发布快照</h2>
+          <p id="version"></p>
+          <details><summary>查看核验信息</summary><p id="origin"></p></details>
+        </div>
+      </section>
+      <section aria-label="检索">
+        <form id="search">
+          <input id="q" name="q" type="search" aria-label="标题、序号或模拟 DOI" maxlength="100" placeholder="输入标题、序号或模拟 DOI">
+          <button class="primary">搜索</button>
+        </form>
+        <div class="shortcuts">
+          <button id="reset">全部论文</button>
+          <button id="last">直达末页</button>
+          <button id="example">查找第 100 万条</button>
+        </div>
+      </section>
+      <p id="status" role="status"></p>
+      <section id="results" aria-label="检索结果"></section>
+      <noscript>请启用浏览器 JavaScript 以读取快照。</noscript>
+    </main>
+  </body>
+</html>

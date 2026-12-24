@@ -80,7 +80,10 @@ p { margin: 8px 0; }
 dt { color: var(--muted); font-size: .8rem; }
 dd { margin: 2px 0 0; }
 .result-footer { display: flex; justify-content: space-between; gap: 16px; align-items: center; margin-top: 18px; color: var(--muted); font-size: .9rem; }
-.pagination { display: flex; align-items: center; gap: 8px; }
+.result-footer, .pagination { flex-wrap: wrap; }
+.pagination, .page-jump { display: flex; align-items: center; gap: 8px; }
+.page-jump input { width: 8em; }
+@media (max-width: 760px) { .page-jump { margin-top: 12px; } }
 .empty-state { border: 1px dashed var(--line); border-radius: 8px; padding: 42px 24px; text-align: center; background: var(--paper); }
 .notice { border-radius: 6px; padding: 10px 12px; margin: 14px 0; background: var(--panel); }
 .notice.success { background: #edf6ef; color: #3f684a; }
