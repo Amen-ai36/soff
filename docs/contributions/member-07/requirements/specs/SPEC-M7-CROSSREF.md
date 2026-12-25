@@ -1,0 +1,94 @@
+# SPEC-M7-CROSSREF：Crossref 免密钥采集适配器（B 组候选实现）
+
+日期：2026-12-25。适用分支：B 组实现分支。依据：`SPEC-M7-INGEST` §2（来源闸门、响应分类、游标翻页）、`SPEC-M7-CLEAN`（字段规范）、`SPEC-M7-DEPLOY-ADAPT`（冻结清单）。本文只描述成员 7 的采集脚本 `etl_b/fetch_crossref.py`，不修改公共 API、数据库语义和验收标准。
+
+## 1 目标与不在范围
+
+目标：在**不申请 API key**的前提下，从 Crossref 公开 REST API（`https://api.crossref.org/works`）按游标翻页抓取最多 100 万条期刊论文，写成冻结 JSONL 和 B 组清单，供现有 `etl_b` 入库管线直接消费。
+
+不在范围：
+- 不修改 `etl_b` 的入库、清洗、去重和发布逻辑（复用现有 `clean.py`/`pipeline.py`/`tasks.py`）。
+- 不把 Crossref 写成已批准的公共来源；清单 `approved` 默认 `false`，许可确认由成员 7 或组长人工完成（与 `fetch_openalex.py` 一致）。
+- 不处理非期刊论文类型（会议论文、预印本、书籍章节、数据集等）；只取 `type:journal-article`。
+- 不抓取摘要全文（Crossref 摘要为 JATS XML 片段，许可状态参差，不在本期字段范围）。
+- 不做增量水位；Crossref 的 `indexed`/`deposited` 时间字段本期不用于水位（见 `SPEC-M7-INGEST` §5，水位字段本身未实现）。
+
+## 2 为什么选 Crossref
+
+实测（2026-12-24，本机与 ECS 服务器）：
+- OpenAlex 无 key 时 `next_cursor` 为空，只能取第一页 200 条；翻页必须有免费 key。服务器上没有 key，百万级采集被阻塞。
+- Crossref REST API 无需 key 即可游标翻页，`cursor=*` 起始，响应 `message.next-cursor` 续页，`message.items` 为记录数组。`total-results` 约 1.9 亿（含所有类型），`type:journal-article` 子集约 4,100 万条，足够覆盖 100 万条。
+- 每页最多 1000 条，默认 200 条；`rows` 参数受 `items-per-page` 校验。为与 OpenAlex 适配器保持同一页大小与断点语义，本期固定 `rows=200`。
+- `mailto=` 参数进入 Crossref 的 polite pool（礼貌池），建议请求间隔约 1 秒；不加 `mailto` 时实测易返回 429。
+
+## 3 接口与请求
+
+- 基础地址：`https://api.crossref.org/works`。
+- 固定查询参数：
+  - `filter=type:journal-article,from-pub-date:<from-year>-01-01,until-pub-date:<to-year>-12-31`（2026-12-25 实测 `to-pub-date` 不是合法过滤器，Crossref 返回 `filter-not-available`；合法名为 `from-pub-date` / `until-pub-date`）
+  - `rows=200`
+  - `select=DOI,title,author,issued,is-referenced-by-count,container-title,type`
+  - `cursor=<游标>`，首屏 `*`
+  - `mailto=<联系邮箱>`，由 `--mailto` 或环境变量 `CROSSREF_MAILTO` 注入；未提供时拒绝运行（`SPEC-M7-INGEST` §2：User-Agent 须标明真实联系信息，未确定邮箱前不虚构）。**邮箱不写入进度文件、清单或日志**，只出现在请求 URL 参数中。
+- User-Agent：`academic-etl-course-client/0.1 (mailto:<邮箱>)`。
+- 超时 60 秒。请求间隔由 `--interval` 指定，默认 1.0 秒（Crossref polite pool 建议约 1 req/s）；请求前 `sleep(interval)`。
+- 响应分类复用 `online.classify_response`：429/5xx 按 `Retry-After` 或指数退避重试，401/403 立即失败，200 但非 JSON / HTML 挑战页判 `SOURCE_CONTRACT_MISMATCH` 不重试。重试参数与 `fetch_openalex.py` 一致：`MAX_RETRIES=5`、`MAX_WAIT=300` 秒。
+
+## 4 字段映射
+
+Crossref `message.items[]` → B 组来源行（`pipeline._raw_record` 会补 `type/source/source_record_id/acquired_at/basis`）：
+
+| B 组字段 | Crossref 字段 | 规则 |
+| --- | --- | --- |
+| `id` | `DOI` | 去首尾空白；缺失则空串，该行不写入（与 OpenAlex 适配器一致） |
+| `title` | `title[0]` | 取数组首元素；非字符串或空则省略 |
+| `year` | `issued.date-parts[0][0]` | 整数年份；缺失则省略，由清洗按 `publication_date` 推断 |
+| `publication_date` | `issued.date-parts[0]` | 年/月/日按位拼成 `YYYY`、`YYYY-MM`、`YYYY-MM-DD`；只有年份时也写（精度 `year`） |
+| `citation_count` | `is-referenced-by-count` | 非负整数；缺失或类型不符则省略 |
+| `venue` | `container-title[0]` | 字符串；缺失则省略 |
+| `authors` | `author[]` | 每项 `{name, orcid, institutions}`：`name` 为 `given + " " + family`（有 given 时），否则 `family`，否则 `name`；`orcid` 取 Crossref 的 `ORCID` 字段（若存在，交给 `clean.normalize_orcid` 校验），否则 `null`；`institutions` 恒为 `[]`（Crossref 该 `select` 不含机构）；没有可拼出姓名的作者项被丢弃 |
+| `doi` | `DOI` | 仅当 `DOI` 非空时写入；清洗阶段 `normalize_doi` 会再校验 |
+
+- `type` 固定为 `journal-article` 的行映射为 B 组 `paper`（由清单来源 `type` 决定，不逐行判断）。
+- 作者字段：Crossref 的 `author` 项可能有 `given`、`family`、`name`、`ORCID`、`affiliation`（`select` 不含 `affiliation`）。`name` 取 `given + family`；无 `given` 时只取 `family`；两者皆无时取 `name`。`ORCID` 原样保留到 `orcid` 字段，由 `clean.normalize_orcid` 校验（非法值记 issue，不隔离）。
+- `DOI` 在 Crossref 中通常为小写；清洗阶段 `normalize_doi` 统一小写。
+- 单行 JSON 超过 `MAX_LINE_CHARS`（1 MiB）会被 `sources.py` 隔离；本期 `select` 不含摘要，正常行远小于该值。
+
+## 5 分页、断点续抓与输出
+
+与 `fetch_openalex.py` 相同结构，便于测试复用：
+
+- 输出目录：`papers.jsonl`（逐页追加，每页 `flush` + `fsync`）、`fetch_state.json`（原子写：`.tmp` + `os.replace`）。
+- 进度文件字段：`version`、`fingerprint`、`cursor`、`written`、`bytes`、`exhausted`。**不包含邮箱**。
+- `fingerprint`：固定查询参数的 SHA-256（`filter`、`rows`、`select`，不含 `cursor` 和 `mailto`）。换过滤条件续抓同一目录会被拒绝（`FETCH_STATE_MISMATCH`）。
+- 续抓：重跑同一条命令从 `state.cursor` 继续；若 `papers.jsonl` 比 `state.bytes` 短 → `FETCH_STATE_CORRUPT`；比它长（崩溃残留）→ 截断到 `state.bytes`。
+- 每页：`message.items` 必须是列表，否则 `SOURCE_CONTRACT_MISMATCH`；`message.next-cursor` 为空/缺失表示结束（`exhausted=true`）；`next-cursor` 重复出现 → `SOURCE_CURSOR_LOOP`。
+- 停止条件：`state.written >= count` 或 `exhausted`；页数上限 `MAX_PAGES` 兜底（`fetch_openalex.py` 同款 10,000 页，1,000,000 / 200 = 5,000 页，足够）。
+- 整页写入：实际条数为 `count` 向上取整到 200 的倍数（`--count 1000000` 正好 1,000,000）。
+- 空 `items` 页但 `next-cursor` 非空：按页处理（不写数据），不提前结束。
+- 完成后写 `manifest.json`：`scope="crossref-articles"`、`version=1`、`sources[0]` 含 `id="crossref"`、`type="paper"`、`path="papers.jsonl"`、`format="jsonl"`、`sha256`、`url="https://api.crossref.org/works"`、`license_ref`、`is_simulated=false`、`approved`（默认 `false`，`--approve` 置 `true`）、`acquired_at`（UTC `YYYY-MM-DDTHH:MM:SSZ`，可由 `--acquired-at` 固定以便复现）、`policy` 的 `access/collect/store` 均为 `true`，`store_fields`/`display_fields` 为 B 组白名单内的字段（`title, year, publication_date, citation_count, venue, authors, doi`）。
+- `--approve` 语义：表示人工已确认 Crossref 元数据许可（Crossref 元数据事实标准为 CC0 1.0 公共领域贡献，见 https://www.crossref.org/operations-and-sustainability/#metadata ；最终确认由成员 7 或组长负责）。**默认不批准**。
+
+## 6 许可与合规
+
+- Crossref REST API 公开、无需注册；元数据以 CC0 1.0 发布（Crossref 官方声明）。抓取只取元数据（DOI、标题、作者、年份、引用数、期刊名），不取全文、摘要、PDF。
+- 遵守 polite pool：带 `mailto`、约 1 req/s、失败按 `Retry-After` 退避，不轮换 IP/账号、不绕过 429。
+- 不在仓库、日志或任务表中保存邮箱、密码、token；邮箱仅经环境变量或命令行参数注入。
+
+## 7 测试与验收
+
+离线测试 `etl_b/tests/test_fetch_crossref.py`（全部合成响应，不联网）：
+- 字段映射：完整记录、缺失字段省略、作者姓名拼装（given+family / 仅 family / name）、ORCID 保留、`date-parts` 年/月/日/缺失、`citation_count` 类型、`title`/`container-title` 空数组。
+- 请求构造：`mailto` 必填拒绝（`SOURCE_AUTH_OR_POLICY` 或 `--mailto` 参数错误）、`cursor=*` 起始、`next-cursor` 续页。
+- 断点续抓：中途 401 失败后从游标继续、崩溃残留截断、不同过滤条件拒绝、已完成不重复请求。
+- 限流与重试：429 + `Retry-After`、503 指数退避、挑战页不重试、重复游标、无 `items` 列表。
+- 清单：`load_manifest` 可加载、`approved` 默认 `false`、`is_simulated=false`、字段白名单合法。
+- 进度文件与清单不含邮箱。
+- 验收：`python -B -m unittest discover -s etl_b/tests -t .` 全部通过；`--count 1000` 冒烟在服务器上真实运行成功并产出可加载清单；随后 `--count 1000000` 抓取。
+
+## 8 风险与待确认
+
+- Crossref 官方限流政策可能调整；若 429 频繁，需降低 `--interval` 或申请 polite pool 更高配额（需邮箱）。
+- 100 万条约 5,000 页 × 1 秒 ≈ 1.5 小时；中断可续抓。
+- 过滤条件 `from-pub-date`/`until-pub-date` 只影响 `published` 日期在范围内的记录，跨年记录按 Crossref 的日期语义。具体年份范围由运行参数 `--from-year/--to-year` 决定（默认 2015–2023，与 OpenAlex 适配器一致）。实测该过滤条件下 `total-results` 约 4,056 万条。
+- 真实数据许可的最终确认、以及"百万级"规模口径写入公共文件，仍需成员 1/6 确认（`SPEC-M7-INGEST` §7）。

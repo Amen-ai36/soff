@@ -1,0 +1,266 @@
+"""从 Crossref 公开 REST API（元数据 CC0 1.0）抓取期刊论文，写成冻结 JSONL 和来源清单，供 etl_b 入库。
+
+用法：python -B -m etl_b.fetch_crossref --out <目录> --count 1000000 --mailto <邮箱>
+- 无需 API key；Crossref 游标翻页对匿名请求开放。mailto 进入 polite pool，必填且不写入进度文件、清单或日志。
+- 复用 online.classify_response：429/5xx 带 Retry-After 退避，挑战页会报错。
+- 断点续抓：每抓完一页就落盘并原子保存进度（fetch_state.json）。中途失败后重跑同一条命令即可接着抓。
+- 按整页写入，所以实际条数是 --count 向上取整到每页 200 条的倍数（count=1000000 时正好 1000000）。
+- 输出 papers.jsonl + manifest.json（含 SHA-256）。manifest 的 approved 默认 False，需人工确认许可后用 --approve。
+"""
+import argparse
+import hashlib
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+from .online import MAX_PAGES, classify_response
+from .sources import SourceError
+
+API = "https://api.crossref.org/works"
+SELECT = "DOI,title,author,issued,is-referenced-by-count,container-title,type"
+PER_PAGE = 200
+MAX_RETRIES = 5
+MAX_WAIT = 300
+DEFAULT_INTERVAL = 1.0
+STATE_NAME = "fetch_state.json"
+STATE_KEYS = ("fingerprint", "cursor", "written", "bytes", "exhausted")
+FIELDS = ["title", "year", "publication_date", "citation_count", "venue", "authors", "doi"]
+
+
+def check_mailto(mailto):
+    """Crossref polite pool 需要真实联系邮箱；未提供时直接拒绝，不发请求、不虚构邮箱。"""
+    if not isinstance(mailto, str) or "@" not in mailto.strip() or any(c.isspace() for c in mailto.strip()):
+        raise SourceError("SOURCE_AUTH_OR_POLICY", "Crossref 抓取必须提供 --mailto 或 CROSSREF_MAILTO（真实联系邮箱）")
+    return mailto.strip()
+
+
+def build_params(from_year=2015, to_year=2023, mailto=None):
+    """固定查询参数。mailto 只在最后加入，指纹不含它。"""
+    params = {"filter": f"type:journal-article,from-pub-date:{from_year}-01-01,"
+                        f"until-pub-date:{to_year}-12-31",
+              "rows": PER_PAGE, "select": SELECT}
+    if mailto is not None:
+        params["mailto"] = mailto
+    return params
+
+
+def http_fetch_factory(base_params, pause=DEFAULT_INTERVAL):
+    def fetch(cursor):
+        time.sleep(pause)
+        params = {**base_params, "cursor": cursor}
+        url = API + "?" + urllib.parse.urlencode(params)
+        headers = {"User-Agent": f"academic-etl-course-client/0.1 (mailto:{base_params.get('mailto', '')})"}
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                return resp.status, dict(resp.headers), resp.read()
+        except urllib.error.HTTPError as exc:
+            return exc.code, dict(exc.headers or {}), exc.read()
+        except (urllib.error.URLError, TimeoutError) as exc:
+            raise SourceError("SOURCE_NETWORK", f"网络错误：{exc.__class__.__name__}", retryable=True) from exc
+    return fetch
+
+
+def _text(value):
+    return " ".join(value.split()) if isinstance(value, str) and value.strip() else None
+
+
+def _first_text(values):
+    if isinstance(values, list) and values:
+        return _text(values[0])
+    return None
+
+
+def _map_date(date_parts):
+    """issued.date-parts -> (year, publication_date)。缺失或类型不符返回 (None, None)。"""
+    if not isinstance(date_parts, list) or not date_parts:
+        return None, None
+    first = date_parts[0]
+    if not isinstance(first, list) or not first or type(first[0]) is not int:
+        return None, None
+    year = first[0]
+    if len(first) >= 3 and type(first[1]) is int and type(first[2]) is int:
+        return year, f"{year:04d}-{first[1]:02d}-{first[2]:02d}"
+    if len(first) >= 2 and type(first[1]) is int:
+        return year, f"{year:04d}-{first[1]:02d}"
+    return year, f"{year:04d}"
+
+
+def map_author(a):
+    """Crossref author -> B 组作者项；ORCID 放 orcid 字段交给 clean.normalize_orcid 校验。"""
+    if not isinstance(a, dict):
+        return None
+    given, family = _text(a.get("given")) or "", _text(a.get("family")) or ""
+    name = _text(" ".join(x for x in (given, family) if x)) or _text(a.get("name"))
+    if not name:
+        return None
+    orcid = a.get("ORCID") if isinstance(a.get("ORCID"), str) and a["ORCID"].strip() else None
+    return {"name": name, "orcid": orcid, "institutions": []}
+
+
+def map_work(w):
+    """Crossref work -> 本项目来源行；缺失字段直接省略，由清洗阶段判定。"""
+    row = {"id": _text(w.get("DOI")) or ""}
+    title = _first_text(w.get("title"))
+    if title:
+        row["title"] = title
+    issued = w.get("issued")
+    year, pub_date = _map_date(issued.get("date-parts") if isinstance(issued, dict) else None)
+    if year is not None:
+        row["year"] = year
+    if pub_date:
+        row["publication_date"] = pub_date
+    citations = w.get("is-referenced-by-count")
+    if type(citations) is int and citations >= 0:
+        row["citation_count"] = citations
+    venue = _first_text(w.get("container-title"))
+    if venue:
+        row["venue"] = venue
+    raw_authors = w.get("author")
+    row["authors"] = [a for a in (map_author(x) for x in raw_authors) if a] if isinstance(raw_authors, list) else None
+    if row["id"]:
+        row["doi"] = row["id"]
+    return row
+
+
+def params_fingerprint(params):
+    """过滤条件的指纹，用来拒绝用不同条件续抓同一份进度。mailto 和游标不参与。"""
+    stable = {k: v for k, v in params.items() if k not in ("mailto", "cursor")}
+    return hashlib.sha256(json.dumps(stable, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def _load_state(path):
+    if not path.exists():
+        return None
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+        if (not isinstance(state, dict) or any(k not in state for k in STATE_KEYS)
+                or type(state["written"]) is not int or type(state["bytes"]) is not int):
+            raise ValueError
+    except (OSError, ValueError) as exc:
+        raise SourceError("FETCH_STATE_CORRUPT", f"进度文件 {path.name} 损坏，删除输出目录后重新抓取") from exc
+    return state
+
+
+def _save_state(path, state):
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _get_page(fetch, cursor, sleep):
+    for attempt in range(MAX_RETRIES + 1):
+        try:
+            status, headers, body = fetch(cursor)
+            page = classify_response(status, headers, body)
+            message = page.get("message") if isinstance(page, dict) else None
+            if not isinstance(message, dict) or not isinstance(message.get("items"), list):
+                raise SourceError("SOURCE_CONTRACT_MISMATCH", "分页响应缺少 message.items 列表")
+            return message
+        except SourceError as exc:
+            if not exc.retryable or attempt == MAX_RETRIES:
+                raise
+            wait = exc.retry_after if exc.retry_after is not None else 2 ** (attempt + 1)
+            sleep(min(wait, MAX_WAIT))
+
+
+def fetch_to_jsonl(fetch, out_dir, *, count, fingerprint, sleep=time.sleep, max_pages=MAX_PAGES):
+    """抓取并写 papers.jsonl，可续抓。返回已写入条数。"""
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    path, state_path = out / "papers.jsonl", out / STATE_NAME
+    state = _load_state(state_path)
+    if state is None:
+        path.write_bytes(b"")
+        state = {"version": 1, "fingerprint": fingerprint, "cursor": "*", "written": 0, "bytes": 0,
+                 "exhausted": False}
+        _save_state(state_path, state)
+    else:
+        if state["fingerprint"] != fingerprint:
+            raise SourceError("FETCH_STATE_MISMATCH", "过滤条件与上次不同，不能续抓；换一个输出目录")
+        size = path.stat().st_size if path.exists() else -1
+        if size < state["bytes"]:
+            raise SourceError("FETCH_STATE_CORRUPT", "papers.jsonl 比进度记录短，删除输出目录后重新抓取")
+        if size > state["bytes"]:  # 上次在写完数据、保存进度之前中断：丢弃多出的残留
+            os.truncate(path, state["bytes"])
+    seen = {state["cursor"]}
+    pages = 0
+    with path.open("ab") as fh:
+        while state["written"] < count and not state["exhausted"]:
+            if pages >= max_pages:
+                raise SourceError("SOURCE_PAGE_LIMIT", f"超过 {max_pages} 页仍未结束，已停止")
+            pages += 1
+            message = _get_page(fetch, state["cursor"], sleep)
+            lines = []
+            for work in message["items"]:
+                row = map_work(work) if isinstance(work, dict) else {"id": ""}
+                if row["id"]:
+                    lines.append(json.dumps(row, ensure_ascii=False) + "\n")
+            data = "".join(lines).encode("utf-8")
+            nxt = message.get("next-cursor")
+            if nxt and nxt in seen:
+                raise SourceError("SOURCE_CURSOR_LOOP", "来源重复返回已见过的游标，已停止以避免死循环")
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+            state["written"] += len(lines)
+            state["bytes"] += len(data)
+            if nxt:
+                seen.add(nxt)
+                state["cursor"] = nxt
+            else:
+                state["exhausted"] = True
+            _save_state(state_path, state)
+    return state["written"]
+
+
+def build_manifest(papers_path, *, approved, acquired_at=None):
+    digest = hashlib.sha256(Path(papers_path).read_bytes()).hexdigest()
+    acquired_at = acquired_at or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    return {"scope": "crossref-articles", "version": 1, "organization_aliases": {}, "domain_map": {},
+            "sources": [{"id": "crossref", "type": "paper", "path": Path(papers_path).name, "format": "jsonl",
+                         "sha256": digest, "url": "https://api.crossref.org/works",
+                         "license_ref": "CC0-1.0 (Crossref metadata)", "is_simulated": False,
+                         "approved": bool(approved), "acquired_at": acquired_at,
+                         "policy": {"access": True, "collect": True, "store": True,
+                                    "store_fields": FIELDS, "display_fields": FIELDS}}]}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--count", type=int, default=1000000)
+    ap.add_argument("--from-year", type=int, default=2015)
+    ap.add_argument("--to-year", type=int, default=2023)
+    ap.add_argument("--mailto", default=os.environ.get("CROSSREF_MAILTO"), help="真实联系邮箱；也可放环境变量 CROSSREF_MAILTO")
+    ap.add_argument("--interval", type=float, default=DEFAULT_INTERVAL, help="请求间隔秒数，默认 1.0（polite pool）")
+    ap.add_argument("--acquired-at", default=None, help="固定采集时间（UTC），默认当前时间")
+    ap.add_argument("--approve", action="store_true", help="人工确认许可后才使用")
+    args = ap.parse_args(argv)
+    try:
+        mailto = check_mailto(args.mailto)
+    except SourceError as exc:
+        ap.error(str(exc))
+    params = build_params(args.from_year, args.to_year, mailto)
+    fingerprint = params_fingerprint(params)
+    params["mailto"] = mailto
+    out = Path(args.out)
+    try:
+        written = fetch_to_jsonl(http_fetch_factory(params, pause=args.interval), out, count=args.count,
+                                 fingerprint=fingerprint)
+    except SourceError as exc:
+        print(f"失败 [{exc.code}]：{exc}。进度已保存，重跑同一条命令可续抓。", file=sys.stderr)
+        return 1
+    manifest = build_manifest(out / "papers.jsonl", approved=args.approve, acquired_at=args.acquired_at)
+    (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(json.dumps({"rows": written, "sha256": manifest["sources"][0]["sha256"], "approved": bool(args.approve)}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

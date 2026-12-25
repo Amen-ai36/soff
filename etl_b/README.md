@@ -40,6 +40,7 @@ python -B -m etl_b approve-title <work_id> <标题> <操作人> <原因>
 | `tasks.py` | 幂等创建、同范围互斥、租约+执行代次令牌、批次事务与回执、退避、停止/重试、候选版本发布 | INGEST §1、§3–5，设计 01 §3 |
 | `online.py` | 响应分类（429/5xx 可重试、挑战页判契约不匹配）、Retry-After 秒/日期、游标翻页与循环检测；不联网，取数函数注入 | INGEST §2.4，设计 01 |
 | `fetch_openalex.py` | OpenAlex 抓取（需 API key 才能翻页）、断点续抓、生成冻结 JSONL 和清单；清单默认 `approved=false` | INGEST §2 |
+| `fetch_crossref.py` | Crossref 抓取（无需 key，游标翻页，`--mailto` 进 polite pool）、断点续抓、生成冻结 JSONL 和清单；清单默认 `approved=false` | SPEC-M7-CROSSREF、INGEST §2 |
 | `config.py` | 部署环境变量加载与启动校验（缺项/跨组拒绝）、清单摘要与数据集版本核对 | SPEC-M7-DEPLOY-ADAPT §2–3 |
 | `fixtures.py` | soff-smoke-v1 夹具转换（逐字节复制原文件、专利字段映射为 `patent`、记录原摘要与数据集版本） | SPEC-M7-DEPLOY-ADAPT §8 |
 | `store.py` | SQLite 表结构 | 设计 02 |
@@ -65,6 +66,19 @@ python -B -m etl_b approve-title <work_id> <标题> <操作人> <原因>
 | B-C15 撤回即时生效 | `test_withdrawal_takes_effect_in_authoritative_view_immediately` | 部分：权威视图立即生效；**epoch 阻断旧索引/缓存/PIT 未实现**（无索引） |
 | B-C16 同版本对账 | `test_publish_swaps_versions_and_reconciles` | 部分：只对账快照与权威表的 ID 集合；**没有对接外部索引**（C-4 待成员 8） |
 | B-C17 计数口径 | `test_batch_ledger_example_from_design`、`test_end_to_end_counts_and_ledger` | 通过；真实/模拟单列 |
+
+## 真实数据抓取（Crossref，无需 API key）
+
+```bash
+export CROSSREF_MAILTO=<真实联系邮箱>
+python -B -m etl_b.fetch_crossref --out <目录> --count 1000000 --approve
+python -B -m etl_b --db etl.sqlite3 create <目录>/manifest.json --key real1 --batch-size 200
+python -B -m etl_b --db etl.sqlite3 run <task_id>
+```
+
+- 设计见 `docs/contributions/member-07/requirements/specs/SPEC-M7-CROSSREF.md`。Crossref 游标翻页无需 key（实测 200 行/页，`next-cursor` 可续页），`mailto` 必填并进入 polite pool；默认请求间隔 1 秒，约 5,000 页 ≈ 1.5 小时抓满 100 万条。
+- 只取期刊论文元数据（`type:journal-article`）：DOI、标题、作者、年份/日期、引用数、期刊名；不取摘要或全文。清单 `approved` 默认 `false`，`--approve` 表示人工已确认 Crossref 元数据许可（CC0 1.0）。
+- `mailto` 不写入进度文件、清单或日志；未提供时脚本直接拒绝，不发请求。中途失败后重跑同一条命令即可续抓；换过滤条件会被拒绝。
 
 ## 真实数据抓取（OpenAlex）
 

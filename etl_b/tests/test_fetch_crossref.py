@@ -1,0 +1,291 @@
+"""fetch_crossref 的离线测试：字段映射、请求参数、断点续抓、重试、清单。不联网，全部是合成响应。"""
+import contextlib
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from etl_b import fetch_crossref as fc
+from etl_b.sources import SourceError, load_manifest
+
+JSON_HEADERS = {"Content-Type": "application/json"}
+
+
+def work(i, **extra):
+    row = {"DOI": f"10.1000/x{i}", "title": [f"Title {i}"], "issued": {"date-parts": [[2020, 1, 2]]},
+           "is-referenced-by-count": i, "container-title": ["Nature"], "type": "journal-article",
+           "author": [{"given": "Ada", "family": "Lovelace", "ORCID": "https://orcid.org/0000-0002-1825-0097"}]}
+    row.update(extra)
+    return row
+
+
+def page(works, next_cursor):
+    body = {"status": "ok", "message-type": "work-list",
+            "message": {"next-cursor": next_cursor, "items": works, "total-results": 41000000}}
+    return 200, JSON_HEADERS, json.dumps(body).encode("utf-8")
+
+
+class FakeApi:
+    """按游标返回页面；``overrides`` 指定某个游标返回的响应（覆盖正常页）。"""
+
+    def __init__(self, pages, overrides=None):
+        self.pages, self.overrides, self.calls = pages, dict(overrides or {}), []
+
+    def __call__(self, cursor):
+        self.calls.append(cursor)
+        override = self.overrides.get(cursor)
+        if override:
+            return override.pop(0) if isinstance(override, list) else override
+        return self.pages[cursor]
+
+
+def three_pages():
+    return {"*": page([work(1), work(2)], "c1"), "c1": page([work(3), work(4)], "c2"),
+            "c2": page([work(5), work(6)], None)}
+
+
+class MapWorkTests(unittest.TestCase):
+    def test_full_record(self):
+        row = fc.map_work(work(7))
+        self.assertEqual(row["id"], "10.1000/x7")
+        self.assertEqual(row["doi"], "10.1000/x7")
+        self.assertEqual(row["title"], "Title 7")
+        self.assertEqual(row["year"], 2020)
+        self.assertEqual(row["publication_date"], "2020-01-02")
+        self.assertEqual(row["citation_count"], 7)
+        self.assertEqual(row["venue"], "Nature")
+        self.assertEqual(row["authors"], [{"name": "Ada Lovelace", "orcid": "https://orcid.org/0000-0002-1825-0097",
+                                           "institutions": []}])
+
+    def test_missing_doi_gives_empty_id_and_no_doi(self):
+        row = fc.map_work(work(1, DOI=None))
+        self.assertEqual(row["id"], "")
+        self.assertNotIn("doi", row)
+        self.assertEqual(fc.map_work({})["id"], "")
+
+    def test_missing_title_and_venue_are_omitted(self):
+        row = fc.map_work(work(1, title=[], **{"container-title": None}))
+        self.assertNotIn("title", row)
+        self.assertNotIn("venue", row)
+
+    def test_date_parts_variants(self):
+        self.assertEqual(fc.map_work(work(1, issued={"date-parts": [[2019]]}))["publication_date"], "2019")
+        self.assertEqual(fc.map_work(work(1, issued={"date-parts": [[2019, 5]]}))["publication_date"], "2019-05")
+        row = fc.map_work(work(1, issued={"date-parts": [[]]}))
+        self.assertNotIn("year", row)
+        self.assertNotIn("publication_date", row)
+        row = fc.map_work(work(1, issued=None))
+        self.assertNotIn("year", row)
+        row = fc.map_work(work(1, issued={"date-parts": [["2020"]]}))
+        self.assertNotIn("year", row)
+
+    def test_citation_count_must_be_non_negative_int(self):
+        for bad in (None, -1, "5", True):
+            self.assertNotIn("citation_count", fc.map_work(work(1, **{"is-referenced-by-count": bad})))
+
+    def test_author_name_variants_and_bad_entries(self):
+        row = fc.map_work(work(1, author=[
+            {"given": "Ada", "family": "Lovelace"},
+            {"family": "Turing"},
+            {"name": "Institute of X"},
+            {"given": "Only"},
+            {"given": " ", "family": " "},
+            "junk"]))
+        self.assertEqual([a["name"] for a in row["authors"]], ["Ada Lovelace", "Turing", "Institute of X", "Only"])
+        self.assertEqual(row["authors"][0]["orcid"], None)
+
+    def test_missing_author_list_is_none_not_empty(self):
+        self.assertIsNone(fc.map_work(work(1, author=None))["authors"])
+        w = work(1)
+        del w["author"]
+        self.assertIsNone(fc.map_work(w)["authors"])
+
+    def test_author_list_without_usable_entries_is_empty(self):
+        self.assertEqual(fc.map_work(work(1, author=[{"given": "", "family": ""}, None]))["authors"], [])
+
+
+class ParamsTests(unittest.TestCase):
+    def test_mailto_is_required(self):
+        for bad in (None, "", "no-at-sign", "a b@c.d", "   "):
+            with self.assertRaises(SourceError) as ctx:
+                fc.check_mailto(bad)
+            self.assertEqual(ctx.exception.code, "SOURCE_AUTH_OR_POLICY")
+        self.assertEqual(fc.check_mailto(" etl@example.org "), "etl@example.org")
+
+    def test_mailto_does_not_change_fingerprint(self):
+        base = {"filter": "a", "rows": 200, "select": "DOI"}
+        self.assertEqual(fc.params_fingerprint(base), fc.params_fingerprint({**base, "mailto": "a@b.c"}))
+        self.assertNotEqual(fc.params_fingerprint(base), fc.params_fingerprint({**base, "filter": "b"}))
+
+    def test_build_params_uses_until_pub_date_and_mailto(self):
+        # 2026-12-25 实测 Crossref 不认 to-pub-date（filter-not-available），合法的是 until-pub-date
+        params = fc.build_params(2015, 2023, "a@b.c")
+        self.assertEqual(params["filter"],
+                         "type:journal-article,from-pub-date:2015-01-01,until-pub-date:2023-12-31")
+        self.assertNotIn("to-pub-date", params["filter"])
+        self.assertEqual(params["rows"], fc.PER_PAGE)
+        self.assertEqual(params["mailto"], "a@b.c")
+        self.assertNotIn("mailto", fc.build_params(2015, 2023))
+
+
+class FetchTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.out = Path(tmp.name) / "out"
+        self.slept = []
+
+    def run_fetch(self, api, count=100, fp="fp"):
+        return fc.fetch_to_jsonl(api, self.out, count=count, fingerprint=fp, sleep=self.slept.append)
+
+    def ids(self):
+        text = (self.out / "papers.jsonl").read_text(encoding="utf-8")
+        return [json.loads(line)["id"] for line in text.splitlines()]
+
+    def test_reads_all_pages_until_cursor_ends(self):
+        api = FakeApi(three_pages())
+        self.assertEqual(self.run_fetch(api), 6)
+        self.assertEqual(self.ids(), [f"10.1000/x{i}" for i in range(1, 7)])
+        self.assertEqual(api.calls, ["*", "c1", "c2"])
+
+    def test_stops_after_the_page_that_reaches_count(self):
+        api = FakeApi(three_pages())
+        self.assertEqual(self.run_fetch(api, count=3), 4)  # 整页写入，向上取整
+        self.assertEqual(api.calls, ["*", "c1"])
+
+    def test_resume_continues_from_saved_cursor_without_duplicates(self):
+        pages = three_pages()
+        bad = FakeApi(pages, {"c1": (401, JSON_HEADERS, b"{}")})
+        with self.assertRaises(SourceError) as ctx:
+            self.run_fetch(bad)
+        self.assertEqual(ctx.exception.code, "SOURCE_AUTH_OR_POLICY")
+        self.assertEqual(self.ids(), ["10.1000/x1", "10.1000/x2"])
+        good = FakeApi(pages)
+        self.assertEqual(self.run_fetch(good), 6)
+        self.assertEqual(good.calls, ["c1", "c2"])
+        self.assertEqual(self.ids(), [f"10.1000/x{i}" for i in range(1, 7)])
+
+    def test_resume_discards_partial_bytes_left_by_a_crash(self):
+        pages = three_pages()
+        with self.assertRaises(SourceError):
+            self.run_fetch(FakeApi(pages, {"c1": (401, JSON_HEADERS, b"{}")}))
+        with (self.out / "papers.jsonl").open("ab") as fh:
+            fh.write(b'{"id": "x99", "title": "half')
+        self.assertEqual(self.run_fetch(FakeApi(pages)), 6)
+        self.assertEqual(self.ids(), [f"10.1000/x{i}" for i in range(1, 7)])
+
+    def test_truncated_data_file_is_reported(self):
+        pages = three_pages()
+        with self.assertRaises(SourceError):
+            self.run_fetch(FakeApi(pages, {"c1": (401, JSON_HEADERS, b"{}")}))
+        (self.out / "papers.jsonl").write_bytes(b"")
+        with self.assertRaises(SourceError) as ctx:
+            self.run_fetch(FakeApi(pages))
+        self.assertEqual(ctx.exception.code, "FETCH_STATE_CORRUPT")
+
+    def test_resume_with_different_filter_is_refused(self):
+        self.run_fetch(FakeApi(three_pages()), fp="one")
+        with self.assertRaises(SourceError) as ctx:
+            self.run_fetch(FakeApi(three_pages()), fp="two")
+        self.assertEqual(ctx.exception.code, "FETCH_STATE_MISMATCH")
+
+    def test_finished_run_makes_no_more_requests(self):
+        self.run_fetch(FakeApi(three_pages()))
+        again = FakeApi(three_pages())
+        self.assertEqual(self.run_fetch(again), 6)
+        self.assertEqual(again.calls, [])
+
+    def test_larger_count_on_resume_continues_the_same_run(self):
+        pages = three_pages()
+        self.assertEqual(self.run_fetch(FakeApi(pages), count=2), 2)
+        api = FakeApi(pages)
+        self.assertEqual(self.run_fetch(api, count=100), 6)
+        self.assertEqual(api.calls, ["c1", "c2"])
+
+    def test_corrupt_state_file_is_reported(self):
+        self.out.mkdir(parents=True)
+        (self.out / fc.STATE_NAME).write_text("not json", encoding="utf-8")
+        with self.assertRaises(SourceError) as ctx:
+            self.run_fetch(FakeApi(three_pages()))
+        self.assertEqual(ctx.exception.code, "FETCH_STATE_CORRUPT")
+
+    def test_rate_limit_is_retried_with_retry_after(self):
+        api = FakeApi(three_pages(), {"*": [(429, {"Retry-After": "3"}, b""), page([work(1)], None)]})
+        self.assertEqual(self.run_fetch(api), 1)
+        self.assertEqual(self.slept, [3.0])
+
+    def test_server_error_backoff_grows_and_gives_up(self):
+        api = FakeApi(three_pages(), {"*": (503, {}, b"")})
+        with self.assertRaises(SourceError) as ctx:
+            self.run_fetch(api)
+        self.assertEqual(ctx.exception.code, "HTTP_503")
+        self.assertEqual(self.slept, [2, 4, 8, 16, 32])
+        self.assertEqual(len(api.calls), fc.MAX_RETRIES + 1)
+
+    def test_retry_wait_is_capped(self):
+        api = FakeApi(three_pages(), {"*": [(429, {"Retry-After": "99999"}, b""), page([work(1)], None)]})
+        self.run_fetch(api)
+        self.assertEqual(self.slept, [fc.MAX_WAIT])
+
+    def test_challenge_page_is_not_retried(self):
+        api = FakeApi(three_pages(), {"*": (200, {"Content-Type": "text/html"}, b"<html>")})
+        with self.assertRaises(SourceError) as ctx:
+            self.run_fetch(api)
+        self.assertEqual(ctx.exception.code, "SOURCE_CONTRACT_MISMATCH")
+        self.assertEqual(len(api.calls), 1)
+
+    def test_response_without_items_list_is_a_contract_mismatch(self):
+        api = FakeApi({}, {"*": (200, JSON_HEADERS, b'{"message": {}}')})
+        with self.assertRaises(SourceError) as ctx:
+            self.run_fetch(api)
+        self.assertEqual(ctx.exception.code, "SOURCE_CONTRACT_MISMATCH")
+
+    def test_repeated_cursor_stops_the_loop(self):
+        pages = {"*": page([work(1)], "c1"), "c1": page([work(2)], "c1")}
+        with self.assertRaises(SourceError) as ctx:
+            self.run_fetch(FakeApi(pages))
+        self.assertEqual(ctx.exception.code, "SOURCE_CURSOR_LOOP")
+
+    def test_works_without_doi_are_not_written(self):
+        pages = {"*": page([work(1), {"title": ["no doi"]}, "junk"], None)}
+        self.assertEqual(self.run_fetch(FakeApi(pages)), 1)
+
+    def test_empty_items_page_with_cursor_continues(self):
+        pages = {"*": page([], "c1"), "c1": page([work(2)], None)}
+        self.assertEqual(self.run_fetch(FakeApi(pages)), 1)
+        self.assertEqual(self.ids(), ["10.1000/x2"])
+
+    def test_progress_file_never_contains_the_mailto(self):
+        self.run_fetch(FakeApi(three_pages()), fp=fc.params_fingerprint({"filter": "a", "mailto": "SECRET@example.org"}))
+        for p in self.out.iterdir():
+            self.assertNotIn(b"SECRET@example.org", p.read_bytes())
+
+
+class ManifestTests(unittest.TestCase):
+    def test_manifest_is_accepted_by_the_loader_and_defaults_to_unapproved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            api = FakeApi(three_pages())
+            fc.fetch_to_jsonl(api, tmp, count=100, fingerprint="fp", sleep=lambda s: None)
+            manifest = fc.build_manifest(tmp / "papers.jsonl", approved=False, acquired_at="2026-12-25T00:00:00Z")
+            (tmp / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            loaded = load_manifest(tmp / "manifest.json")
+            self.assertEqual(len(loaded.sources), 1)
+            self.assertEqual(loaded.sources[0].id, "crossref")
+            self.assertEqual(loaded.sources[0].work_type, "paper")
+            self.assertFalse(loaded.sources[0].approved)
+            self.assertFalse(loaded.sources[0].is_simulated)
+            self.assertEqual(loaded.sources[0].acquired_at, "2026-12-25T00:00:00Z")
+            self.assertEqual(manifest["sources"][0]["url"], "https://api.crossref.org/works")
+            self.assertTrue(fc.build_manifest(tmp / "papers.jsonl", approved=True)["sources"][0]["approved"])
+
+    def test_main_refuses_without_mailto(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(io.StringIO()), \
+                self.assertRaises(SystemExit) as ctx:
+            fc.main(["--out", tmp, "--count", "1000", "--mailto", ""])
+        self.assertEqual(ctx.exception.code, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
