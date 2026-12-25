@@ -1,5 +1,7 @@
 # A 组数据采集与 ETL 本地实现
 
+[百万真实论文验收、复现与本地演示](../docs/contributions/member-02/deployment/real-million.md)
+
 [A 组云部署与联调记录](../docs/contributions/member-02/deployment/README.md) · [开发环境变量示例](development-a.env.example)
 
 成员 2 · §5.6 功能实现 · 2026-11-26

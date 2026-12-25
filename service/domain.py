@@ -7,6 +7,7 @@ import unicodedata
 from datetime import datetime, timezone
 
 from etl.catalog import CatalogUnavailable, PublishedCatalog
+from etl import real_catalog
 
 
 TYPES = {"paper", "patent", "project", "award"}
@@ -100,6 +101,9 @@ class Service:
                             (hashlib.sha256(token.encode()).hexdigest(),))
 
     def _published(self, scope, simulated=True):
+        # The standalone catalog never falls back to synthetic or other scopes.
+        if real_catalog.available(self.db, real_catalog.SCOPE, False):
+            return []
         try:
             snapshot = self.catalog.read(scope, simulated=simulated)
         except CatalogUnavailable as exc:
@@ -144,6 +148,14 @@ class Service:
             raise ServiceError("INVALID_INPUT", "分页参数无效")
         if page < 1 or not 1 <= page_size <= 100:
             raise ServiceError("INVALID_INPUT", "分页范围无效")
+        if real_catalog.available(self.db, scope, simulated):
+            if len(query or "") > 256:
+                raise ServiceError("INVALID_INPUT", "检索词过长")
+            try:
+                return real_catalog.search(self.db, norm(query), work_type, year_from, year_to,
+                                           page, page_size, sort)
+            except (ValueError, OverflowError) as exc:
+                raise ServiceError("INVALID_INPUT", "年份无效") from exc
         rows = []
         for row in self._published(scope, simulated):
             if work_type and row.get("type") != work_type:
@@ -175,12 +187,21 @@ class Service:
         """SPEC-M3-DESIGN-001 detail read from the current public snapshot."""
         if not str(work_id or "").strip():
             raise ServiceError("INVALID_INPUT", "成果 ID 不能为空")
+        if real_catalog.available(self.db, scope, simulated):
+            result = real_catalog.detail(self.db, work_id)
+            if not result:
+                raise ServiceError("NOT_FOUND", "成果不存在")
+            return result
         for row in self._published(scope, simulated):
             if row.get("work_id") == work_id:
                 return row
         raise ServiceError("NOT_FOUND", "成果不存在")
 
     def statistics(self, scope="demo", simulated=True):
+        if real_catalog.available(self.db, scope, simulated):
+            count = real_catalog.total(self.db)
+            return dict(total=count, by_type={k: count if k == "paper" else 0 for k in sorted(TYPES)},
+                        organizations=[], fields=[], unknown_year_count=0)
         rows = self._published(scope, simulated)
         by_type = {kind: sum(row.get("type") == kind for row in rows) for kind in sorted(TYPES)}
         organizations = {}

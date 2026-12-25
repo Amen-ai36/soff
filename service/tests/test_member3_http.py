@@ -28,10 +28,10 @@ class Member3HttpTest(unittest.TestCase):
         self.server = create_server(self.db, port=0)
         thread = threading.Thread(target=self.server.serve_forever)
         thread.start()
-        self.addCleanup(self.server.shutdown)
-        self.addCleanup(thread.join, 5)
-        self.addCleanup(self.server.server_close)
         self.addCleanup(self.temp.cleanup)
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(thread.join, 5)
+        self.addCleanup(self.server.shutdown)
 
     def request(self, method, path, payload=None, token=None):
         data = json.dumps(payload).encode() if payload is not None else None

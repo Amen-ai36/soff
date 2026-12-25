@@ -1,5 +1,11 @@
 # 模型 A 使用记录
 
+## 2026-12-25 · 成员 2 百万真实论文
+
+- Codex（GPT-6），任务 SPEC-M2-REAL-001，承接 SPEC-M2-ETL-HANDOFF-001。用户转达组长要求，将最终答辩数据规模提高至百万，验证 A 组数据链路及真实数据质量。
+- 新增 etl/real.py、004_real.sql、real_catalog.py、etl/tests/test_real.py 和 scripts 下的 check_real、demo_real。service/domain.py 增加独立库读取，保留原范围的查询。服务测试遇到 Windows 套接字关闭异常，修正 test_member3_http.py 的清理顺序后全通过。
+- 执行 python -B scripts/verify_a.py、python -B -m unittest discover -s service/tests 及百万库 HTTP 对账。30 项 ETL、10 项服务测试通过。独立实测结果见[验收记录](../../contributions/member-02/deployment/real-million.md)。未进行云端百万级验收。人工审阅记录由实际审阅者填写。
+
 ## 2026-12-23 · 成员 2 部署与采集联调
 
 - 使用 Codex（GPT-6）按组长部署分工完成成员 2 的 A 组工作。以 `main@09e82c1` 的 SPEC-DEPLOY-ETL-001 为依据，从 `a@4e2d054` 创建 `member-02/deployment-etl-20261223`。
