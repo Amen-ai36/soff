@@ -43,7 +43,7 @@ ssh -N -o ExitOnForwardFailure=yes \
 | `/var/lib/softwork-a/soff.sqlite3` | 212,992 bytes | ok / ok |
 | `/var/lib/soff-m4/demo.db` | 180,224 bytes | ok / ok |
 
-备份位于 `/var/backups/soff/<UTC时间与随机后缀>/`，仅 root 可读；manifest 记录 SHA-256 和校验结果。未备份成员 4 的 check/check2 临时测试库。12 月 25 日复核时，OBS 归档定时任务已运行成功并生成提交回执，详见[最终部署核验](20261225-final-deployment-verification.md)。服务器运行身份没有列举和读取权限，桶所有者仍需做对象抽查，不能把本机 receipt 当成完整恢复演练。
+备份位于 `/var/backups/soff/<UTC时间与随机后缀>/`，仅 root 可读；manifest 记录 SHA-256 和校验结果。未备份成员 4 的 check/check2 临时测试库。12 月 25 日复核时，OBS 私有桶已有 52 个对象，A 组和 backup 归档前缀均可见，服务器归档定时任务继续运行成功，详见[最终部署核验](20261225-final-deployment-verification.md)。服务器运行身份没有列举和读取权限，完整恢复演练仍未执行。
 
 本机还验证了备份脚本的缺文件、损坏数据库两条失败路径，均明确报错。环境巡检首版 DynamicUser 无法查询 systemd 状态，已改用既有 `softwork-a` 服务账号后重新实际执行成功；失败记录保留，没有掩盖。
 
@@ -59,7 +59,7 @@ systemctl start soff-environment-check.service
 systemctl disable --now soff-environment-check.timer soff-sqlite-backup.timer
 ```
 
-本机服务失败会在 systemd/journald 中显示。云控制台已看到启用中的 ECS CES 规则，但通知联系人和端到端告警触发尚未核验，不能把本机巡检写成已收到云告警。脚本、SPEC 和服务文件在 [ops](ops/README.md)。
+本机服务失败会在 systemd/journald 中显示。云控制台已看到启用中的 ECS CES 规则，但联系组和联系人列表为空，通知联系人和端到端告警触发尚未核验，不能把本机巡检写成已收到云告警。脚本、SPEC 和服务文件在 [ops](ops/README.md)。
 
 ## 需要服务器所有者协助的云侧事项
 
