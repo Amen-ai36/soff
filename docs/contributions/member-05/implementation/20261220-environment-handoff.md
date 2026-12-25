@@ -1,5 +1,7 @@
 # 12 月 20 日环境交付：完成范围与云账号阻塞
 
+> 当前状态已在 [12 月 25 日最终部署核验](20261225-final-deployment-verification.md) 更新。本文保留 12 月 20 日的历史交接事实，阅读当前状态时以新记录为准。
+
 此页更新 12 月 18 日记录，仅记录真实执行结果。当前是 ECS 上的课程联调环境；不能用“成员 5 已全部完成”概括仍需云账号和各组件负责人的事项。
 
 ## 团队现在可以使用什么
@@ -7,7 +9,7 @@
 | 环境 | 当前部署 | 本机监听 | 12 月 20 日核验 |
 | --- | --- | --- | --- |
 | A 组原后端 | `softwork-a`，release `20261218-225100` | `127.0.0.1:8080` | `/health` 200，active/enabled |
-| A 组前后端联调 | 成员 4 已部署 `soff-m4`，release `m4-03` | 站点 17404、回环 TLS 17443、适配层 18084 | 首页、代理成果接口均 200，active/enabled |
+| A 组前后端联调 | 成员 4 已部署 `soff-m4`，当前 release `m4-128438a` | 站点 17404、回环 TLS 17443、适配层 18084 | 首页、代理成果接口均 200，active/enabled |
 | B 组静态演示 | 成员 9 已部署 `f609431` | `127.0.0.1:8081` | 首页 200；仍为模拟模式，不是完整后端 |
 | Web 运行时 | Nginx + Python 3.10.12 + systemd | Web 端口均为回环地址 | Nginx active/enabled |
 | 主机资源 | 4 vCPU、约 7.4 GiB 内存 | 不适用 | 巡检时可用约 6.7 GiB、磁盘剩余约 32.7 GiB |
@@ -26,7 +28,7 @@ ssh -N -o ExitOnForwardFailure=yes \
 
 保持该终端打开，浏览器访问 A：`http://localhost:17404/`；B：`http://localhost:18081/`。`soff-deploy` 是操作者自己的 SSH 别名，不是 DNS 域名；没有此别名的组员需用自己获准的 SSH 主机配置。访问 A 站使用 localhost，匹配该站的 Host 校验。
 
-当前没有公网 Web 入口。不能直接把服务器公网地址发给老师当作网站地址，也不能把服务器 root 账号当网站账号。A 演示账号由有权限的服务器维护者私下交接，仓库不收录账号文件。
+当前服务器已有端口 80 的 Nginx 公共演示入口，真实 DBLP 百万条演示位于 `/real-million/`。是否把公网地址交给老师仍由组长决定，不能把服务器 root 账号当网站账号。A 演示账号由有权限的服务器维护者私下交接，仓库不收录账号文件。
 
 ## 成员 5 本轮已落地的工作
 
@@ -41,7 +43,7 @@ ssh -N -o ExitOnForwardFailure=yes \
 | `/var/lib/softwork-a/soff.sqlite3` | 212,992 bytes | ok / ok |
 | `/var/lib/soff-m4/demo.db` | 180,224 bytes | ok / ok |
 
-备份位于 `/var/backups/soff/<UTC时间与随机后缀>/`，仅 root 可读；manifest 记录 SHA-256 和校验结果。未备份成员 4 的 check/check2 临时测试库。备份目前仍在同一 ECS，不能防止整台主机或磁盘丢失；异机/OBS 备份尚未配置。
+备份位于 `/var/backups/soff/<UTC时间与随机后缀>/`，仅 root 可读；manifest 记录 SHA-256 和校验结果。未备份成员 4 的 check/check2 临时测试库。12 月 25 日复核时，OBS 归档定时任务已运行成功并生成提交回执，详见[最终部署核验](20261225-final-deployment-verification.md)。服务器运行身份没有列举和读取权限，桶所有者仍需做对象抽查，不能把本机 receipt 当成完整恢复演练。
 
 本机还验证了备份脚本的缺文件、损坏数据库两条失败路径，均明确报错。环境巡检首版 DynamicUser 无法查询 systemd 状态，已改用既有 `softwork-a` 服务账号后重新实际执行成功；失败记录保留，没有掩盖。
 
@@ -57,7 +59,7 @@ systemctl start soff-environment-check.service
 systemctl disable --now soff-environment-check.timer soff-sqlite-backup.timer
 ```
 
-本机服务失败会在 systemd/journald 中显示；尚未接到群消息、邮件或 CES 通知，不能把本机巡检写成已配置云告警。脚本、SPEC 和服务文件在 [ops](ops/README.md)。
+本机服务失败会在 systemd/journald 中显示。云控制台已看到启用中的 ECS CES 规则，但通知联系人和端到端告警触发尚未核验，不能把本机巡检写成已收到云告警。脚本、SPEC 和服务文件在 [ops](ops/README.md)。
 
 ## 需要服务器所有者协助的云侧事项
 
@@ -79,6 +81,8 @@ RDS/CSS 接入仍须成员 2/3、7/8 提供可运行版本和迁移记录；ELB�
 这段话是供用户自行转发的草稿，本轮没有向组长或群聊发送任何消息。
 
 ## 补充：Edge 已登录云账号的实际核验
+
+以下内容是 12 月 20 日使用学生账号做的历史核验。随后通过服务器和资源所有者账号确认了 `ecs-a0a1`、私有 OBS 桶和 CES 规则，因此不要把这段历史里的“当前账号不可见”理解成服务器或桶不存在。最新可执行状态见[12 月 25 日最终部署核验](20261225-final-deployment-verification.md)。
 
 用户随后提供已登录的 Edge 学生资源页面，并授权继续操作。已通过界面完成以下只读核验：
 
