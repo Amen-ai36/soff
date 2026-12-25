@@ -59,7 +59,7 @@ systemctl start soff-environment-check.service
 systemctl disable --now soff-environment-check.timer soff-sqlite-backup.timer
 ```
 
-本机服务失败会在 systemd/journald 中显示。云控制台已看到启用中的 ECS CES 规则，但联系组和联系人列表为空，通知联系人和端到端告警触发尚未核验，不能把本机巡检写成已收到云告警。脚本、SPEC 和服务文件在 [ops](ops/README.md)。
+本机服务失败会在 systemd/journald 中显示。12 月 25 日已创建 CES 联系人、联系组并绑定邮件告警策略；SMN 邮件订阅确认尚未发送，实际告警送达仍未验证。当前配置边界见[最终部署核验](20261225-final-deployment-verification.md)。脚本、SPEC 和服务文件在 [ops](ops/README.md)。
 
 ## 需要服务器所有者协助的云侧事项
 
