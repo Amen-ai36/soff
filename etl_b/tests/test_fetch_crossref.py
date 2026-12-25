@@ -128,6 +128,16 @@ class ParamsTests(unittest.TestCase):
         self.assertEqual(params["mailto"], "a@b.c")
         self.assertNotIn("mailto", fc.build_params(2015, 2023))
 
+    def test_gzip_response_is_decoded(self):
+        import gzip
+        body = json.dumps({"message": {"items": [{"DOI": "10.1/x"}]}}).encode("utf-8")
+        out = fc._decode_body({"Content-Encoding": "gzip"}, gzip.compress(body))
+        self.assertEqual(json.loads(out)["message"]["items"][0]["DOI"], "10.1/x")
+        self.assertEqual(fc._decode_body({}, body), body)
+        with self.assertRaises(SourceError) as ctx:
+            fc._decode_body({"Content-Encoding": "gzip"}, b"not gzip")
+        self.assertEqual(ctx.exception.code, "SOURCE_CONTRACT_MISMATCH")
+
 
 class FetchTests(unittest.TestCase):
     def setUp(self):
@@ -263,6 +273,21 @@ class FetchTests(unittest.TestCase):
 
 
 class ManifestTests(unittest.TestCase):
+    def test_connection_reset_is_retryable_network_error(self):
+        # 2026-12-25 实测：读到一半被对端 reset 抛 ConnectionResetError（OSError），必须按可重试网络错误处理
+        import urllib.request
+        from unittest import mock
+
+        def boom(req, timeout=None):
+            raise ConnectionResetError(10054, "remote reset")
+
+        with mock.patch.object(urllib.request, "urlopen", side_effect=boom):
+            fetch = fc.http_fetch_factory({"mailto": "x@y.z"}, pause=0)
+            with self.assertRaises(SourceError) as ctx:
+                fetch("*")
+        self.assertEqual(ctx.exception.code, "SOURCE_NETWORK")
+        self.assertTrue(ctx.exception.retryable)
+
     def test_manifest_is_accepted_by_the_loader_and_defaults_to_unapproved(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)

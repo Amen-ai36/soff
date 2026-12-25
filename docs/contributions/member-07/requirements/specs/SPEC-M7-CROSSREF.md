@@ -18,7 +18,7 @@
 实测（2026-12-24，本机与 ECS 服务器）：
 - OpenAlex 无 key 时 `next_cursor` 为空，只能取第一页 200 条；翻页必须有免费 key。服务器上没有 key，百万级采集被阻塞。
 - Crossref REST API 无需 key 即可游标翻页，`cursor=*` 起始，响应 `message.next-cursor` 续页，`message.items` 为记录数组。`total-results` 约 1.9 亿（含所有类型），`type:journal-article` 子集约 4,100 万条，足够覆盖 100 万条。
-- 每页最多 1000 条，默认 200 条；`rows` 参数受 `items-per-page` 校验。为与 OpenAlex 适配器保持同一页大小与断点语义，本期固定 `rows=200`。
+- 每页最多 1000 条。实测 2026-12-25：`rows=200` 每页约 13~15 秒（100 万条约 18 小时），`rows=1000` 每页约 6~15 秒（约 2~4 小时），且 `rows=1000` 游标翻页正常、页间无重复；故本期固定 `rows=1000`，并带 `Accept-Encoding: gzip`（实测 1000 条页从约 787 KB 降到约 155 KB）。
 - `mailto=` 参数进入 Crossref 的 polite pool（礼貌池），建议请求间隔约 1 秒；不加 `mailto` 时实测易返回 429。
 
 ## 3 接口与请求
@@ -26,7 +26,7 @@
 - 基础地址：`https://api.crossref.org/works`。
 - 固定查询参数：
   - `filter=type:journal-article,from-pub-date:<from-year>-01-01,until-pub-date:<to-year>-12-31`（2026-12-25 实测 `to-pub-date` 不是合法过滤器，Crossref 返回 `filter-not-available`；合法名为 `from-pub-date` / `until-pub-date`）
-  - `rows=200`
+  - `rows=1000`
   - `select=DOI,title,author,issued,is-referenced-by-count,container-title,type`
   - `cursor=<游标>`，首屏 `*`
   - `mailto=<联系邮箱>`，由 `--mailto` 或环境变量 `CROSSREF_MAILTO` 注入；未提供时拒绝运行（`SPEC-M7-INGEST` §2：User-Agent 须标明真实联系信息，未确定邮箱前不虚构）。**邮箱不写入进度文件、清单或日志**，只出现在请求 URL 参数中。
@@ -63,8 +63,10 @@ Crossref `message.items[]` → B 组来源行（`pipeline._raw_record` 会补 `t
 - `fingerprint`：固定查询参数的 SHA-256（`filter`、`rows`、`select`，不含 `cursor` 和 `mailto`）。换过滤条件续抓同一目录会被拒绝（`FETCH_STATE_MISMATCH`）。
 - 续抓：重跑同一条命令从 `state.cursor` 继续；若 `papers.jsonl` 比 `state.bytes` 短 → `FETCH_STATE_CORRUPT`；比它长（崩溃残留）→ 截断到 `state.bytes`。
 - 每页：`message.items` 必须是列表，否则 `SOURCE_CONTRACT_MISMATCH`；`message.next-cursor` 为空/缺失表示结束（`exhausted=true`）；`next-cursor` 重复出现 → `SOURCE_CURSOR_LOOP`。
-- 停止条件：`state.written >= count` 或 `exhausted`；页数上限 `MAX_PAGES` 兜底（`fetch_openalex.py` 同款 10,000 页，1,000,000 / 200 = 5,000 页，足够）。
-- 整页写入：实际条数为 `count` 向上取整到 200 的倍数（`--count 1000000` 正好 1,000,000）。
+- 停止条件：`state.written >= count` 或 `exhausted`；页数上限 `MAX_PAGES` 兜底（`fetch_openalex.py` 同款 10,000 页，1,000,000 / 1000 = 1,000 页，足够）。
+- 整页写入：实际条数为 `count` 向上取整到 1000 的倍数（`--count 1000000` 正好 1,000,000）。
+- 网络错误：`URLError`、`TimeoutError`、`OSError`（含 `ConnectionResetError`，2026-12-25 实测抓取 48,534 条时出现）与 `http.client.HTTPException` 都归为可重试的 `SOURCE_NETWORK`。
+- 响应带 `Content-Encoding: gzip` 时按 gzip 解压；解压失败按 `SOURCE_CONTRACT_MISMATCH` 处理。
 - 空 `items` 页但 `next-cursor` 非空：按页处理（不写数据），不提前结束。
 - 完成后写 `manifest.json`：`scope="crossref-articles"`、`version=1`、`sources[0]` 含 `id="crossref"`、`type="paper"`、`path="papers.jsonl"`、`format="jsonl"`、`sha256`、`url="https://api.crossref.org/works"`、`license_ref`、`is_simulated=false`、`approved`（默认 `false`，`--approve` 置 `true`）、`acquired_at`（UTC `YYYY-MM-DDTHH:MM:SSZ`，可由 `--acquired-at` 固定以便复现）、`policy` 的 `access/collect/store` 均为 `true`，`store_fields`/`display_fields` 为 B 组白名单内的字段（`title, year, publication_date, citation_count, venue, authors, doi`）。
 - `--approve` 语义：表示人工已确认 Crossref 元数据许可（Crossref 元数据事实标准为 CC0 1.0 公共领域贡献，见 https://www.crossref.org/operations-and-sustainability/#metadata ；最终确认由成员 7 或组长负责）。**默认不批准**。

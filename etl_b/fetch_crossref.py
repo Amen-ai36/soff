@@ -4,11 +4,14 @@
 - 无需 API key；Crossref 游标翻页对匿名请求开放。mailto 进入 polite pool，必填且不写入进度文件、清单或日志。
 - 复用 online.classify_response：429/5xx 带 Retry-After 退避，挑战页会报错。
 - 断点续抓：每抓完一页就落盘并原子保存进度（fetch_state.json）。中途失败后重跑同一条命令即可接着抓。
-- 按整页写入，所以实际条数是 --count 向上取整到每页 200 条的倍数（count=1000000 时正好 1000000）。
+- 按整页写入，所以实际条数是 --count 向上取整到每页 1000 条的倍数（count=1000000 时正好 1000000）。
+- 请求带 Accept-Encoding: gzip，响应按 Content-Encoding 解压；页 1000 条/页。
 - 输出 papers.jsonl + manifest.json（含 SHA-256）。manifest 的 approved 默认 False，需人工确认许可后用 --approve。
 """
 import argparse
+import gzip
 import hashlib
+import http.client
 import json
 import os
 import sys
@@ -23,7 +26,9 @@ from .sources import SourceError
 
 API = "https://api.crossref.org/works"
 SELECT = "DOI,title,author,issued,is-referenced-by-count,container-title,type"
-PER_PAGE = 200
+PER_PAGE = 1000
+# 2026-12-25 实测：rows=200 每页约 13~15 秒（100 万条约 18 小时），rows=1000 每页约 6~7 秒（约 2 小时）；
+# 实测 rows=1000 游标翻页正常、页间无重复。gzip 传输把 1000 条页从约 787 KB 降到约 155 KB。
 MAX_RETRIES = 5
 MAX_WAIT = 300
 DEFAULT_INTERVAL = 1.0
@@ -39,14 +44,25 @@ def check_mailto(mailto):
     return mailto.strip()
 
 
-def build_params(from_year=2015, to_year=2023, mailto=None):
+def build_params(from_year=2015, to_year=2023, mailto=None, rows=PER_PAGE):
     """固定查询参数。mailto 只在最后加入，指纹不含它。"""
     params = {"filter": f"type:journal-article,from-pub-date:{from_year}-01-01,"
                         f"until-pub-date:{to_year}-12-31",
-              "rows": PER_PAGE, "select": SELECT}
+              "rows": rows, "select": SELECT}
     if mailto is not None:
         params["mailto"] = mailto
     return params
+
+
+def _decode_body(headers, body):
+    """按 Content-Encoding 解压 gzip；其他编码原样返回交给 classify_response 判定。"""
+    encoding = str({str(k).lower(): v for k, v in (headers or {}).items()}.get("content-encoding", "")).lower()
+    if encoding == "gzip" and body:
+        try:
+            return gzip.decompress(body)
+        except OSError as exc:
+            raise SourceError("SOURCE_CONTRACT_MISMATCH", "gzip 响应损坏") from exc
+    return body
 
 
 def http_fetch_factory(base_params, pause=DEFAULT_INTERVAL):
@@ -54,15 +70,17 @@ def http_fetch_factory(base_params, pause=DEFAULT_INTERVAL):
         time.sleep(pause)
         params = {**base_params, "cursor": cursor}
         url = API + "?" + urllib.parse.urlencode(params)
-        headers = {"User-Agent": f"academic-etl-course-client/0.1 (mailto:{base_params.get('mailto', '')})"}
+        headers = {"User-Agent": f"academic-etl-course-client/0.1 (mailto:{base_params.get('mailto', '')})",
+                   "Accept-Encoding": "gzip"}
         req = urllib.request.Request(url, headers=headers)
         try:
-            with urllib.request.urlopen(req, timeout=60) as resp:
-                return resp.status, dict(resp.headers), resp.read()
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                status, resp_headers, body = resp.status, dict(resp.headers), resp.read()
         except urllib.error.HTTPError as exc:
             return exc.code, dict(exc.headers or {}), exc.read()
-        except (urllib.error.URLError, TimeoutError) as exc:
+        except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as exc:
             raise SourceError("SOURCE_NETWORK", f"网络错误：{exc.__class__.__name__}", retryable=True) from exc
+        return status, resp_headers, _decode_body(resp_headers, body)
     return fetch
 
 
