@@ -71,12 +71,14 @@ python -B -m etl_b approve-title <work_id> <标题> <操作人> <原因>
 
 ```bash
 export CROSSREF_MAILTO=<真实联系邮箱>
-python -B -m etl_b.fetch_crossref --out <目录> --count 1000000 --approve
+# 推荐：按年份分桶（2015–2023 各取一段游标，年份均衡）
+python -B -m etl_b.fetch_crossref --out <目录> --count 1000000 --balanced --approve
 python -B -m etl_b --db etl.sqlite3 create <目录>/manifest.json --key real1 --batch-size 200
 python -B -m etl_b --db etl.sqlite3 run <task_id>
 ```
 
-- 设计见 `docs/contributions/member-07/requirements/specs/SPEC-M7-CROSSREF.md`。Crossref 游标翻页无需 key（实测 1000 行/页，`next-cursor` 可续页），`mailto` 必填并进入 polite pool；默认请求间隔 1 秒，每页 1000 条、gzip 传输（实测约 6~15 秒/页），约 1,000 页 ≈ 2~4 小时抓满 100 万条。
+- 设计见 `docs/contributions/member-07/requirements/specs/SPEC-M7-CROSSREF.md`。Crossref 游标翻页无需 key（实测 1000 行/页，`next-cursor` 可续页），`mailto` 必填并进入 polite pool；默认请求间隔 1 秒，每页 1000 条、gzip 传输（本机约 6~15 秒/页、服务器约 16 秒/页），约 1,000 页 ≈ 2~5 小时抓满 100 万条。
+- `--balanced`：默认单游标模式返回的记录集中在最早年份（实测 2015 占 97.7%；`sort` 不能与游标同用），加 `--balanced` 后按年份分桶，每年独立游标与配额（count 均分到各年、各自向上取整到整页），年份均衡；进度文件按桶记录，可断点续抓。
 - 只取期刊论文元数据（`type:journal-article`）：DOI、标题、作者、年份/日期、引用数、期刊名；不取摘要或全文。清单 `approved` 默认 `false`，`--approve` 表示人工已确认 Crossref 元数据许可（CC0 1.0）。
 - `mailto` 不写入进度文件、清单或日志；未提供时脚本直接拒绝，不发请求。中途失败后重跑同一条命令即可续抓；换过滤条件会被拒绝。
 
