@@ -55,7 +55,7 @@ describe('HttpApiClient', () => {
     const api = new HttpApiClient({ fetchImpl: fn })
     const page = await api.searchWorks({ ...emptyWorkQuery(), q: 'graph', types: ['paper', 'patent'], yearFrom: 2020, page: 2 })
     const url = new URL(calls[0]!.url, 'http://localhost')
-    expect(url.pathname).toBe('/api/works')
+    expect(url.pathname).toBe('/api/v1/b/works')
     expect(url.searchParams.get('q')).toBe('graph')
     expect(url.searchParams.getAll('type')).toEqual(['paper', 'patent'])
     expect(url.searchParams.get('year_from')).toBe('2020')
@@ -72,7 +72,7 @@ describe('HttpApiClient', () => {
     const api = new HttpApiClient({ fetchImpl: fn, csrfHeaders: () => ({ 'X-CSRF-Token': 't' }) })
     const result = await api.submitClaim({ scholarId: 'A1', statement: 's', evidenceRefs: ['url:https://x.org'], requestKey: 'k' })
     expect(calls[0]!.init.method).toBe('POST')
-    expect(calls[0]!.url).toBe('/api/claims')
+    expect(calls[0]!.url).toBe('/api/v1/b/claims')
     expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ scholar_id: 'A1', statement: 's', evidence_refs: ['url:https://x.org'], request_key: 'k' })
     expect(headersOf(calls[0]!)).toMatchObject({ 'X-CSRF-Token': 't', 'Content-Type': 'application/json' })
     expect(result).toEqual({ id: 'C1', scholarId: 'A1', status: 'PENDING' })
@@ -81,8 +81,22 @@ describe('HttpApiClient', () => {
   it('默认从页面 meta 读取 CSRF 令牌', async () => {
     document.head.innerHTML = '<meta name="csrf-token" content="meta-token">'
     const { fn, calls } = fakeFetch(() => new Response(null, { status: 204 }))
-    await new HttpApiClient({ fetchImpl: fn }).logout()
+    await new HttpApiClient({ fetchImpl: fn, baseUrl: '/api' }).logout()
     expect(headersOf(calls[0]!)['X-CSRF-Token']).toBe('meta-token')
+  })
+
+  it('从匿名会话读取 CSRF，登录后更换令牌并上传 multipart 材料', async () => {
+    const { fn, calls } = fakeFetch((_url, init) => {
+      if (init.method === 'GET') return json(200, { user_id: null, csrf_token: 'anon' })
+      if (init.body instanceof FormData) return json(202, { evidence_id: 'ev_1', valid: true })
+      return json(200, { user_id: 'u1', csrf_token: 'signed-in' })
+    })
+    const api = new HttpApiClient({ fetchImpl: fn })
+    await api.login('u', 'password')
+    expect(headersOf(calls[1]!)['X-CSRF-Token']).toBe('anon')
+    expect(await api.uploadEvidence(new File(['test'], 'sample.pdf'), 'key')).toBe('ev_1')
+    expect(headersOf(calls[2]!)['X-CSRF-Token']).toBe('signed-in')
+    expect(headersOf(calls[2]!)['Content-Type']).toBeUndefined()
   })
 
   it('路径参数编码，前缀末尾斜杠被去除', async () => {
@@ -93,7 +107,7 @@ describe('HttpApiClient', () => {
 
   it('错误体按 code 归类，取追踪编号与字段错误（假设 A-05）', async () => {
     const { fn } = fakeFetch(() => json(409, { code: 'CONFLICT', message: '内部信息', trace_id: 't-1', field_errors: { evidence_refs: '无效' } }))
-    const error = await failureOf(new HttpApiClient({ fetchImpl: fn }).submitClaim({ scholarId: 'A', statement: 's', evidenceRefs: [], requestKey: 'k' }))
+    const error = await failureOf(new HttpApiClient({ fetchImpl: fn, csrfHeaders: () => ({ 'X-CSRF-Token': 't' }) }).submitClaim({ scholarId: 'A', statement: 's', evidenceRefs: [], requestKey: 'k' }))
     expect(error.kind).toBe('CONFLICT')
     expect(error.traceId).toBe('t-1')
     expect(error.fieldErrors).toEqual({ evidenceRefs: '无效' })
@@ -147,7 +161,7 @@ describe('HttpApiClient', () => {
 
   it('各接口路径与方法（假设 A-07～A-15）', async () => {
     const { fn, calls } = fakeFetch(() => json(200, {}))
-    const api = new HttpApiClient({ fetchImpl: fn })
+    const api = new HttpApiClient({ fetchImpl: fn, csrfHeaders: () => ({ 'X-CSRF-Token': 't' }) })
     const filter = { types: [], yearFrom: 2024, yearTo: null }
     await api.login('u', 'p')
     await api.searchScholars({ name: '甲', fieldIds: [], institutionIds: ['I1'], page: 1, pageSize: 20 })
@@ -169,27 +183,27 @@ describe('HttpApiClient', () => {
     await api.stopTask('T1', 2)
     await api.retryTask('T1', 3)
     expect(calls.map((c) => `${c.init.method} ${c.url}`)).toEqual([
-      'POST /api/session',
-      'GET /api/scholars?name=%E7%94%B2&institution_ids=I1&page=1&page_size=20',
-      'GET /api/scholars/A1/portal',
-      'GET /api/me/claims',
-      'GET /api/scholars/A1/maintain',
-      'PATCH /api/scholars/A1/profile',
-      'PUT /api/scholars/A1/visibility',
-      'GET /api/stats/types?year_from=2024',
-      'GET /api/stats/institutions?year_from=2024',
-      'GET /api/stats/fields?year_from=2024',
-      'GET /api/stats/hotspots?year_from=2024',
-      'GET /api/stats/collaborations?field_ids=F1',
-      'GET /api/admin/claims?status=PENDING',
-      'POST /api/admin/claims/C1/decision',
-      'GET /api/admin/tasks',
-      'GET /api/admin/sources',
-      'POST /api/admin/tasks',
-      'POST /api/admin/tasks/T1/stop',
-      'POST /api/admin/tasks/T1/retry',
+      'POST /api/v1/b/session',
+      'GET /api/v1/b/scholars?name=%E7%94%B2&institution_ids=I1&page=1&page_size=20',
+      'GET /api/v1/b/scholars/A1/portal',
+      'GET /api/v1/b/me/claims',
+      'GET /api/v1/b/scholars/A1/maintain',
+      'PATCH /api/v1/b/scholars/A1/profile',
+      'PUT /api/v1/b/scholars/A1/visibility',
+      'GET /api/v1/b/stats/types?year_from=2024',
+      'GET /api/v1/b/stats/institutions?year_from=2024',
+      'GET /api/v1/b/stats/fields?year_from=2024',
+      'GET /api/v1/b/stats/hotspots?year_from=2024',
+      'GET /api/v1/b/stats/collaborations?field_ids=F1',
+      'GET /api/v1/b/admin/claims?status=PENDING',
+      'POST /api/v1/b/admin/claims/C1/decision',
+      'GET /api/v1/b/admin/tasks',
+      'GET /api/v1/b/admin/sources',
+      'POST /api/v1/b/admin/tasks',
+      'POST /api/v1/b/admin/tasks/T1/stop',
+      'POST /api/v1/b/admin/tasks/T1/retry',
     ])
     expect(JSON.parse(String(calls[13]!.init.body))).toEqual({ decision: 'REJECTED', reason: 'r', expected_version: 1, request_key: 'k' })
-    expect(JSON.parse(String(calls[17]!.init.body))).toEqual({ expected_version: 2 })
+    expect(JSON.parse(String(calls[17]!.init.body))).toEqual({ expected_version: 2, request_key: expect.any(String) })
   })
 })

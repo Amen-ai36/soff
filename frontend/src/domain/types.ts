@@ -64,6 +64,7 @@ export interface Page<T> {
   total: number
   page: number
   pageSize: number
+  queryContext?: string
   dataVersion: string
   updatedAt: string | null
 }
@@ -104,6 +105,7 @@ export interface ClaimSubmission {
   statement: string
   evidenceRefs: string[]
   requestKey: string
+  previousApplicationId?: string
 }
 
 export interface ClaimApplication {

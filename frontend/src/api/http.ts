@@ -1,5 +1,6 @@
 // HTTP 实现。所有对未冻结契约的假设（A-01～A-18，见架构文档 02 第 8 节）只出现在本文件。
 
+import { randomRequestKey } from '../domain/requestKey'
 import { isErrorKind, kindFromStatus } from '../domain/errors'
 import type {
   ClaimApplication,
@@ -33,6 +34,8 @@ import type {
 import { ApiError, abortError } from './errors'
 import { keysToCamel, keysToSnake, toCamel } from './naming'
 import type { ApiClient, RequestOptions } from './port'
+
+const B_API_BASE = '/api/v1/b'
 
 export const DEFAULT_TIMEOUT_MS = 10_000
 
@@ -106,6 +109,10 @@ async function toApiError(response: Response): Promise<ApiError> {
   if (record.field_errors !== null && typeof record.field_errors === 'object') {
     for (const [k, v] of Object.entries(record.field_errors as Record<string, unknown>)) {
       if (typeof v === 'string') fieldErrors[toCamel(k)] = v
+      if (v && typeof v === 'object' && 'field' in v && 'message' in v &&
+          typeof v.field === 'string' && typeof v.message === 'string') {
+        fieldErrors[toCamel(v.field)] = v.message
+      }
     }
   }
   return new ApiError(kind, { traceId, fieldErrors })
@@ -117,12 +124,16 @@ export class HttpApiClient implements ApiClient {
   private readonly timeoutMs: number
   private readonly fetchImpl: typeof fetch
   private readonly csrfHeaders: () => Record<string, string>
+  private readonly useSessionCsrf: boolean
+  private csrfToken: string | null = null
+  private sessionPending: Promise<Session | null> | null = null
 
   constructor(options: HttpOptions = {}) {
-    this.baseUrl = (options.baseUrl ?? '/api').replace(/\/$/, '')
+    this.baseUrl = (options.baseUrl ?? B_API_BASE).replace(/\/$/, '')
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
     this.fetchImpl = options.fetchImpl ?? ((input, init) => globalThis.fetch(input, init))
     this.csrfHeaders = options.csrfHeaders ?? readMetaCsrf
+    this.useSessionCsrf = options.csrfHeaders === undefined && this.baseUrl === B_API_BASE
   }
 
   async request<T>(method: string, path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
@@ -139,8 +150,13 @@ export class HttpApiClient implements ApiClient {
 
     try {
       const headers: Record<string, string> = { Accept: 'application/json' }
-      if (method !== 'GET') Object.assign(headers, this.csrfHeaders())
-      if (body !== undefined) headers['Content-Type'] = 'application/json'
+      if (method !== 'GET') {
+        if (this.useSessionCsrf && this.csrfToken === null) await this.getSession()
+        Object.assign(headers, this.csrfHeaders())
+        if (this.csrfToken) headers['X-CSRF-Token'] = this.csrfToken
+      }
+      const multipart = body instanceof FormData
+      if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json'
       let response: Response
       try {
         response = await this.fetchImpl(`${this.baseUrl}${path}`, {
@@ -148,7 +164,7 @@ export class HttpApiClient implements ApiClient {
           headers,
           // 不把令牌放进 URL 或 localStorage；同源凭据由浏览器管理。
           credentials: 'same-origin',
-          body: body === undefined ? undefined : JSON.stringify(keysToSnake(body)),
+          body: multipart ? body : body === undefined ? undefined : JSON.stringify(keysToSnake(body)),
           signal: controller.signal,
         })
       } catch {
@@ -156,9 +172,17 @@ export class HttpApiClient implements ApiClient {
         if (outer?.aborted) throw abortError()
         throw new ApiError('NETWORK')
       }
-      if (!response.ok) throw await toApiError(response)
+      if (!response.ok) {
+        if (response.status === 401) this.csrfToken = null
+        throw await toApiError(response)
+      }
       if (response.status === 204) return undefined as T
-      return keysToCamel<T>(await readJson(response))
+      const result = keysToCamel<T>(await readJson(response))
+      if (this.useSessionCsrf && path === '/session' && result && typeof result === 'object' &&
+          'csrfToken' in result && typeof result.csrfToken === 'string') {
+        this.csrfToken = result.csrfToken
+      }
+      return result
     } finally {
       clearTimeout(timer)
       outer?.removeEventListener('abort', forwardAbort)
@@ -174,20 +198,31 @@ export class HttpApiClient implements ApiClient {
   }
 
   async getSession(options?: RequestOptions): Promise<Session | null> {
-    try {
-      return await this.get<Session>('/session', options)
-    } catch (error) {
-      if (error instanceof ApiError && error.kind === 'UNAUTHENTICATED') return null
-      throw error
+    const load = async () => {
+      try {
+        const result = await this.get<Session | { userId: null }>('/session', options)
+        return !result || result.userId === null ? null : result
+      } catch (error) {
+        if (error instanceof ApiError && error.kind === 'UNAUTHENTICATED') return null
+        throw error
+      }
     }
+    if (options?.signal) return load()
+    this.sessionPending ??= load().finally(() => { this.sessionPending = null })
+    return this.sessionPending
   }
 
   login(username: string, password: string): Promise<Session> {
     return this.request<Session>('POST', '/session', { username, password })
   }
 
-  logout(): Promise<void> {
-    return this.request<void>('DELETE', '/session')
+  async logout(): Promise<void> {
+    await this.request<void>('DELETE', '/session')
+    this.csrfToken = null
+  }
+
+  getCatalogStatus(): Promise<{ simulationCount: number; realCount: number }> {
+    return this.get('/catalog-status')
   }
 
   getFacets(options?: RequestOptions): Promise<Facets> {
@@ -195,7 +230,7 @@ export class HttpApiClient implements ApiClient {
   }
 
   searchWorks(query: WorkQuery, options?: RequestOptions): Promise<Page<WorkSummary>> {
-    return this.get(`/works${buildQuery(workQueryParams(query))}`, options)
+    return this.get(`/works${buildQuery({ ...workQueryParams(query), query_context: options?.queryContext })}`, options)
   }
 
   getWork(id: string, options?: RequestOptions): Promise<WorkDetail> {
@@ -209,12 +244,26 @@ export class HttpApiClient implements ApiClient {
       institution_ids: query.institutionIds,
       page: query.page,
       page_size: query.pageSize,
+      query_context: options?.queryContext,
     }
     return this.get(`/scholars${buildQuery(params)}`, options)
   }
 
   getPortal(scholarId: string, options?: RequestOptions): Promise<ScholarPortal> {
     return this.get(`/scholars/${this.enc(scholarId)}/portal`, options)
+  }
+
+  evidenceDownloadUrl(evidenceId: string): string {
+    return this.baseUrl.replace(/\/b$/, '') + `/private/evidence/${this.enc(evidenceId)}/content`
+  }
+
+  async uploadEvidence(file: File, requestKey: string): Promise<string> {
+    const body = new FormData()
+    body.set('file', file)
+    body.set('request_key', requestKey)
+    const result = await this.request<{ evidenceId: string; valid: boolean }>('POST', '/private/evidence', body)
+    if (!result.valid) throw new ApiError('INVALID_INPUT')
+    return result.evidenceId
   }
 
   submitClaim(submission: ClaimSubmission): Promise<ClaimApplication> {
@@ -230,11 +279,11 @@ export class HttpApiClient implements ApiClient {
   }
 
   updateProfile(scholarId: string, update: ProfileUpdate): Promise<MaintainView> {
-    return this.request('PATCH', `/scholars/${this.enc(scholarId)}/profile`, update)
+    return this.request('PATCH', `/scholars/${this.enc(scholarId)}/profile`, { ...update, requestKey: randomRequestKey() })
   }
 
   setVisibility(scholarId: string, update: VisibilityUpdate): Promise<VisibilityResult> {
-    return this.request('PUT', `/scholars/${this.enc(scholarId)}/visibility`, update)
+    return this.request('PUT', `/scholars/${this.enc(scholarId)}/visibility`, { ...update, requestKey: randomRequestKey() })
   }
 
   getTypeDistribution(filter: StatsFilter, options?: RequestOptions): Promise<TypeDistribution> {
@@ -279,10 +328,10 @@ export class HttpApiClient implements ApiClient {
   }
 
   stopTask(taskId: string, expectedVersion: number): Promise<CollectionTask> {
-    return this.request('POST', `/admin/tasks/${this.enc(taskId)}/stop`, { expectedVersion })
+    return this.request('POST', `/admin/tasks/${this.enc(taskId)}/stop`, { expectedVersion, requestKey: randomRequestKey() })
   }
 
   retryTask(taskId: string, expectedVersion: number): Promise<CollectionTask> {
-    return this.request('POST', `/admin/tasks/${this.enc(taskId)}/retry`, { expectedVersion })
+    return this.request('POST', `/admin/tasks/${this.enc(taskId)}/retry`, { expectedVersion, requestKey: randomRequestKey() })
   }
 }

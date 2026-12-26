@@ -35,8 +35,8 @@ onMounted(load)
 
 function ask(app: ClaimApplication, decision: Decision): void {
   delete reasonErrors[app.id]
-  if (decision === 'REJECTED' && (reasons[app.id] ?? '').trim() === '') {
-    reasonErrors[app.id] = '驳回理由不能为空'
+  if ((api.mode === 'http' || decision === 'REJECTED') && (reasons[app.id] ?? '').trim() === '') {
+    reasonErrors[app.id] = api.mode === 'http' ? '请填写审核理由' : '驳回理由不能为空'
     document.getElementById(`reason-${app.id}`)?.focus()
     return
   }
@@ -104,7 +104,10 @@ async function confirm(): Promise<void> {
             <dt>证明材料</dt>
             <dd>
               <ul>
-                <li v-for="evidence in app.evidenceRefs" :key="evidence">{{ evidence }}</li>
+                <li v-for="evidence in app.evidenceRefs" :key="evidence">
+                  <a v-if="api.evidenceDownloadUrl" :href="api.evidenceDownloadUrl(evidence)" download>下载证明材料</a>
+                  <template v-else>{{ evidence }}</template>
+                </li>
               </ul>
             </dd>
             <template v-if="app.reason">
@@ -119,7 +122,7 @@ async function confirm(): Promise<void> {
           <template v-if="app.status === 'PENDING'">
             <p v-if="app.applicantId === myId" class="notice notice-warning">不能审核本人提交的申请。</p>
             <div v-else class="stack">
-              <label :for="`reason-${app.id}`">审核理由（驳回时必填）</label>
+              <label :for="`reason-${app.id}`">审核理由（{{ api.mode === 'http' ? '必填' : '驳回时必填' }}）</label>
               <textarea
                 :id="`reason-${app.id}`"
                 v-model="reasons[app.id]"

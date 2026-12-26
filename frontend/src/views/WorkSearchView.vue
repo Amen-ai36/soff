@@ -12,6 +12,7 @@ import { SORT_LABEL, TYPE_LABEL, formatDateTime } from '../domain/display'
 import { classifyPage, versionChangedWhilePaging, type SeenPage } from '../domain/loadState'
 import {
   clearFilters,
+  differsOnlyByPage,
   hasFilters,
   parseWorkQuery,
   removeFilter,
@@ -58,9 +59,11 @@ async function load(): Promise<void> {
     return
   }
   const q = query.value
-  const page = await run((signal) => api.searchWorks(q, { signal }))
+  const queryContext = lastSeen && differsOnlyByPage(lastSeen.query, q) ? lastSeen.queryContext : undefined
+  const page = await run((signal) => api.searchWorks(q, { signal, queryContext }))
+  if (!page && queryContext && state.value.failure?.kind === 'CONFLICT') stale.value = true
   if (page) {
-    const seen = { query: q, dataVersion: page.dataVersion }
+    const seen = { query: q, dataVersion: page.dataVersion, queryContext: page.queryContext }
     stale.value = versionChangedWhilePaging(lastSeen, seen)
     lastSeen = seen
   }
@@ -200,7 +203,10 @@ const chips = computed<Chip[]>(() => {
           <button type="button" @click="fixInvalid">清除有误的条件</button>
         </div>
 
-        <LoadStateView v-else :state="state" :show-spinner="showSpinner" @retry="load">
+        <p v-if="stale && state.failure?.kind === 'CONFLICT'" class="notice notice-warning" role="status">
+          数据版本已更新。<button type="button" @click="restart">从第 1 页重新查看</button>
+        </p>
+        <LoadStateView v-else-if="!invalid" :state="state" :show-spinner="showSpinner" @retry="load">
           <template v-if="data">
             <p v-if="stale" class="notice notice-warning" role="status">
               数据在你翻页期间已更新，翻页结果可能重复或遗漏。

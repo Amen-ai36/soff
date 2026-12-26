@@ -99,35 +99,45 @@ class Scheduler:
         task["counts"] = json.loads(task["counts"])
         return task
 
-    def stop(self, task_id, *, expected_version=None):
+    def stop(self, task_id, *, expected_version=None, replay=None, on_accept=None):
         """RETRY_WAIT/PENDING 直接 STOPPED；RUNNING 进 STOPPING；终态不变（SUCCEEDED 返回既有成功）。"""
         self.conn.execute("BEGIN IMMEDIATE")
         try:
+            now = self.clock()
+            if replay and (receipt := replay(now)):
+                self.conn.execute("COMMIT")
+                return receipt
             task = self.conn.execute("SELECT * FROM task WHERE id=?", (task_id,)).fetchone()
             if not task:
                 raise TaskError(404, "NOT_FOUND", "任务不存在")
             if expected_version is not None and task["version"] != expected_version:
                 raise TaskError(409, "VERSION_CONFLICT", "任务版本已变化")
-            status, now = task["status"], self.clock()
+            status = task["status"]
             if status in TERMINAL or status == "STOPPING":
+                result = on_accept(status, now) if on_accept else status
                 self.conn.execute("COMMIT")
-                return status
+                return result
             new = "STOPPED" if status in ("PENDING", "RETRY_WAIT") else "STOPPING"
             self.conn.execute("UPDATE task SET status=?,stage=?,version=version+1,lease_owner=CASE WHEN ?='STOPPED' "
                               "THEN NULL ELSE lease_owner END,updated_at=? WHERE id=?",
                               (new, new.lower(), new, now, task_id))
             _event(self.conn, task_id, task["attempt"], "stop", status, now)
+            result = on_accept(new, now) if on_accept else new
             self.conn.execute("COMMIT")
-            return new
+            return result
         except BaseException:
             if self.conn.in_transaction:
                 self.conn.execute("ROLLBACK")
             raise
 
-    def retry(self, task_id, *, expected_version=None):
+    def retry(self, task_id, *, expected_version=None, replay=None, on_accept=None):
         """只对 FAILED 有效：attempt+1 回 PENDING，旧尝试日志保留。STOPPED 返回 409 并提示新建任务。"""
         self.conn.execute("BEGIN IMMEDIATE")
         try:
+            now = self.clock()
+            if replay and (receipt := replay(now)):
+                self.conn.execute("COMMIT")
+                return receipt
             task = self.conn.execute("SELECT * FROM task WHERE id=?", (task_id,)).fetchone()
             if not task:
                 raise TaskError(404, "NOT_FOUND", "任务不存在")
@@ -141,14 +151,14 @@ class Scheduler:
                                  "('PENDING','RUNNING','RETRY_WAIT','STOPPING')",
                                  (task["source_code"], task["scope_hash"], task_id)).fetchone():
                 raise TaskError(409, "SCOPE_BUSY", "同范围已有未结束的任务")
-            now = self.clock()
             self.conn.execute(
                 "UPDATE task SET status='PENDING',stage='queued',attempt=attempt+1,auto_retries=0,version=version+1,"
                 "lease_owner=NULL,lease_until=NULL,next_attempt_at=NULL,error_code=NULL,error_message=NULL,"
                 "token=token+1,updated_at=? WHERE id=?", (now, task_id))
             _event(self.conn, task_id, task["attempt"] + 1, "retry", "manual", now)
+            result = on_accept("PENDING", now) if on_accept else task["attempt"] + 1
             self.conn.execute("COMMIT")
-            return task["attempt"] + 1
+            return result
         except BaseException:
             if self.conn.in_transaction:
                 self.conn.execute("ROLLBACK")
