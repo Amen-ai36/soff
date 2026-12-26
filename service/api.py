@@ -1,4 +1,6 @@
 import json
+import re
+import sqlite3
 from contextlib import closing, nullcontext
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -6,13 +8,15 @@ from urllib.parse import parse_qs, urlparse
 
 from etl.management import TaskManager
 
+from .scholars import catalog, public_read
 from .domain import Service, ServiceError
 from .etl_admin import handle_etl_admin, is_etl_admin_path
 
 
 class Handler(BaseHTTPRequestHandler):
-    def __init__(self, *args, db_path, etl_manager=None, **kwargs):
+    def __init__(self, *args, db_path, etl_manager=None, dblp=None, **kwargs):
         # Handler instances execute in separate HTTP worker threads.
+        self.dblp = dblp
         self.etl_manager = etl_manager
         with closing(Service(db_path, initialize=False)) as self.service:
             super().__init__(*args, **kwargs)
@@ -20,6 +24,9 @@ class Handler(BaseHTTPRequestHandler):
     def _send(self, status, payload):
         body = json.dumps(payload, ensure_ascii=False).encode()
         self.send_response(status)
+        if status == 204:
+            self.end_headers()
+            return
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -27,95 +34,145 @@ class Handler(BaseHTTPRequestHandler):
 
     def _body(self):
         length = int(self.headers.get("Content-Length", "0"))
-        return json.loads(self.rfile.read(length) or b"{}")
+        if not 0 <= length <= 65536:
+            raise ValueError
+        body = json.loads(self.rfile.read(length) or b"{}")
+        if not isinstance(body, dict):
+            raise ValueError
+        return body
 
     def _token(self):
-        return self.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+        scheme, _, token = self.headers.get("Authorization", "").partition(" ")
+        return token.strip() if scheme.lower() == "bearer" else ""
 
-    def do_GET(self):
+    def dispatch(self):
         parsed = urlparse(self.path)
-        if parsed.path.startswith("/api/v1/admin/collection-tasks"):
-            self.path = self.path.replace("/api/v1/admin/collection-tasks", "/internal/etl/tasks", 1)
+        prefix = "/api/v1/admin/collection-tasks"
+        if parsed.path == prefix or parsed.path.startswith(prefix + "/"):
+            self.path = self.path.replace(prefix, "/internal/etl/tasks", 1)
             return handle_etl_admin(self)
         if is_etl_admin_path(parsed.path):
             return handle_etl_admin(self)
-        query = parse_qs(parsed.query)
         try:
-            if parsed.path == "/health":
-                return self._send(200, {"status": "ok"})
-            if parsed.path == "/api/v1/works":
-                def one(name, default=None): return query.get(name, [default])[0]
-                return self._send(200, self.service.search(scope=one("scope", "demo"), query=one("q", ""), work_type=one("type"),
-                    year_from=one("year_from"), year_to=one("year_to"), page=one("page", 1),
-                    page_size=one("page_size", 20), sort=one("sort", "relevance"),
-                    simulated=one("simulated", "true").lower() == "true"))
-            if parsed.path.startswith("/api/v1/works/"):
-                work_id = parsed.path.removeprefix("/api/v1/works/")
-                return self._send(200, self.service.work_detail(
-                    work_id, scope=query.get("scope", ["demo"])[0], simulated=query.get("simulated", ["true"])[0].lower() == "true"))
-            if parsed.path == "/api/v1/statistics":
-                return self._send(200, self.service.statistics(scope=query.get("scope", ["demo"])[0], simulated=query.get("simulated", ["true"])[0].lower() == "true"))
-            if parsed.path == "/api/v1/me/claims":
-                return self._send(200, {"items": self.service.list_claims(self._token()), "total": len(self.service.list_claims(self._token()))})
-            if parsed.path.startswith("/api/v1/claims/"):
-                return self._send(200, self.service.claim(parsed.path.rsplit("/", 1)[1], self._token()))
-            if parsed.path.startswith("/api/v1/portals/"):
-                return self._send(200, self.service.portal(parsed.path.split("/")[4]))
-            if parsed.path == "/api/v1/statistics/cooperations":
-                return self._send(200, {"data_version": "empty", "next_cursor": "", "nodes": [], "edges": []})
-            raise ServiceError("NOT_FOUND", "资源不存在")
+            if self.command == "GET":
+                payload = self.read(parsed.path, parse_qs(parsed.query))
+                return self._send(200, payload)
+            status, payload = self.write(parsed.path, self._body())
+            return self._send(status, payload)
         except ServiceError as exc:
-            return self._send({"UNAUTHENTICATED": 401, "FORBIDDEN": 403, "NOT_FOUND": 404,
-                               "INVALID_INPUT": 400, "CONFLICT": 409, "DEPENDENCY_UNAVAILABLE": 503}.get(exc.category, 500),
-                              {"category": exc.category, "message": str(exc)})
+            status = {"UNAUTHENTICATED": 401, "FORBIDDEN": 403, "NOT_FOUND": 404,
+                      "INVALID_INPUT": 400, "CONFLICT": 409, "DEPENDENCY_UNAVAILABLE": 503}
+            return self._send(status[exc.category], {"category": exc.category, "message": str(exc)})
+        except (sqlite3.Error, OSError):
+            return self._send(503, {"category": "DEPENDENCY_UNAVAILABLE", "message": "存储暂不可用"})
+        except (ValueError, TypeError, OverflowError):
+            return self._send(400, {"category": "INVALID_INPUT", "message": "请求参数无效"})
 
-    def do_POST(self):
-        path = urlparse(self.path).path
-        if path.startswith("/api/v1/admin/collection-tasks"):
-            self.path = self.path.replace("/api/v1/admin/collection-tasks", "/internal/etl/tasks", 1)
-            return handle_etl_admin(self)
-        if is_etl_admin_path(path):
-            return handle_etl_admin(self)
-        try:
-            body = self._body()
-            if self.path == "/api/v1/sessions":
-                return self._send(200, {"token": self.service.login(body.get("account_id", ""), body.get("password", ""))})
-            if path == "/api/v1/sessions/logout":
-                self.service.logout(self._token())
-                return self._send(204, {})
-            if path == "/api/v1/claims":
-                return self._send(201, self.service.create_claim(self._token(), body.get("portal_id") or body.get("scholar_id"),
-                    body.get("evidence_ref") or (body.get("evidence_refs") or [None])[0], body.get("statement", "本人申请公开门户")))
-            if path.startswith("/api/v1/admin/claims/") and path.endswith("/reviews"):
-                claim_id = path.split("/")[5]
-                return self._send(200, self.service.decide_claim(self._token(), claim_id, body.get("decision"), body.get("reason", "")))
-            if path.startswith("/api/v1/portals/") and path.endswith("/profile"):
-                portal_id = path.split("/")[4]
-                return self._send(200, self.service.update_portal(self._token(), portal_id, body.get("biography"), body.get("interests"), body.get("expected_version")))
-            if self.path == "/api/v1/claims":
-                result = self.service.create_claim(self._token(), body.get("portal_id"), body.get("evidence_ref"), body.get("statement"))
-                return self._send(201, result)
-            if self.path.startswith("/api/v1/claims/") and self.path.endswith("/decision"):
-                claim_id = self.path.split("/")[4]
-                result = self.service.decide_claim(self._token(), claim_id, body.get("decision"), body.get("reason", ""))
-                return self._send(200, result)
+    do_GET = do_POST = dispatch
+
+    def read(self, path, query):
+        def one(key, default=None):
+            return query.get(key, [default])[0]
+
+        if path == "/health":
+            return {"status": "ok"}
+        if path == "/ready":
+            self.service.db.execute("SELECT 1 FROM svc_account LIMIT 1")
+            if self.dblp:
+                with catalog(self.dblp) as directory:
+                    directory.db.execute("SELECT 1 FROM pair LIMIT 1")
+                    return {"status": "ok", "data_version": directory.version}
+            return {"status": "ok"}
+        if not path.startswith("/api/v1/"):
             raise ServiceError("NOT_FOUND", "资源不存在")
-        except ServiceError as exc:
-            return self._send({"UNAUTHENTICATED": 401, "FORBIDDEN": 403, "NOT_FOUND": 404,
-                               "INVALID_INPUT": 400, "CONFLICT": 409}.get(exc.category, 500),
-                              {"category": exc.category, "message": str(exc)})
+        route = path.removeprefix("/api/v1/")
+        if route == "catalog":
+            return {"dblp": bool(self.dblp)}
+        if route == "scholars" or route.startswith("scholars/") or route == "statistics/cooperations":
+            with catalog(self.dblp) as directory:
+                return public_read(directory, self.service, route, query)
+        if route in ("works", "statistics") or route.startswith("works/"):
+            scope = one("scope", "demo")
+            simulation = one("simulated", "true").lower()
+            if simulation not in ("true", "false"):
+                raise ValueError
+            simulated = simulation == "true"
+            if self.dblp and scope == "dblp-real":
+                with catalog(self.dblp) as directory:
+                    reader = Service(None, connection=directory.db)
+                    result = self.collection(reader, route, one, scope, simulated)
+                    if route in ("works", "statistics"):
+                        result.update(data_version=directory.version, updated_at=directory.timestamp)
+                    return result
+            return self.collection(self.service, route, one, scope, simulated)
+        if route in ("me/claims", "admin/claims"):
+            items = self.service.list_claims(self._token(), admin=route == "admin/claims")
+            return {"items": items, "total": len(items)}
+        if re.fullmatch(r"claims/[^/]+", route):
+            return self.service.claim(route.split("/")[1], self._token())
+        if re.fullmatch(r"portals/[^/]+", route):
+            return self.service.portal(route.split("/")[1])
+        raise ServiceError("NOT_FOUND", "资源不存在")
+
+    @staticmethod
+    def collection(reader, route, one, scope, simulated):
+        if route == "statistics":
+            return reader.statistics(scope=scope, simulated=simulated)
+        if route.startswith("works/"):
+            return reader.work_detail(route.removeprefix("works/"), scope=scope, simulated=simulated)
+        return reader.search(scope=scope, query=one("q", ""), work_type=one("type"),
+                             year_from=one("year_from"), year_to=one("year_to"), page=one("page", 1),
+                             page_size=one("page_size", 20), sort=one("sort", "relevance"), simulated=simulated)
+
+    def write(self, path, body):
+        token = self._token()
+        if path == "/api/v1/sessions":
+            if set(body) - {"account_id", "password"} or not all(isinstance(v, str) for v in body.values()):
+                raise ValueError
+            token = self.service.login(body.get("account_id", ""), body.get("password", ""))
+            return 200, {"token": token, "role": self.service.principal(token)["role"]}
+        if path == "/api/v1/sessions/logout":
+            self.service.logout(token)
+            return 204, None
+        if path == "/api/v1/claims":
+            principal = self.service.principal(token)
+            sid = body.get("portal_id") or body.get("scholar_id")
+            refs = body.get("evidence_refs", [])
+            if not isinstance(refs, list) or len(refs) > 1 or not isinstance(sid, str):
+                raise ValueError
+            ref = body.get("evidence_ref") or (refs[0] if refs else None)
+            if self.dblp:
+                with catalog(self.dblp) as directory:
+                    directory.scholar(sid)
+                self.service.verify_evidence(principal["id"], sid, ref)
+            return 201, self.service.create_claim(token, sid, ref, body.get("statement", "本人申请公开门户"))
+        review = re.fullmatch(r"/api/v1/admin/claims/([^/]+)/reviews", path)
+        legacy = re.fullmatch(r"/api/v1/claims/([^/]+)/decision", path)
+        if review or legacy:
+            version = body.get("expected_version")
+            if self.dblp and type(version) is not int:
+                raise ValueError
+            return 200, self.service.decide_claim(token, (review or legacy)[1], body.get("decision"),
+                                                  body.get("reason"), version=version, verified=bool(self.dblp))
+        profile = re.fullmatch(r"/api/v1/portals/([^/]+)/profile", path)
+        if profile:
+            if set(body) - {"biography", "interests", "expected_version"}:
+                raise ValueError
+            return 200, self.service.update_portal(token, profile[1], body.get("biography"),
+                                                   body.get("interests"), body.get("expected_version"))
+        raise ServiceError("NOT_FOUND", "资源不存在")
 
 
-def create_server(db_path, host="127.0.0.1", port=8080, *, etl_manager=None):
+def create_server(db_path, host="127.0.0.1", port=8080, *, etl_manager=None, dblp=None):
     with closing(Service(db_path)):
         pass
-    handler = partial(Handler, db_path=db_path, etl_manager=etl_manager)
+    handler = partial(Handler, db_path=db_path, etl_manager=etl_manager, dblp=dblp)
     return ThreadingHTTPServer((host, port), handler)
 
 
-def serve(db_path, host="127.0.0.1", port=8080, *, manifests=None):
+def serve(db_path, host="127.0.0.1", port=8080, *, manifests=None, dblp=None):
     manager_context = closing(TaskManager(db_path, manifests)) if manifests else nullcontext()
-    with manager_context as manager, create_server(db_path, host, port, etl_manager=manager) as server:
+    with manager_context as manager, create_server(db_path, host, port, etl_manager=manager, dblp=dblp) as server:
         server.serve_forever()
 
 
@@ -125,6 +182,7 @@ if __name__ == "__main__":
     parser.add_argument("--db", required=True)
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--etl-manifest", action="append", default=[], metavar="ID=PATH")
+    parser.add_argument("--dblp", nargs=2, metavar=("PAPERS", "INDEX"))
     args = parser.parse_args()
     manifests = {}
     for value in args.etl_manifest:
@@ -132,4 +190,4 @@ if __name__ == "__main__":
         if not separator or not name or not path or name in manifests:
             parser.error("--etl-manifest expects a unique ID=PATH")
         manifests[name] = path
-    serve(args.db, port=args.port, manifests=manifests)
+    serve(args.db, port=args.port, manifests=manifests, dblp=args.dblp)

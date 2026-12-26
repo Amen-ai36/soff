@@ -15,6 +15,7 @@ with tempfile.TemporaryDirectory() as tmp:
             dest = out / name / p.name
             dest.parent.mkdir(exist_ok=True)
             shutil.copyfile(p, dest)
+    shutil.copyfile(repo / "service/006_portal.sql", out / "service/006_portal.sql")
     shutil.copyfile(repo / "etl/001_local_etl.sql", out / "etl/001_local_etl.sql")
     shutil.copytree(repo / "etl/fixtures", out / "etl/fixtures")
     for name in (

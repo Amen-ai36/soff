@@ -18,10 +18,10 @@ export function select(name, title, options, value) {
     .map(([k, v]) => `<option value="${esc(k)}" ${k === value ? 'selected' : ''}>${esc(v)}</option>`)
     .join('')}</select></label>`
 }
-export function searchForm(q, people, home = false, orgs = {}, real = false) {
+export function searchForm(q, people, home = false, orgs = {}, real = false, directory = false) {
   return `<form data-form="search" class="search-form ${home ? 'landing' : ''}">
     ${input('keyword', '关键词', q.keyword, 'maxlength="200" placeholder="输入检索关键词"')}
-    ${real ? '<input type="hidden" name="object" value="works">' : select('object', '查找', { works: '成果', scholars: '学者' }, people ? 'scholars' : 'works')}
+    ${real && !directory ? '<input type="hidden" name="object" value="works">' : select('object', '查找', { works: '成果', scholars: '学者' }, people ? 'scholars' : 'works')}
     ${
       home || people
         ? ''

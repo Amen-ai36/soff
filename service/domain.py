@@ -5,6 +5,7 @@ import secrets
 import sqlite3
 import unicodedata
 from datetime import datetime, timezone
+from pathlib import Path
 
 from etl.catalog import CatalogUnavailable, PublishedCatalog
 from etl import real_catalog
@@ -35,7 +36,11 @@ class ServiceError(ValueError):
 
 
 class Service:
-    def __init__(self, db_path, *, catalog=None, initialize=True):
+    def __init__(self, db_path, *, catalog=None, initialize=True, connection=None):
+        if connection is not None:
+            # The request owns this read-only, release-checked DBLP connection.
+            self.db = connection
+            return
         self.catalog = catalog if catalog is not None else PublishedCatalog(db_path)
         self.db = sqlite3.connect(db_path, isolation_level=None)
         self.db.row_factory = sqlite3.Row
@@ -64,6 +69,8 @@ class Service:
           biography TEXT NOT NULL DEFAULT '', interests_json TEXT NOT NULL DEFAULT '[]',
           version INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL);
         """)
+
+        self.db.executescript(Path(__file__).with_name("006_portal.sql").read_text(encoding="utf-8"))
 
     def close(self):
         self.db.close()
@@ -148,9 +155,17 @@ class Service:
             raise ServiceError("INVALID_INPUT", "分页参数无效")
         if page < 1 or not 1 <= page_size <= 100:
             raise ServiceError("INVALID_INPUT", "分页范围无效")
+        query = query or ""
+        if max(len(query), len(norm(query))) > 200:
+            raise ServiceError("INVALID_INPUT", "检索词过长")
+        try:
+            low = int(year_from) if year_from is not None else 1000
+            high = int(year_to) if year_to is not None else 9999
+        except (ValueError, TypeError) as exc:
+            raise ServiceError("INVALID_INPUT", "年份无效") from exc
+        if not 1000 <= low <= high <= 9999:
+            raise ServiceError("INVALID_INPUT", "年份范围无效")
         if real_catalog.available(self.db, scope, simulated):
-            if len(query or "") > 256:
-                raise ServiceError("INVALID_INPUT", "检索词过长")
             try:
                 return real_catalog.search(self.db, norm(query), work_type, year_from, year_to,
                                            page, page_size, sort)
@@ -217,45 +232,87 @@ class Service:
 
     def create_claim(self, token, portal_id, evidence_ref, statement):
         principal = self.principal(token)
-        if not all(str(value or "").strip() for value in (portal_id, evidence_ref, statement)):
+        if not all(isinstance(v, str) and v.strip() for v in (portal_id, evidence_ref, statement)):
             raise ServiceError("INVALID_INPUT", "认领字段不能为空")
-        self.db.execute("INSERT OR IGNORE INTO svc_portal(portal_id,account_id,updated_at) VALUES(?,?,?)",
-                        (portal_id, principal["id"], now()))
         claim_id = secrets.token_hex(12)
+        self.db.execute("BEGIN IMMEDIATE")
         try:
+            if self.db.execute("SELECT 1 FROM svc_grant WHERE portal_id=?", (portal_id,)).fetchone():
+                raise ServiceError("CONFLICT", "门户已被认领")
             self.db.execute("INSERT INTO svc_claim VALUES(?,?,?,?,?,'PENDING',1,NULL,?)",
                             (claim_id, principal["id"], portal_id, evidence_ref, statement, now()))
-        except sqlite3.IntegrityError:
-            raise ServiceError("CONFLICT", "同一用户已有待审申请")
+            self.db.execute("COMMIT")
+        except sqlite3.IntegrityError as exc:
+            self.db.execute("ROLLBACK")
+            raise ServiceError("CONFLICT", "同一用户已有待审申请") from exc
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
         return self.claim(claim_id, token)
 
     def list_claims(self, token, *, admin=False):
         principal = self.principal(token)
         query = "SELECT * FROM svc_claim"
         args = ()
-        if not admin or principal["role"] != "admin":
+        if admin and principal["role"] != "admin":
+            raise ServiceError("FORBIDDEN", "需要管理员权限")
+        if not admin:
             query += " WHERE account_id=?"
             args = (principal["id"],)
         return [dict(row) for row in self.db.execute(query + " ORDER BY created_at DESC", args)]
 
+    def profile(self, portal_id):
+        row = self.db.execute("""SELECT p.biography,p.interests_json,p.version,p.updated_at
+            FROM svc_grant g JOIN svc_claim c ON c.id=g.claim_id AND c.status='APPROVED'
+            AND c.account_id=g.account_id AND c.portal_id=g.portal_id
+            LEFT JOIN svc_profile p ON p.portal_id=g.portal_id WHERE g.portal_id=?""", (portal_id,)).fetchone()
+        return dict(portal_id=portal_id, is_claimed=row is not None,
+                    biography=(row["biography"] or "") if row else "",
+                    interests=json.loads(row["interests_json"] or "[]") if row else [],
+                    version=(row["version"] or 1) if row else 1,
+                    updated_at=row["updated_at"] if row else None)
+
     def portal(self, portal_id):
-        row = self.db.execute("SELECT * FROM svc_portal WHERE portal_id=?", (portal_id,)).fetchone()
-        if row is None:
+        profile = self.profile(portal_id)
+        if not profile["is_claimed"] and not self.db.execute(
+                "SELECT 1 FROM svc_claim WHERE portal_id=?", (portal_id,)).fetchone():
             raise ServiceError("NOT_FOUND", "门户不存在")
-        value = dict(row)
-        value["interests"] = json.loads(value.pop("interests_json"))
-        return value
+        return profile
 
     def update_portal(self, token, portal_id, biography, interests, version):
-        principal = self.principal(token)
-        row = self.db.execute("SELECT * FROM svc_portal WHERE portal_id=?", (portal_id,)).fetchone()
-        if row is None or row["account_id"] != principal["id"]:
-            raise ServiceError("FORBIDDEN", "没有门户维护权限")
-        if version is not None and int(version) != row["version"]:
-            raise ServiceError("CONFLICT", "门户版本已变化")
-        self.db.execute("UPDATE svc_portal SET biography=?,interests_json=?,version=version+1,updated_at=? WHERE portal_id=?",
-                        (str(biography or ""), json.dumps(list(interests or []), ensure_ascii=False), now(), portal_id))
-        return self.portal(portal_id)
+        if (type(version) is not int or version < 1 or not isinstance(biography, str)
+                or len(biography) > 1000 or not isinstance(interests, list)
+                or not all(isinstance(i, str) and i.strip() for i in interests)
+                or len("、".join(interests)) > 300):
+            raise ServiceError("INVALID_INPUT", "门户资料或版本无效")
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            actor = self.principal(token)["id"]
+            grant = self.db.execute("""SELECT 1 FROM svc_grant g JOIN svc_claim c ON g.claim_id=c.id
+                AND c.account_id=g.account_id AND c.portal_id=g.portal_id AND c.status='APPROVED'
+                WHERE g.portal_id=? AND g.account_id=?""", (portal_id, actor)).fetchone()
+            if not grant:
+                raise ServiceError("FORBIDDEN", "没有门户维护权限")
+            if self.profile(portal_id)["version"] != version:
+                raise ServiceError("CONFLICT", "门户版本已变化")
+            stamp = now()
+            self.db.execute("""INSERT INTO svc_profile VALUES(?,?,?,?,?)
+                ON CONFLICT(portal_id) DO UPDATE SET biography=excluded.biography,
+                interests_json=excluded.interests_json, version=excluded.version,updated_at=excluded.updated_at""",
+                (portal_id, biography, json.dumps(interests, ensure_ascii=False), version+1, stamp))
+            self.db.execute("INSERT INTO svc_profile_history VALUES(?,?,?,?)", (portal_id, version+1, actor, stamp))
+            result = self.profile(portal_id)
+            self.db.execute("COMMIT")
+            return result
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+
+    def verify_evidence(self, owner, portal_id, reference):
+        if not isinstance(reference, str) or not self.db.execute("""
+                SELECT 1 FROM svc_verified_evidence WHERE ref=? AND owner=? AND portal_id=?
+                AND datetime(valid_until)>datetime('now')""", (reference, owner, portal_id)).fetchone():
+            raise ServiceError("FORBIDDEN", "缺少与该账号和门户匹配的有效证明")
 
     def claim(self, claim_id, token):
         principal = self.principal(token)
@@ -264,18 +321,25 @@ class Service:
             raise ServiceError("NOT_FOUND", "申请不可访问")
         return dict(row)
 
-    def decide_claim(self, token, claim_id, decision, reason):
+    def decide_claim(self, token, claim_id, decision, reason, *, version=None, verified=False):
         principal = self.principal(token)
         if principal["role"] != "admin":
             raise ServiceError("FORBIDDEN", "需要管理员权限")
-        if decision not in ("APPROVED", "REJECTED") or not reason.strip():
+        if decision not in ("APPROVED", "REJECTED") or not isinstance(reason, str) or not reason.strip():
             raise ServiceError("INVALID_INPUT", "审核决定或理由无效")
         self.db.execute("BEGIN IMMEDIATE")
         try:
             row = self.db.execute("SELECT * FROM svc_claim WHERE id=?", (claim_id,)).fetchone()
-            if not row or row["status"] != "PENDING":
-                raise ServiceError("CONFLICT", "申请已处理")
+            if not row:
+                raise ServiceError("NOT_FOUND", "申请不存在")
+            if row["account_id"] == principal["id"]:
+                raise ServiceError("FORBIDDEN", "申请人不能审核本人申请")
+            if row["status"] != "PENDING" or (version is not None and version != row["version"]):
+                raise ServiceError("CONFLICT", "申请已处理或版本变化")
+            self.db.execute("INSERT INTO svc_review VALUES(?,?,?)", (claim_id, principal["id"], now()))
             if decision == "APPROVED":
+                if verified:
+                    self.verify_evidence(row["account_id"], row["portal_id"], row["evidence_ref"])
                 try:
                     self.db.execute("INSERT INTO svc_grant VALUES(?,?,?)", (row["portal_id"], row["account_id"], claim_id))
                 except sqlite3.IntegrityError:

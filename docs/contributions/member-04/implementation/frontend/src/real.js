@@ -25,7 +25,8 @@ function work(row) {
     title: row.title,
     type: types[row.type] || row.type,
     year: row.year,
-    authors: [],
+    authors: [...new Set((row.authors || []).map((a) => a.scholar_id).filter(Boolean))],
+    signatures: (row.authors || []).map((a) => ({ id: a.scholar_id, name: a.name })),
     institution: (row.organization_ids || []).join('、'),
     field: (row.field_ids || []).join('、'),
     version: row.source_version,
@@ -66,6 +67,18 @@ export function createRealProvider(config) {
     const params = new URLSearchParams({ scope: config.scope, simulated: 'false', ...query })
     return request('/works?' + params)
   }
+  const scholar = (row) => ({
+    id: row.scholar_id,
+    name: row.name,
+    institution: row.institution_ids.join('、'),
+    field: row.field_ids.join('、'),
+  })
+  const portalWork = (row) => work({
+    ...row,
+    source_id: row.sources[0].source_id,
+    is_simulated: row.simulation,
+    publication_date: row.year,
+  })
   const unsupported = () => {
     throw Error('该页面功能尚未接入当前真实后端接口')
   }
@@ -90,18 +103,26 @@ export function createRealProvider(config) {
         total: result.total,
         page: result.page,
         pageSize: result.page_size,
-        version: scope,
+        version: result.data_version || scope,
         context: '',
       }
     },
-    searchPeople: unsupported,
+    async searchPeople(query) {
+      const params = new URLSearchParams({
+        name: query.keyword || '', page: query.page, page_size: query.pageSize,
+      })
+      if (query.context) params.set('query_context', query.context)
+      const r = await request('/scholars?' + params)
+      return { rows: r.items.map(scholar), total: r.total, page: r.page, pageSize: r.page_size,
+        version: r.data_version, context: r.query_context }
+    },
     relatedCandidates: async () =>
       (await list({ page: 1, page_size: 100, sort: 'relevance' })).items.map(work),
     getWork: async (id) =>
       work(await request('/works/' + segment(id) + '?scope=' + scope + '&simulated=false')),
     getScholar: async (id) => {
       segment(id)
-      return { id, name: id }
+      return config.directory ? scholar(await request('/scholars/' + segment(id))) : { id, name: id }
     },
     getStats: async () => {
       const result = await request('/statistics?scope=' + scope + '&simulated=false')
@@ -110,16 +131,18 @@ export function createRealProvider(config) {
         types: Object.entries(result.by_type).map(([id, count]) => ({ label: types[id] || id, count })),
         institutions: (result.organizations || []).map(([label, count]) => ({ label, count })),
         fields: (result.fields || []).map(([label, count]) => ({ label, count })),
-        version: scope,
-        updatedAt: '',
+        version: result.data_version || scope,
+        updatedAt: result.updated_at || '',
         rule: '当前已发布真实公开成果快照',
       }
     },
-    getCollaborations: async () => {
-      const r = await request('/statistics/cooperations')
+    getCollaborations: async (cursor = '') => {
+      const params = new URLSearchParams({ edge_limit: 30, scope: config.scope })
+      if (cursor) params.set('cursor', cursor)
+      const r = await request('/statistics/cooperations?' + params)
       return {
         version: r.data_version,
-        next: '',
+        next: r.next_cursor,
         nodes: r.nodes.map((n) => ({ id: n.scholar_id, name: n.name })),
         edges: r.edges.map((e) => ({
           a: e.source_scholar_id,
@@ -130,20 +153,38 @@ export function createRealProvider(config) {
       }
     },
     portal: async (id) => {
+      if (config.directory) {
+        const p = await request('/scholars/' + segment(id) + '/portal?page_size=5')
+        const sections = Object.entries(types).map(([category, label]) => ({
+          category, label, items: p[category].items.map(portalWork), total: p[category].total,
+          context: p[category].query_context, version: p[category].data_version,
+        }))
+        return {
+          ...scholar(p.scholar), bio: p.biography, field: p.interests.join('、'),
+          claimed: p.is_claimed, version: p.version, sections,
+          rows: sections.flatMap((section) => section.items),
+          total: sections.reduce((total, section) => total + section.total, 0),
+        }
+      }
       const p = await request('/portals/' + segment(id))
       return {
         id,
         name: id,
         bio: p.biography,
         field: p.interests.join('、'),
-        claimed: null,
+        claimed: p.is_claimed,
         version: p.version,
         rows: [],
         sections: [],
         total: 0,
       }
     },
-    portalPage: async () => [],
+    async portalPage(id, category, page, context, version) {
+      const params = new URLSearchParams({ category, page, page_size: 5, query_context: context })
+      const r = await request('/scholars/' + segment(id) + '/portal/works?' + params)
+      if (r.data_version !== version) throw Error('数据已更新，请刷新门户。')
+      return r.items.map(portalWork)
+    },
     published: unsupported,
     snapshot: unsupported,
     login: async (input) => {
@@ -153,15 +194,7 @@ export function createRealProvider(config) {
         headers: { 'Content-Type': 'application/json' },
       })
       token = result.token
-      // The A login endpoint only returns a token. Confirm administrative access server-side.
-      let role = 'user'
-      try {
-        const tasks = await request('/admin/collection-tasks?limit=1')
-        if (Array.isArray(tasks.items)) role = 'admin'
-      } catch (e) {
-        if (e.status === 401) throw e
-      }
-      return { displayName: input.username, role }
+      return { displayName: input.username, role: result.role }
     },
     logout: async () => {
       if (token) await request('/sessions/logout', { method: 'POST' })
@@ -175,11 +208,13 @@ export function createRealProvider(config) {
         headers: { 'Content-Type': 'application/json' },
       }),
     listClaims: async () => (await request('/me/claims')).items.map(claim),
-    listReviewClaims: async (id) => (id ? [claim(await request('/claims/' + segment(id)))] : []),
+    listReviewClaims: async (id) => id
+      ? [claim(await request('/claims/' + segment(id)))]
+      : (await request('/admin/claims')).items.map(claim),
     decideClaim: async (id, input) =>
       request('/admin/claims/' + segment(id) + '/reviews', {
         method: 'POST',
-        body: JSON.stringify({ decision: input.decision, reason: input.reason }),
+        body: JSON.stringify({ decision: input.decision, reason: input.reason, expected_version: input.version }),
         headers: { 'Content-Type': 'application/json' },
       }),
     updateProfile: async (id, input) =>
