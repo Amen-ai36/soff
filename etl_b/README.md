@@ -13,7 +13,7 @@ export APP_ENV=development APP_GROUP=b ETL_DB_PATH=./var/b/etl.sqlite3 \
        ETL_DATASET_VERSION=soff-smoke-v1 ETL_MANIFEST_SHA256=<清单原始字节 SHA-256>
 
 # 测试与本地基准直接使用 Scheduler，不要求环境变量
-python -B -m unittest discover -s etl_b/tests -t . -v        # 127 项测试
+python -B -m unittest discover -s etl_b/tests -t . -v        # 161 项测试
 python -B -m etl_b.tests.benchmark --rows 10000              # 1 万条合成数据
 
 # soff-smoke-v1 夹具转换（原字节保存在 etl_b/fixtures/soff-smoke-v1/）
