@@ -4,6 +4,9 @@
 - 无需 API key；Crossref 游标翻页对匿名请求开放。mailto 进入 polite pool，必填且不写入进度文件、清单或日志。
 - 复用 online.classify_response：429/5xx 带 Retry-After 退避，挑战页会报错。
 - 断点续抓：每抓完一页就落盘并原子保存进度（fetch_state.json）。中途失败后重跑同一条命令即可接着抓。
+- 两种模式：
+  * 默认（单游标）：一个时间过滤条件 + 一个游标翻页。实测返回顺序集中在最早年份（2015 占 97.7%），年份代表性差。
+  * ``--balanced``：按年份分桶，各桶独立的游标与配额（count 均分，向上取整到整页），年份分布均衡。推荐用于正式采集。
 - 按整页写入，所以实际条数是 --count 向上取整到每页 1000 条的倍数（count=1000000 时正好 1000000）。
 - 请求带 Accept-Encoding: gzip，响应按 Content-Encoding 解压；页 1000 条/页。
 - 输出 papers.jsonl + manifest.json（含 SHA-256）。manifest 的 approved 默认 False，需人工确认许可后用 --approve。
@@ -33,7 +36,6 @@ MAX_RETRIES = 5
 MAX_WAIT = 300
 DEFAULT_INTERVAL = 1.0
 STATE_NAME = "fetch_state.json"
-STATE_KEYS = ("fingerprint", "cursor", "written", "bytes", "exhausted")
 FIELDS = ["title", "year", "publication_date", "citation_count", "venue", "authors", "doi"]
 
 
@@ -157,8 +159,18 @@ def _load_state(path):
         return None
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
-        if (not isinstance(state, dict) or any(k not in state for k in STATE_KEYS)
-                or type(state["written"]) is not int or type(state["bytes"]) is not int):
+        if not isinstance(state, dict) or type(state.get("written")) is not int or type(state.get("bytes")) is not int \
+                or not isinstance(state.get("fingerprint"), str):
+            raise ValueError
+        if "buckets" in state:
+            if state.get("mode") != "balanced" or not isinstance(state["buckets"], list) or not state["buckets"]:
+                raise ValueError
+            for bucket in state["buckets"]:
+                if (not isinstance(bucket, dict) or type(bucket.get("year")) is not int
+                        or not isinstance(bucket.get("cursor"), str)
+                        or type(bucket.get("written")) is not int or type(bucket.get("exhausted")) is not bool):
+                    raise ValueError
+        elif any(k not in state for k in ("cursor", "exhausted")):
             raise ValueError
     except (OSError, ValueError) as exc:
         raise SourceError("FETCH_STATE_CORRUPT", f"进度文件 {path.name} 损坏，删除输出目录后重新抓取") from exc
@@ -237,6 +249,91 @@ def fetch_to_jsonl(fetch, out_dir, *, count, fingerprint, sleep=time.sleep, max_
     return state["written"]
 
 
+def bucket_plan(from_year, to_year, count, per_page=PER_PAGE):
+    """把 count 按年份均分，每份向上取整到 per_page 的倍数。返回 [(year, quota), ...]。
+
+    游标翻页不按日期排序，单一时间过滤会集中在最早年份（实测 2015 占 97.7%）；
+    按年份各取一段游标即可得到均衡的年份分布。
+    """
+    if from_year > to_year:
+        raise ValueError("from_year 不能大于 to_year")
+    years = list(range(from_year, to_year + 1))
+    pages = -(-count // per_page)
+    base, extra = divmod(pages, len(years))
+    return [(year, (base + (1 if i < extra else 0)) * per_page) for i, year in enumerate(years)]
+
+
+def build_bucket_params(year, mailto=None, rows=PER_PAGE):
+    params = {"filter": f"type:journal-article,from-pub-date:{year}-01-01,until-pub-date:{year}-12-31",
+              "rows": rows, "select": SELECT}
+    if mailto is not None:
+        params["mailto"] = mailto
+    return params
+
+
+def balanced_fingerprint(from_year, to_year):
+    """均衡模式指纹：年份范围、页大小、字段。count 不参与，允许续抓时增大 count。"""
+    stable = {"mode": "balanced", "rows": PER_PAGE, "select": SELECT,
+              "years": list(range(from_year, to_year + 1))}
+    return hashlib.sha256(json.dumps(stable, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def fetch_balanced(make_fetch, out_dir, *, plan, fingerprint, sleep=time.sleep, max_pages=MAX_PAGES):
+    """按年份分桶抓取，写入同一个 papers.jsonl。make_fetch(year) 返回该年份的 fetch(cursor)。可续抓。"""
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    path, state_path = out / "papers.jsonl", out / STATE_NAME
+    state = _load_state(state_path)
+    if state is None:
+        path.write_bytes(b"")
+        state = {"version": 2, "mode": "balanced", "fingerprint": fingerprint, "written": 0, "bytes": 0,
+                 "buckets": [{"year": y, "cursor": "*", "written": 0, "exhausted": False} for y, _ in plan]}
+        _save_state(state_path, state)
+    else:
+        if "buckets" not in state or state["fingerprint"] != fingerprint:
+            raise SourceError("FETCH_STATE_MISMATCH", "过滤条件与上次不同，不能续抓；换一个输出目录")
+        if [b["year"] for b in state["buckets"]] != [y for y, _ in plan]:
+            raise SourceError("FETCH_STATE_MISMATCH", "年份范围与上次不同，不能续抓；换一个输出目录")
+        size = path.stat().st_size if path.exists() else -1
+        if size < state["bytes"]:
+            raise SourceError("FETCH_STATE_CORRUPT", "papers.jsonl 比进度记录短，删除输出目录后重新抓取")
+        if size > state["bytes"]:
+            os.truncate(path, state["bytes"])
+    seen = [{b["cursor"]} for b in state["buckets"]]
+    pages = 0
+    with path.open("ab") as fh:
+        for index, (year, quota) in enumerate(plan):
+            bucket = state["buckets"][index]
+            fetch = make_fetch(year)
+            while bucket["written"] < quota and not bucket["exhausted"]:
+                if pages >= max_pages:
+                    raise SourceError("SOURCE_PAGE_LIMIT", f"超过 {max_pages} 页仍未结束，已停止")
+                pages += 1
+                message = _get_page(fetch, bucket["cursor"], sleep)
+                lines = []
+                for work in message["items"]:
+                    row = map_work(work) if isinstance(work, dict) else {"id": ""}
+                    if row["id"]:
+                        lines.append(json.dumps(row, ensure_ascii=False) + "\n")
+                data = "".join(lines).encode("utf-8")
+                nxt = message.get("next-cursor")
+                if nxt and nxt in seen[index]:
+                    raise SourceError("SOURCE_CURSOR_LOOP", "来源重复返回已见过的游标，已停止以避免死循环")
+                fh.write(data)
+                fh.flush()
+                os.fsync(fh.fileno())
+                state["written"] += len(lines)
+                state["bytes"] += len(data)
+                bucket["written"] += len(lines)
+                if nxt:
+                    seen[index].add(nxt)
+                    bucket["cursor"] = nxt
+                else:
+                    bucket["exhausted"] = True
+                _save_state(state_path, state)
+    return state["written"]
+
+
 def build_manifest(papers_path, *, approved, acquired_at=None):
     digest = hashlib.sha256(Path(papers_path).read_bytes()).hexdigest()
     acquired_at = acquired_at or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -255,6 +352,8 @@ def main(argv=None):
     ap.add_argument("--count", type=int, default=1000000)
     ap.add_argument("--from-year", type=int, default=2015)
     ap.add_argument("--to-year", type=int, default=2023)
+    ap.add_argument("--balanced", action="store_true",
+                    help="按年份分桶抓取（各年独立游标，count 均分），年份分布均衡；与单游标模式的输出目录不能混用")
     ap.add_argument("--mailto", default=os.environ.get("CROSSREF_MAILTO"), help="真实联系邮箱；也可放环境变量 CROSSREF_MAILTO")
     ap.add_argument("--interval", type=float, default=DEFAULT_INTERVAL, help="请求间隔秒数，默认 1.0（polite pool）")
     ap.add_argument("--acquired-at", default=None, help="固定采集时间（UTC），默认当前时间")
@@ -264,16 +363,31 @@ def main(argv=None):
         mailto = check_mailto(args.mailto)
     except SourceError as exc:
         ap.error(str(exc))
-    params = build_params(args.from_year, args.to_year, mailto)
-    fingerprint = params_fingerprint(params)
-    params["mailto"] = mailto
     out = Path(args.out)
     try:
-        written = fetch_to_jsonl(http_fetch_factory(params, pause=args.interval), out, count=args.count,
-                                 fingerprint=fingerprint)
+        if args.balanced:
+            if args.to_year < args.from_year:
+                raise ValueError("from-year 不能大于 to-year")
+            plan = bucket_plan(args.from_year, args.to_year, args.count)
+            deps = {}
+            def make_fetch(year):
+                if year not in deps:
+                    params = build_bucket_params(year, mailto=mailto)
+                    deps[year] = http_fetch_factory(params, pause=args.interval)
+                return deps[year]
+            written = fetch_balanced(make_fetch, out, plan=plan,
+                                     fingerprint=balanced_fingerprint(args.from_year, args.to_year))
+        else:
+            params = build_params(args.from_year, args.to_year, mailto)
+            fingerprint = params_fingerprint(params)
+            params["mailto"] = mailto
+            written = fetch_to_jsonl(http_fetch_factory(params, pause=args.interval), out, count=args.count,
+                                     fingerprint=fingerprint)
     except SourceError as exc:
         print(f"失败 [{exc.code}]：{exc}。进度已保存，重跑同一条命令可续抓。", file=sys.stderr)
         return 1
+    except ValueError as exc:
+        ap.error(str(exc))
     manifest = build_manifest(out / "papers.jsonl", approved=args.approve, acquired_at=args.acquired_at)
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps({"rows": written, "sha256": manifest["sources"][0]["sha256"], "approved": bool(args.approve)}))

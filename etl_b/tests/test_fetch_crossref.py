@@ -272,6 +272,89 @@ class FetchTests(unittest.TestCase):
             self.assertNotIn(b"SECRET@example.org", p.read_bytes())
 
 
+class BalancedTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.out = Path(tmp.name) / "out"
+        self.slept = []
+
+    def run_balanced(self, pages_by_year, plan, fp="fp", sleep=None):
+        def make_fetch(year):
+            api = FakeApi(pages_by_year[year])
+            self.apis[year] = api
+            return api
+        self.apis = {}
+        return fc.fetch_balanced(make_fetch, self.out, plan=plan, fingerprint=fp,
+                                 sleep=sleep or self.slept.append)
+
+    def ids(self):
+        text = (self.out / "papers.jsonl").read_text(encoding="utf-8")
+        return [json.loads(line)["id"] for line in text.splitlines()]
+
+    def test_bucket_plan_splits_evenly_and_rounds_to_pages(self):
+        plan = fc.bucket_plan(2015, 2023, 1000000)
+        self.assertEqual([y for y, _ in plan], list(range(2015, 2024)))
+        self.assertEqual(sum(q for _, q in plan), 1000000)
+        quotas = set(q for _, q in plan)
+        self.assertEqual(max(quotas) - min(quotas), fc.PER_PAGE)   # 111 或 112 页
+        self.assertTrue(all(q % fc.PER_PAGE == 0 for _, q in plan))
+        self.assertEqual(fc.bucket_plan(2015, 2015, 2000), [(2015, 2000)])
+        with self.assertRaises(ValueError):
+            fc.bucket_plan(2020, 2015, 100)
+
+    def test_balanced_fetches_quota_per_year_in_order(self):
+        pages = {2018: {"*": page([work(1), work(2)], "a1"), "a1": page([work(3), work(4)], None)},
+                 2019: {"*": page([work(5), work(6)], "b1"), "b1": page([work(7), work(8)], None)}}
+        plan = [(2018, 4), (2019, 4)]
+        written = self.run_balanced(pages, plan)
+        self.assertEqual(written, 8)
+        self.assertEqual(self.ids(), [f"10.1000/x{i}" for i in range(1, 9)])
+        self.assertEqual(self.apis[2018].calls, ["*", "a1"])
+        self.assertEqual(self.apis[2019].calls, ["*", "b1"])
+        state = json.loads((self.out / fc.STATE_NAME).read_text(encoding="utf-8"))
+        self.assertEqual(state["mode"], "balanced")
+        self.assertEqual([b["written"] for b in state["buckets"]], [4, 4])
+        self.assertEqual(state["written"], 8)
+
+    def test_balanced_resume_continues_from_saved_bucket_cursor(self):
+        pages = {2018: {"*": page([work(1), work(2)], "a1"), "a1": page([work(3), work(4)], None)},
+                 2019: {"*": page([work(5), work(6)], "b1"), "b1": page([work(7), work(8)], None)}}
+        # 2019 的第二页持续 503：2018 的 2 条和 2019 第一页 2 条已落盘，2019 游标停在 b1
+        pages_bad = dict(pages)
+        pages_bad[2019] = {"*": page([work(5), work(6)], "b1"), "b1": (503, {}, b"")}
+        with self.assertRaises(SourceError) as ctx:
+            self.run_balanced(pages_bad, [(2018, 2), (2019, 4)])
+        self.assertEqual(ctx.exception.code, "HTTP_503")
+        self.assertEqual(self.ids(), ["10.1000/x1", "10.1000/x2", "10.1000/x5", "10.1000/x6"])
+        good = self.run_balanced(pages, [(2018, 2), (2019, 4)])
+        self.assertEqual(good, 6)
+        self.assertEqual(self.ids(), ["10.1000/x1", "10.1000/x2", "10.1000/x5", "10.1000/x6",
+                                      "10.1000/x7", "10.1000/x8"])
+        self.assertEqual(self.apis[2019].calls, ["b1"])
+
+    def test_balanced_resume_with_different_year_range_is_refused(self):
+        pages = {2018: {"*": page([work(1)], None)}}
+        self.run_balanced(pages, [(2018, 1)])
+        with self.assertRaises(SourceError) as ctx:
+            self.run_balanced(pages, [(2018, 1), (2019, 1)])
+        self.assertEqual(ctx.exception.code, "FETCH_STATE_MISMATCH")
+
+    def test_balanced_refuses_single_cursor_state_dir(self):
+        fc.fetch_to_jsonl(FakeApi(three_pages()), self.out, count=2, fingerprint="fp", sleep=lambda s: None)
+        with self.assertRaises(SourceError) as ctx:
+            self.run_balanced({2018: {"*": page([work(1)], None)}}, [(2018, 1)])
+        self.assertEqual(ctx.exception.code, "FETCH_STATE_MISMATCH")
+
+    def test_balanced_larger_quota_on_resume_continues_same_bucket(self):
+        pages = {2018: {"*": page([work(1), work(2)], "a1"), "a1": page([work(3), work(4)], None)}}
+        self.run_balanced(pages, [(2018, 2)])
+        # larger quota on resume continues the same bucket
+        api = self.run_balanced(pages, [(2018, 4)])
+        self.assertEqual(api, 4)
+        self.assertEqual(self.ids(), [f"10.1000/x{i}" for i in range(1, 5)])
+
+
 class ManifestTests(unittest.TestCase):
     def test_connection_reset_is_retryable_network_error(self):
         # 2026-12-25 实测：读到一半被对端 reset 抛 ConnectionResetError（OSError），必须按可重试网络错误处理
