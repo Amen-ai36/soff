@@ -80,6 +80,19 @@ python -B -m etl_b --db etl.sqlite3 run <task_id>
 - 只取期刊论文元数据（`type:journal-article`）：DOI、标题、作者、年份/日期、引用数、期刊名；不取摘要或全文。清单 `approved` 默认 `false`，`--approve` 表示人工已确认 Crossref 元数据许可（CC0 1.0）。
 - `mailto` 不写入进度文件、清单或日志；未提供时脚本直接拒绝，不发请求。中途失败后重跑同一条命令即可续抓；换过滤条件会被拒绝。
 
+### 真实数据采集结果（2026-12-26，本机 Windows，Python 3.14.3 / SQLite 3.50.4）
+
+| 项 | 值 |
+| --- | --- |
+| 抓取 | 1,001 页 × 1000 条，写入 1,000,961 行（整页写入，比 `--count 1000000` 多 961），583,676,915 字节；01:13:46 → 03:57:27，约 2 小时 44 分 |
+| 数据文件 SHA-256 | `7e82c4e21cbb74bbd70348899334617733f975bdc57a7a2009d47647ad9db43c` |
+| 字段完整度 | 无作者 57,051（5.7%）、无标题 865、无年份 0、无期刊名 0、无 DOI 0、重复 DOI 0；作者条目 4,406,209（平均 4.4/条） |
+| 年份分布 | 2015 年 978,140（97.7%）、2016 年 15,295、2017 年 2,767、其余各年 168~1,140。Crossref 游标翻页顺序导致，非过滤条件（`sort` 不能与游标同用，实测 400） |
+| 入库任务 | `T2ad9b291f62d`，`SUCCEEDED`，03:58:02 → 04:43:29（约 45.4 分钟），501 批 × 2000 条，`processed_count=1,000,961` |
+| 账目 | read 1,000,961 = valid 1,000,096 + quarantine 865（全部 `EMPTY_TITLE`）；valid = new 1,000,096（duplicate/updated/unchanged 0）；review 0；另有弱匹配复核建议 7,537 条写入 `review` 表（`weak_match`，不改变处置、不自动合并） |
+| 发布版本 | `data_version=b-96293dcd-0001-2527f221d100`，`canonical_real=1,000,096`、`canonical_simulated=0`；SQLite 库 6.18 GB |
+| 限制 | 抓取与入库在本机完成，未在 ECS 上执行；数据在临时目录，未进入仓库或交付目录；年份代表性不足，对外表述须如实说明 |
+
 ## 真实数据抓取（OpenAlex）
 
 ```bash
@@ -112,13 +125,13 @@ python -B -m etl_b --db etl.sqlite3 run <task_id>
 
 ## 未完成与已知限制
 
-- **真实数据规模。** 新增 Crossref 免 key 采集器 `fetch_crossref.py`（`SPEC-M7-CROSSREF`），已在本地跑通 1000 条真实数据入库（1000 valid / 0 quarantine）。百万级真实数据抓取正在本机进行（具体结果见文末「真实数据采集结果」）。`online.py` 只含与来源无关的协议处理；OpenAlex、DBLP、NSF、CORDIS 的具体适配器（字段映射、认证、限速）中除 OpenAlex/Crossref 外的仍未实现，设计里"待核实"的接入路径仍待核实。
+- **真实数据规模。** 新增 Crossref 免 key 采集器 `fetch_crossref.py`（`SPEC-M7-CROSSREF`）。2026-12-26 在本机完成 1,000,961 条真实 Crossref 期刊论文入库：任务 `SUCCEEDED`，`canonical_real=1,000,096`（README 文末「真实数据采集结果」）。数据暂存在本机临时目录，未进入仓库或交付目录；数据集 97.7% 为 2015 年，年份代表性不足。`online.py` 只含与来源无关的协议处理；OpenAlex、DBLP、NSF、CORDIS 的具体适配器（字段映射、认证、限速）中除 OpenAlex/Crossref 外的仍未实现，设计里"待核实"的接入路径仍待核实。
 - **没有对接外部索引或成员 8 的数据库。** 存储是本地 SQLite；`outbox` 只落库，没有消费者。发布对账只比对本地快照。
 - **STOPPED 为终态**是 B 组语义，与 A 组可恢复不同，需成员 1/6 确认（C-2）。
 - 账目新增 `review`、`withdrawn` 两类，扩展了 SPEC-M7-INGEST §6 的提案账目，需确认。
 - 退避参数（1/2/4/8 秒、最多 4 次）、租约 30 秒是候选配置，不是已批准值。
 - 簇级冲突检测（`cluster_records`）有单测但没有接入管线；管线只在写入时逐条检查成果级冲突。
-- 行覆盖率（标准库 `trace --count --missing`，2026-12-24，128 项测试）：列出 cover 文件的模块合计 89.6%（clean 88.6%、config 100%、fetch_openalex 82.1%、fixtures 76.6%、gate 100%、online 96.4%、pipeline 95.6%、resolve 89.8%、sources 86.8%、store 100%）；`trace` 命令行未为 `tasks.py`、`__main__.py` 生成 cover 文件，单独用 `trace.Trace` 统计 exec 行：tasks 289/374（77.3%）、`__main__` 23/72（31.9%）。全部模块合计 1355/1611 约 84.1%。这只是行覆盖，不代表分支或边界覆盖；`fetch_openalex.py` 未覆盖的是真实联网部分，`resolve.py` 的机构别名表构建和 `tasks.py` 部分错误分支未被执行。单行超过 1 MiB 的行按坏行隔离，非法 UTF-8 判契约不匹配且不重试（均有测试）；没有 XXE 测试（未实现 XML 适配器）。
+- 行覆盖率（标准库 `trace --count --missing`，2026-12-26，161 项测试）：列出 cover 文件的 11 个模块合计 1250/1391 = 89.9%（clean 88.6%、config 100%、fetch_crossref 91.2%、fetch_openalex 82.1%、fixtures 76.6%、gate 100%、online 96.4%、pipeline 95.6%、resolve 89.8%、sources 86.8%、store 100%）；`trace` 命令行未为 `tasks.py`、`__main__.py` 生成 cover 文件，单独用 `trace.Trace` 统计 exec 行：tasks 329/374（88.0%）、`__main__` 35/71（49.3%）。全部模块合计 1614/1836 约 87.9%。这只是行覆盖，不代表分支或边界覆盖；`fetch_openalex.py` 未覆盖的是真实联网部分，`resolve.py` 的机构别名表构建和 `tasks.py` 部分错误分支未被执行。单行超过 1 MiB 的行按坏行隔离，非法 UTF-8 判契约不匹配且不重试（均有测试）；没有 XXE 测试（未实现 XML 适配器）。
 - 服务器上没有 OpenAlex API key：无 key 时 `--count 1000000` 直接拒绝（不发请求），单页可访问（实测返回 2 条）；OpenAlex 百万级采集仍待申请 key（Crossref 路径不依赖 key）。
 - 作者消歧的 Precision/Recall/F1（SPEC-M7-RESOLVE §6）没有独立标注样本，**没有测量**。
 - **人工审查尚未进行**，见 `docs/ai/model-b/usage-log.md` B-M7-001。

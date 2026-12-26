@@ -107,4 +107,23 @@
 | 测试结果 | 本地 128 项通过（6.1 秒）；服务器首次运行报 33 个 `AttributeError: 'SpooledTemporaryFile' object has no attribute 'readable'`，修复后服务器 128 项通过（3.0 秒）；服务器 `soff-smoke-v1` 转换→创建→运行→查询→报告成功（SUCCEEDED，processed_count=8，valid 5 / quarantine 2 / review 1，data_version=b-4b93b0cb-0001-4df92410a6d5）；行覆盖率（trace --missing）列出 cover 文件的模块 89.6%，`tasks.py`/`__main__.py` 用 `trace.Trace` 另计：tasks 289/374（77.3%）、`__main__` 23/72（31.9%），全部模块合计 1355/1611 约 84.1% |
 | AI 自查修正 | 本记录编写时一次 `Edit` 误删了 `etl_b/README.md`「未完成与已知限制」头部 6 行，已用 `git checkout` 还原后重做编辑，确认 diff 仅含预期增改 |
 | 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并在补充审查人、日期和结论前，本条不算完成。 |
-| 遗留问题 | 真实百万级数据未采集（无 `OPENALEX_API_KEY`；OpenAlex 返回可经 `POST https://api.openalex.org/api-keys` 用邮箱申请）；RDS PostgreSQL、OBS `dev/b/` 未实现；公共文件 `AGENT.md`/`README.md`/`phase-1-joint-baseline.md` 仍写 10,000 条，需成员 1/6 确认后统一 |
+| 遗留问题 | 真实百万级数据未采集（无 `OPENALEX_API_KEY`；OpenAlex 返回可经 `POST https://api.openalex.org/api-keys` 用邮箱申请）；RDS PostgreSQL、OBS `dev/b/` 未实现；公共文件 `AGENT.md`/`README.md`/`phase-1-joint-baseline.md` 仍写 10,000 条，需成员 1/6 确认后统一 |
+
+## B-M7-006 Crossref 免密钥采集、百万级真实数据入库与容量基准
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-25 至 2026-12-26 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.5（`claude-sonnet-5-5`，会话中途曾切到 Opus 5.5 再切回），通过 Claude Code 使用 |
+| 任务 | 在无 OpenAlex API key 的前提下完成百万级真实数据采集：先写 `SPEC-M7-CROSSREF`，再实现 `etl_b/fetch_crossref.py` 与离线测试；运行 100 万条合成数据容量基准；用 Crossref 真实数据跑 100 万条全量入库并输出质量结果；更新文档与记录 |
+| 对应 SPEC | 新增 SPEC-M7-CROSSREF v0.1（`docs/contributions/member-07/requirements/specs/SPEC-M7-CROSSREF.md`）；其余遵循 SPEC-M7-INGEST / CLEAN / DEPLOY-ADAPT；未修改公共 API、实体与验收标准 |
+| 提示词 | [prompts/B-M7-006.md](prompts/B-M7-006.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 新增 `docs/contributions/member-07/requirements/specs/SPEC-M7-CROSSREF.md`、`etl_b/fetch_crossref.py`、`etl_b/tests/test_fetch_crossref.py`、`docs/ai/model-b/prompts/B-M7-006.md`；修改 `etl_b/README.md`、`docs/contributions/member-07/etl-implementation-b.md`、本记录。`fetch_crossref.py` 复用了 `online.classify_response` 与 `sources.SourceError`，未改动既有模块逻辑 |
+| 测试命令 | `python -B -m unittest discover -s etl_b/tests -t .`；`python -B -m etl_b.tests.benchmark --rows 1000000`；`python -B -m etl_b.fetch_crossref --out <目录> --count 1000000 --approve`；`python -m trace --count --missing` 与 `trace.Trace` |
+| 测试结果 | 单元测试 161 项全部通过（新增 33 项 Crossref 离线测试：字段映射、参数指纹、gzip 解压、断点续抓、重试退避、连接重置可重试、清单加载）。行覆盖率（2026-12-26，161 项测试）：`trace --count --missing` 列出 cover 文件的 11 个模块合计 1250/1391 = 89.9%（clean 88.6%、config 100%、fetch_crossref 91.2%、fetch_openalex 82.1%、fixtures 76.6%、gate 100%、online 96.4%、pipeline 95.6%、resolve 89.8%、sources 86.8%、store 100%）；`trace.Trace` 另计 tasks 329/374 = 88.0%、`__main__` 35/71 = 49.3%；全部模块合计 1614/1836 ≈ 87.9%。 |
+| 实测发现与 AI 自查修正 | ① 2026-12-25 实测 Crossref 过滤器 `to-pub-date` 非法（返回 `filter-not-available`），已改为 `until-pub-date` 并补测试。② 2026-12-25 首次 200 条/页抓取在 48,534 条时因 `ConnectionResetError`（WinError 10054）中断，当时 `http_fetch_factory` 只捕获 `URLError`/`TimeoutError`，已把 `OSError`、`http.client.HTTPException` 归为可重试的 `SOURCE_NETWORK` 并补测试。③ 实测 `rows=200` 约 13~15 秒/页（100 万条约 18 小时），改为 `rows=1000` + `Accept-Encoding: gzip`（约 6~15 秒/页，787 KB → 155 KB/页），已确认游标翻页正常、页间无重复。④ 抓取脚本在 1,000,961 条后自然结束（整页写入，比 `--count 1000000` 多 961 条）。 |
+| 运行结果 | **Crossref 抓取**：2026-12-26 01:13:46 至 03:57:27（本机，约 2 小时 44 分），1,001 页 × 1000 条，写入 1,000,961 行、583,676,915 字节，SHA-256 `7e82c4e21cbb74bbd70348899334617733f975bdc57a7a2009d47647ad9db43c`，`approved=true`（`--approve` 表示人工确认 Crossref 元数据 CC0 1.0 许可）。字段完整度：无作者 57,051（5.7%）、无标题 865、无年份 0、无期刊名 0、无 DOI 0、重复 DOI 0；作者条目共 4,406,209（平均 4.4/条）。年份分布高度偏斜：2015 年 978,140 条（97.7%）、2016 年 15,295、2017 年 2,767、其余各年 168~1,140（Crossref 游标翻页顺序导致，非过滤条件；`sort` 不能与游标同用，实测 400）。**全量入库**：任务 `T2ad9b291f62d`，`SUCCEEDED`，2026-12-26 03:58:02 至 04:43:29（约 45.4 分钟），501 批 × 2000 条，`processed_count=1,000,961`；counts：read 1,000,961 = valid 1,000,096 + quarantine 865，valid = new 1,000,096（duplicate/updated/unchanged 0）；quarantine 全部为 `EMPTY_TITLE`；review 0；另有弱匹配复核建议 7,537 条写入 `review` 表（`weak_match`，不改变处置、不自动合并）；`data_version=b-96293dcd-0001-2527f221d100`，`canonical_real=1,000,096`、`canonical_simulated=0`；SQLite 库 6.18 GB。**100 万条合成基准**：`benchmark --rows 1000000` 878.89 秒（约 14.6 分钟），约 1,138 行/秒；read 1,000,000 = valid 990,000 + quarantine 10,000，valid = new 900,000 + duplicate 90,000，账目错误 0；canonical_simulated 900,000、canonical_real 0；库 2.50 GB。 |
+| 未完成 / 受阻 | ① 服务器 SSH 访问被 Claude Code 自动模式分类器拦截（凭据泄露规则），本轮未在 ECS 上执行抓取与入库；以上抓取与入库均在本机 Windows（Python 3.14.3 / SQLite 3.50.4）完成。② 数据集覆盖的是 Crossref 期刊论文 2015 年为主，年份代表性不足。③ 真实数据暂存于本机临时目录，未进入仓库或交付目录。④ 人工审查尚未进行。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并在补充审查人、日期和结论前，本条不算完成。 |
+| 遗留问题 | RDS PostgreSQL、OBS `dev/b/`、成员 8 outbox 消费者未实现；公共文件 `AGENT.md`/`README.md`/`phase-1-joint-baseline.md` 仍写 10,000 条，需成员 1/6 确认后统一；真实数据的年份偏斜（2015 占 97.7%）在对外表述时应如实说明。 |
