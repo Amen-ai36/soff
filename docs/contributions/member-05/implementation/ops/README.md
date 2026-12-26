@@ -1,12 +1,12 @@
 # 成员 5 运维脚本：阶段一可回滚发布与健康巡检
 
-这套脚本服务于已存在的 A 组阶段一 API：应用进程仍由 `softwork-a` 用户运行，数据仍位于 `/var/lib/softwork-a/`。它**不是**容器化、HTTPS、RDS/CSS/OBS 或完整前后端部署方案。
+这套脚本服务于已存在的 A 组阶段一 API：应用进程仍由 `softwork-a` 用户运行，数据仍位于 `/var/lib/softwork-a/`。它不是容器化、HTTPS、RDS/CSS 或完整前后端部署方案。OBS 归档由服务器上的独立 `soff-obs@*.service` 负责，当前状态见[最终部署核验](../20261225-final-deployment-verification.md)。
 
 12 月 20 日新增的 A/B 环境巡检和在线备份见 [SPEC-M5-OPS-002](SPEC-M5-OPS-002.md)，实际运行结果与团队访问方法见[环境交付记录](../20261220-environment-handoff.md)。
 
 ## A/B 巡检与备份安装（12 月 20 日新增）
 
-在 ECS 以 root 执行；下列文件均取自本目录。备份保存于本机，尚未上传 OBS。
+在 ECS 以 root 执行；下列文件均取自本目录。安装步骤会先把备份保存到本机，当前服务器另有独立 OBS 归档定时任务，不能把这段安装命令单独理解成 OBS 配置。
 
 ```bash
 install -m 0644 environment_check.py sqlite_backup.py /usr/local/lib/softwork-a/
@@ -72,6 +72,6 @@ find /opt/softwork-a/releases -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | s
 
 ## 仍需云控制台或其他岗位完成的事
 
-- 华为云安全组、VPC、OBS、RDS、CSS、ELB、HTTPS、CES 告警规则需在控制台由有权限者创建/核验。
+- 华为云安全组、VPC、RDS、CSS、ELB、HTTPS 以及 CES 通知联系人仍需由有权限者在控制台核验。OBS 私有桶和服务器归档任务已经存在，但桶所有者仍需抽查对象可读性与恢复链路。
 - ETL/RDS/CSS/OBS 实现、真实 API 前端联调分别等待成员 2/3/4、7/8/9 交付。
 - 后续统一性能测试需要固定数据集哈希、脚本、并发、环境和 A/B 双方结果；当前模拟 API 冒烟不等于容量测试通过。
