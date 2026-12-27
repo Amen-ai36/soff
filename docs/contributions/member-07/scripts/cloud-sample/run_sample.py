@@ -21,7 +21,7 @@ sys.path.insert(0, BASE)
 import psycopg
 
 DBNAME = "soff_b_sample"
-ETL = BASE + "/var/sample-1000/etl.sqlite3"
+ETL = os.environ.get("SOFF_ETL_SAMPLE", BASE + "/var/sample-1000/etl.sqlite3")
 
 
 def read_env(path):

@@ -26,8 +26,8 @@ sys.path.insert(0, BASE)
 
 from backend_b.import_etl import load
 
-ETL = BASE + "/var/sample-1000/etl.sqlite3"
-GENERATION = "dv_8e81371a120d46cfb40c959be4168066"
+ETL = os.environ.get("SOFF_ETL_SAMPLE", BASE + "/var/sample-1000/etl.sqlite3")
+GENERATION = os.environ.get("SOFF_GENERATION", "dv_8e81371a120d46cfb40c959be4168066")
 
 
 def read_env(path):
@@ -125,22 +125,41 @@ if cmd == "create":
 elif cmd == "bulk":
     items, updated, token = load(ETL)
     items = [w for w in items if not w["simulated"]]
-    lines = []
-    for item in items:
-        lines.append(json.dumps({"index": {"_index": INDEX, "_id": item["id"]}}))
-        lines.append(json.dumps(make_doc(item, updated), ensure_ascii=False))
-    payload = "\n".join(lines) + "\n"
-    status, body = req("POST", "/_bulk", payload, ndjson=True)
-    errors = body.get("errors") if isinstance(body, dict) else None
-    print(json.dumps({"index": INDEX, "status": status, "docs": len(items), "errors": errors}))
+    chunk_errors = 0
+    sent = 0
+    chunks = 0
+    for start in range(0, len(items), 1000):
+        chunk = items[start:start + 1000]
+        lines = []
+        for item in chunk:
+            lines.append(json.dumps({"index": {"_index": INDEX, "_id": item["id"]}}))
+            lines.append(json.dumps(make_doc(item, updated), ensure_ascii=False))
+        payload = "\n".join(lines) + "\n"
+        status, body = req("POST", "/_bulk", payload, ndjson=True)
+        chunks += 1
+        if status != 200 or (isinstance(body, dict) and body.get("errors")):
+            chunk_errors += 1
+            print(json.dumps({"chunk": start, "status": status, "body": str(body)[:300]}))
+        sent += len(chunk)
+    print(json.dumps({"index": INDEX, "docs": sent, "chunks": chunks, "chunk_errors": chunk_errors}))
 elif cmd == "refresh":
     print(json.dumps(req("POST", "/" + INDEX + "/_refresh")[1]))
 elif cmd == "verify":
     status, count = req("GET", "/" + INDEX + "/_count")
-    status2, res = req("POST", "/" + INDEX + "/_search",
-                       {"size": 10000, "_source": ["work_id"], "sort": [{"work_id": "asc"}]})
-    hits = res["hits"]["hits"] if isinstance(res, dict) and "hits" in res else []
-    ids = [h["_source"]["work_id"] for h in hits]
+    ids = []
+    after = None
+    while True:
+        body = {"size": 5000, "_source": ["work_id"], "sort": [{"work_id": "asc"}]}
+        if after is not None:
+            body["search_after"] = [after]
+        status2, res = req("POST", "/" + INDEX + "/_search", body)
+        hits = res["hits"]["hits"] if isinstance(res, dict) and "hits" in res else []
+        if not hits:
+            break
+        ids.extend(h["_source"]["work_id"] for h in hits)
+        after = hits[-1]["sort"][0]
+        if len(hits) < 5000:
+            break
     print(json.dumps({
         "index": INDEX, "count_status": status, "count": count.get("count") if isinstance(count, dict) else count,
         "search_total": res.get("hits", {}).get("total", {}).get("value") if isinstance(res, dict) else None,

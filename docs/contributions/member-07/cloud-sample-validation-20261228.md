@@ -65,11 +65,28 @@
 
 失败恢复 / 幂等：ETL 中断续跑成功；RDS 同 token 重复发布不新建版本；版本切换（真实→模拟→真实）后 active 指向最新真实版本；CSS 重复 bulk 不增行。
 
+## 5.1 分批扩大规模（10,000 与 100,000 条）
+
+按组长“再分批扩大规模”的要求，用同一份 Crossref 归档依次取前 10,000 行、前 100,000 行，各跑一遍 ETL → RDS → CSS：
+
+| 档位 | ETL 任务 / `data_version` | ETL 账目 | RDS release | RDS 对账 | CSS 索引 | CSS 对账 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1,000 | `Tef6452616dec` / `b-96293dcd-0001-7dd7ff0d6061` | read 1,000 = valid 1,000；open_reviews 1 | `dv_55af75dd48b64760a7a64dcbb8550b39` | work 1,000 / scholar 3,921，ID 相等 | `soff-dev-b-m7-sample-real-10315bb8fb15` | 1,000，ID 相等 |
+| 10,000 | `Tefd4b4d937ca` / `b-96293dcd-0001-da24ff7e477e` | read 10,000 = valid 10,000（new 10,000，5 批）；open_reviews 16 | `dv_d39e7edc616042f2bb06069552a06f32` | work 10,000 / scholar 41,612，ID 相等（W00000001–W00010000） | `soff-dev-b-m7-sample-real-62f7c67ba65c` | 10,000，ID 相等 |
+| 100,000 | `T41cf4087d626` / `b-96293dcd-0001-1bbc66ab0dab` | read 100,000 = valid 100,000（new 100,000，50 批）；open_reviews 105 | `dv_ef544a8831db4c0e9b514b0c2bd79dc8` | work 100,000 / scholar 459,670，ID 相等（W00000001–W00100000） | `soff-dev-b-m7-sample-real-62328956a7d1` | 100,000，ID 相等 |
+
+- 各档均为真实数据、模拟 0；ETL `canonical_real` = RDS `real_count` = CSS `_count`。
+- 发布耗时/内存（ECS 7.5 GB 内存、无 swap，`/usr/bin/time -v`，`backend_b` 的 `load`+`publish`）：10,000 条 3.58 秒 / 152 MB；100,000 条 40.31 秒 / 1.24 GB。按线性外推全量 1,006,537 条约需 12 GB，超过 ECS 内存，**全量 1,006,537 条未执行**（需成员 8 改为流式发布或换更大内存的机器）。
+- CSS bulk 写入 100,000 条：25.5 秒 / 838 MB，100 个 chunk（每 chunk 1,000 条），`chunk_errors=0`。
+- 样本库 `soff_b_sample` 现 5 个 release（1,000 / 1,000 / 模拟 5 / 10,000 / 100,000，active 为 100,000 条真实），库大小 394.5 MB。
+- CSS 现有 B 前缀索引 3 个（1,000 / 10,000 / 100,000 文档，均 green，同一份 `keyword` 适配映射）；A 组索引未动。
+- 说明：100,000 档 verify 输出的 `search_total` 为 10,000 是 ES 默认 `track_total_hits` 上限，实际条数以 `_count`（100,000）与 ID 集合逐个相等为准。
+
 ## 6. 未完成 / 阻塞
 
 1. **OBS 未验证**：没有 B 组受限身份（AK/SK 或临时凭据），`dev/b/` 上传、回读、清理与跨组隔离未测；`etl_b` 目前也没有 OBS 上传代码。
 2. **受限业务账号未就绪**：RDS 用实例管理员账号、CSS 用 `admin` 账号完成样本验证；B 组受限账号/权限待成员 5、10 或资源负责人提供（ECS `/etc/soff-cloud/` 无 B 组业务账号文件）。
 3. **候选 ES 映射不兼容**：`wildcard` 类型在 CSS 7.10.2 不支持，需成员 8 改为 `keyword`/`text` 或调整查询策略。
-4. **规模**：目前只做 1,000 条真实样本；全量 1,006,537 条的分批扩大与发布窗口待成员 1、6 和成员 8 协调。
+4. **规模**：已分批做到 1,000 → 10,000 → 100,000 条真实样本；全量 1,006,537 条未执行——成员 8 的 `backend_b` `load`+`publish` 全量外推约 12 GB 内存，超过 ECS 的 7.5 GB（无 swap），需改为流式发布或换更大内存的机器，发布窗口待成员 1、6 和成员 8 协调。
 5. 未做（属成员 3、8）：RDS 迁移回退（`migrate --down`）、受限账号权限验证、CSS 别名切换、outbox 消费。
-6. 云上遗留：RDS `soff_b_sample` 库（3 个 release）与 CSS 索引 `soff-dev-b-m7-sample-real-10315bb8fb15`（1,000 文档）保留，是否清理待定。
+6. 云上遗留：RDS `soff_b_sample` 库（5 个 release，active 为 100,000 条真实，394.5 MB）与 3 个 CSS 样本索引（`soff-dev-b-m7-sample-real-10315bb8fb15` 1,000、`…-62f7c67ba65c` 10,000、`…-62328956a7d1` 100,000 文档）保留，是否清理待定。
