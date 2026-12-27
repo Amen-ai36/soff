@@ -4,7 +4,8 @@ import json
 import unittest
 
 from etl_b.pipeline import approve_title, ledger_errors, public_works
-from etl_b.sources import MAX_LINE_CHARS, SourceError, load_manifest
+from etl_b.sources import MAX_LINE_CHARS, SourceError, digest, load_manifest
+from etl_b.store import dumps
 from etl_b.tasks import MAX_AUTO_RETRIES, TaskError
 from etl_b.tests.helpers import EtlTestCase, paper, write_csv_source, write_manifest, write_source
 
@@ -413,6 +414,35 @@ class IncrementalTests(EtlTestCase):
         snap = {r["work_id"] for r in self.rows("SELECT work_id FROM snapshot WHERE version_id=?", active)}
         auth = {r["work_id"] for r in self.rows("SELECT work_id FROM work WHERE active=1")}
         self.assertEqual(snap, auth)
+
+    def test_snapshot_hash_and_public_match_reference_algorithm(self):
+        rows = [paper("P1", "中文 标题 — Example", "10.1000/1", authors=[
+            {"name": "示例作者", "orcid": "0000-0002-1825-0097", "institutions": []}]),
+            paper("P2", "Plain", "10.1000/2")]
+        self.run_version(rows, "v1", 1)
+        active = self.rows("SELECT id,snapshot_hash,code FROM data_version WHERE status='active'")[0]
+        works = self.sched.conn.execute("SELECT work_id,simulated,fields,public_fields FROM work "
+                                        "WHERE active=1 ORDER BY work_id").fetchall()
+        items = []
+        for w in works:
+            fields, public = json.loads(w["fields"]), json.loads(w["public_fields"])
+            item = {"work_id": w["work_id"], "simulated": bool(w["simulated"])}
+            item.update({k: fields[k] for k in public if k in fields})
+            items.append((w["work_id"], dumps(item)))
+        self.assertEqual(active["snapshot_hash"], digest(items))
+        self.assertEqual(active["code"][-12:], active["snapshot_hash"][:12])
+        snap = {r["work_id"]: r["public"] for r in
+                self.rows("SELECT work_id,public FROM snapshot WHERE version_id=?", active["id"])}
+        self.assertEqual(snap, dict(items))
+
+    def test_public_works_limit_matches_full_view_prefix(self):
+        self.run_version(self.base(), "v1", 1)
+        everything = public_works(self.sched.conn)
+        self.assertEqual(public_works(self.sched.conn, limit=2), everything[:2])
+        active = self.rows("SELECT id FROM data_version WHERE status='active'")[0]["id"]
+        snap_all = public_works(self.sched.conn, active)
+        self.assertEqual(public_works(self.sched.conn, active, limit=2), snap_all[:2])
+        self.assertEqual(public_works(self.sched.conn, limit=0), [])
 
     def test_stop_wins_over_publish(self):
         src = write_source(self.dir, "papers", self.base())

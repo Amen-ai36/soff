@@ -4,6 +4,7 @@ B 组语义：STOPPED 为终态，重跑要新建任务并引用 previous_task_i
 状态：PENDING / RUNNING / RETRY_WAIT / STOPPING / STOPPED / FAILED / SUCCEEDED，阶段写 ``stage``。
 SQLite 本地候选：用 BEGIN IMMEDIATE + 条件 UPDATE 代替 SKIP LOCKED；执行代次令牌防止旧执行者回写。
 """
+import hashlib
 import json
 import random
 import time
@@ -11,8 +12,10 @@ import uuid
 
 from .clean import RULE_VERSION
 from .pipeline import COUNT_KEYS, Ctx, ledger_errors, process_row
-from .sources import SourceError, digest, iter_rows, load_manifest
+from .sources import SourceError, digest, iter_rows, json_text, load_manifest
 from .store import connect, dumps
+
+SNAPSHOT_CHUNK = 1000             # 发布时流式读写 work 的分块大小，峰值内存与成果总数无关
 
 LEASE_SECONDS = 30.0
 BACKOFF = (1, 2, 4, 8)           # 候选配置，不是已批准值
@@ -38,6 +41,14 @@ def _event(conn, task_id, attempt, event, detail, now):
 
 def _zero():
     return {k: 0 for k in COUNT_KEYS}
+
+
+def _snapshot_public(row):
+    """快照中的公开 JSON 文本：work_id、simulated 与公开字段白名单。"""
+    fields, public = json.loads(row["fields"]), json.loads(row["public_fields"])
+    item = {"work_id": row["work_id"], "simulated": bool(row["simulated"])}
+    item.update({k: fields[k] for k in public if k in fields})
+    return dumps(item)
 
 
 class Scheduler:
@@ -392,22 +403,17 @@ class Scheduler:
             if status == "STOPPING":
                 self.conn.execute("ROLLBACK")
                 return self._finish_stop(task_id, token)
-            works = self.conn.execute("SELECT work_id,simulated,fields,public_fields FROM work WHERE active=1 "
-                                      "ORDER BY work_id").fetchall()
-            real = sum(1 for w in works if not w["simulated"])
+            totals = self.conn.execute(
+                "SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN simulated=0 THEN 1 ELSE 0 END),0) AS real "
+                "FROM work WHERE active=1").fetchone()
+            total, real = totals["total"], totals["real"]
             now = self.clock()
             scope_hash = self.conn.execute("SELECT scope_hash FROM task WHERE id=?", (task_id,)).fetchone()["scope_hash"]
             seq_row = self.conn.execute(
                 "SELECT COALESCE(MAX(publish_seq),0)+1 AS next FROM data_version "
                 "WHERE group_code=? AND scope_hash=?", (self.group, scope_hash)).fetchone()
             publish_seq = seq_row["next"]
-            snapshot_items = []
-            for w in works:
-                fields, public = json.loads(w["fields"]), json.loads(w["public_fields"])
-                item = {"work_id": w["work_id"], "simulated": bool(w["simulated"])}
-                item.update({k: fields[k] for k in public if k in fields})
-                snapshot_items.append((w["work_id"], dumps(item)))
-            snapshot_hash = digest(snapshot_items)
+            snapshot_hash = self._snapshot_hash()
             version_code = f"{self.group}-{scope_hash[:8]}-{publish_seq:04d}-{snapshot_hash[:12]}"
             task_row = self.conn.execute("SELECT manifest_hash,rule_version FROM task WHERE id=?",
                                          (task_id,)).fetchone()
@@ -415,20 +421,31 @@ class Scheduler:
                 "INSERT INTO data_version (task_id,status,canonical_real,canonical_simulated,created_at,"
                 "code,group_code,scope_hash,publish_seq,input_hash,rule_version,snapshot_hash) "
                 "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-                (task_id, "candidate", real, len(works) - real, now, version_code, self.group, scope_hash,
+                (task_id, "candidate", real, total - real, now, version_code, self.group, scope_hash,
                  publish_seq, task_row["manifest_hash"], task_row["rule_version"], snapshot_hash))
             version_id = cur.lastrowid
-            for wid, item in snapshot_items:
-                self.conn.execute("INSERT INTO snapshot (version_id,work_id,public) VALUES (?,?,?)",
-                                  (version_id, wid, item))
+            cursor = self.conn.execute("SELECT work_id,simulated,fields,public_fields FROM work WHERE active=1 "
+                                       "ORDER BY work_id")
+            while True:
+                chunk = cursor.fetchmany(SNAPSHOT_CHUNK)
+                if not chunk:
+                    break
+                self.conn.executemany(
+                    "INSERT INTO snapshot (version_id,work_id,public) VALUES (?,?,?)",
+                    [(version_id, w["work_id"], _snapshot_public(w)) for w in chunk])
             snap = self.conn.execute("SELECT COUNT(*) c FROM snapshot WHERE version_id=?", (version_id,)).fetchone()["c"]
-            if snap != len(works):
+            if snap != total:
                 raise SourceError("PUBLISH_RECONCILE_FAILED", "候选快照与权威成果数量不一致")
             self.conn.execute("UPDATE data_version SET status='superseded' WHERE status='active'")
             self.conn.execute("UPDATE data_version SET status='active' WHERE id=?", (version_id,))
-            for w in works:
-                self.conn.execute("INSERT INTO outbox (version_id,work_id,op,epoch) VALUES (?,?,?,?)",
-                                  (version_id, w["work_id"], "upsert", version_id))
+            cursor = self.conn.execute("SELECT work_id FROM work WHERE active=1 ORDER BY work_id")
+            while True:
+                chunk = cursor.fetchmany(SNAPSHOT_CHUNK)
+                if not chunk:
+                    break
+                self.conn.executemany(
+                    "INSERT INTO outbox (version_id,work_id,op,epoch) VALUES (?,?,?,?)",
+                    [(version_id, w["work_id"], "upsert", version_id) for w in chunk])
             self.conn.execute("UPDATE task SET status='SUCCEEDED',stage='published',data_version=?,"
                               "data_version_code=?,lease_owner=NULL,lease_until=NULL,version=version+1,"
                               "updated_at=? WHERE id=?",
@@ -444,6 +461,29 @@ class Scheduler:
             if self.conn.in_transaction:
                 self.conn.execute("ROLLBACK")
             raise
+
+    def _snapshot_hash(self):
+        """与 digest([(work_id, public_json), ...]) 逐字节等价，分块流式读取，不把全量成果放进内存。"""
+        h = hashlib.sha256()
+        h.update(b"[")
+        cursor = self.conn.execute("SELECT work_id,simulated,fields,public_fields FROM work WHERE active=1 "
+                                   "ORDER BY work_id")
+        first = True
+        while True:
+            chunk = cursor.fetchmany(SNAPSHOT_CHUNK)
+            if not chunk:
+                break
+            for w in chunk:
+                if not first:
+                    h.update(b",")
+                first = False
+                h.update(b"[")
+                h.update(json_text(w["work_id"]).encode("utf-8"))
+                h.update(b",")
+                h.update(json_text(_snapshot_public(w)).encode("utf-8"))
+                h.update(b"]")
+        h.update(b"]")
+        return h.hexdigest()
 
     def work_once(self, **kwargs):
         claimed = self.claim()

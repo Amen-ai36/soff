@@ -278,13 +278,21 @@ def approve_title(conn, work_id, title, operator, reason):
     rebuild_work(conn, work_id, "manual")
 
 
-def public_works(conn, version_id=None):
-    """公开视图。不带版本时读权威表：撤回即时生效，不等待新版本构建。"""
+def public_works(conn, version_id=None, limit=None):
+    """公开视图。不带版本时读权威表：撤回即时生效，不等待新版本构建。
+
+    limit 不为 None 时只按 work_id 顺序取前 limit 条，避免大库上把全量结果读进内存。
+    """
     if version_id is not None:
-        return [json.loads(r["public"]) for r in
-                conn.execute("SELECT public FROM snapshot WHERE version_id=? ORDER BY work_id", (version_id,))]
+        sql, args = "SELECT public FROM snapshot WHERE version_id=? ORDER BY work_id", (version_id,)
+        if limit is not None:
+            sql, args = sql + " LIMIT ?", (version_id, limit)
+        return [json.loads(r["public"]) for r in conn.execute(sql, args)]
     out = []
-    for row in conn.execute("SELECT * FROM work WHERE active=1 ORDER BY work_id"):
+    sql, args = "SELECT * FROM work WHERE active=1 ORDER BY work_id", ()
+    if limit is not None:
+        sql, args = sql + " LIMIT ?", (limit,)
+    for row in conn.execute(sql, args):
         fields = json.loads(row["fields"])
         item = {"work_id": row["work_id"], "type": row["work_type"], "simulated": bool(row["simulated"])}
         item.update({k: fields[k] for k in json.loads(row["public_fields"]) if k in fields})

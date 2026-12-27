@@ -65,7 +65,7 @@ def main(argv=None):
             out = {"canonical": {("simulated" if r["simulated"] else "real"): r["c"] for r in rows},
                    "open_reviews": conn.execute("SELECT COUNT(*) FROM review WHERE status='open'").fetchone()[0],
                    "quarantine": conn.execute("SELECT COUNT(*) FROM quarantine").fetchone()[0],
-                   "sample": public_works(conn)[:3]}
+                   "sample": public_works(conn, limit=3)}
     except (TaskError, SourceError) as exc:
         print(json.dumps({"error": getattr(exc, "code", "ERROR"), "message": str(exc)}, ensure_ascii=False))
         return 1
