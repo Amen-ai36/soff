@@ -2,8 +2,9 @@
 import hashlib
 import json
 import unittest
+from types import SimpleNamespace
 
-from etl_b.pipeline import approve_title, ledger_errors, public_works
+from etl_b.pipeline import _resolve, approve_title, ledger_errors, public_works
 from etl_b.sources import MAX_LINE_CHARS, SourceError, digest, load_manifest
 from etl_b.store import dumps
 from etl_b.tasks import MAX_AUTO_RETRIES, TaskError
@@ -82,8 +83,13 @@ class PipelineTests(EtlTestCase):
         task_id, _ = self.run_all(self.manifest(rows))
         c = self.sched.get(task_id)["counts"]
         self.assertEqual((c["review"], c["new"]), (1, 1))
-        self.assertEqual(len(self.rows("SELECT * FROM review WHERE kind='title_conflict'")), 1)
+        reviews = self.rows("SELECT * FROM review WHERE kind='title_conflict'")
+        self.assertEqual(len(reviews), 1)
         self.assertEqual(len(self.rows("SELECT * FROM work WHERE active=1")), 1)
+        detail = json.loads(reviews[0]["detail"])                    # §2.1 复核记录含整簇与冲突明细
+        self.assertEqual(detail["cluster"], json.loads(reviews[0]["work_ids"]))
+        self.assertEqual(detail["conflicts"], {})
+        self.assertEqual(detail["strong"], {"doi": "10.1000/x", "src:papers": "B"})
 
     def test_weak_match_only_proposes(self):
         rows = [paper("A", "Shared Title", "10.1000/a", authors=[{"name": "Zed"}]),
@@ -464,6 +470,56 @@ class CountingTests(EtlTestCase):
         self.assertEqual(c, {"read": 6, "valid": 4, "quarantine": 2, "filtered": 0, "review": 0, "withdrawn": 0,
                              "new": 3, "updated": 0, "unchanged": 0, "duplicate": 1})
         self.assertEqual(ledger_errors(c), [])
+
+
+class ClusterConflictTests(EtlTestCase):
+    """SPEC-M7-RESOLVE §2.1：簇级冲突接入管线（多强标识命名空间的登记数据）。"""
+
+    def setUp(self):
+        super().setUp()
+        rows = [paper("A", "Alpha", "10.1000/a"), paper("B", "Beta", "10.1000/b"), paper("N", "Gamma")]
+        self.run_all(write_manifest(self.dir, [write_source(self.dir, "papers", rows)]))
+        works = {r["source_record_id"]: r["work_id"]
+                 for r in self.rows("SELECT source_record_id, work_id FROM observation WHERE disposition='valid'")}
+        self.w1, self.w2, self.wn = works["A"], works["B"], works["N"]
+        self.source = SimpleNamespace(id="papers", work_type="paper")
+        self.conn = self.sched.conn
+
+    def add_id(self, ns, value, wid):
+        self.conn.execute("INSERT INTO id_registry (ns,value,work_id) VALUES (?,?,?)", (ns, value, wid))
+
+    def test_multi_work_bridge_with_conflict_reviews_whole_cluster(self):
+        self.add_id("pmid", "p1", self.w1)
+        self.add_id("pmid", "p2", self.w2)
+        outcome = _resolve(self.conn, self.source, "C", {"doi": "10.1000/a", "pmid": "p2"}, "gamma")
+        self.assertEqual(outcome[0], "review")
+        self.assertEqual(outcome[2], "CLUSTER_CONFLICT")
+        self.assertEqual(outcome[1], sorted([self.w1, self.w2]))
+        self.assertEqual(outcome[3]["conflicts"],
+                         {"doi": ["10.1000/a", "10.1000/b"], "pmid": ["p1", "p2"]})
+
+    def test_multi_work_bridge_without_conflict_still_reviews(self):
+        self.add_id("openalex", "X2", self.wn)
+        outcome = _resolve(self.conn, self.source, "C", {"doi": "10.1000/a", "openalex": "X2"}, "gamma")
+        self.assertEqual(outcome[0], "review")
+        self.assertEqual(outcome[2], "CLUSTER_CONFLICT")
+        self.assertEqual(outcome[1], sorted([self.w1, self.wn]))
+        self.assertEqual(outcome[3]["conflicts"], {})
+
+    def test_single_work_conflict_keeps_reason_and_reports_conflicts(self):
+        self.add_id("pmid", "p1", self.w1)
+        outcome = _resolve(self.conn, self.source, "X", {"doi": "10.1000/a", "pmid": "p9"}, "alpha")
+        self.assertEqual(outcome[:3], ("review", [self.w1], "STRONG_ID_CONFLICT"))
+        self.assertEqual(outcome[3]["conflicts"], {"pmid": ["p1", "p9"]})
+
+    def test_single_work_without_conflict_merges(self):
+        self.assertEqual(_resolve(self.conn, self.source, "X", {"doi": "10.1000/a"}, "alpha"),
+                         ("merge", self.w1))
+        self.assertEqual(_resolve(self.conn, self.source, "X", {"doi": "10.1000/a", "pmid": "p9"}, "alpha"),
+                         ("merge", self.w1))
+
+    def test_src_namespace_is_ignored_for_cluster(self):
+        self.assertEqual(_resolve(self.conn, self.source, "X", {"src:other": self.w2}, "alpha"), ("new",))
 
 
 if __name__ == "__main__":

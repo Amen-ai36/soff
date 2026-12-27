@@ -1,0 +1,50 @@
+{
+  "mentions": {
+    "total": 4405541,
+    "orcid": 74064,
+    "source_author_id": 0,
+    "none": 4331477
+  },
+  "scholars": {
+    "strong": 63676,
+    "none": 4331477,
+    "total": 4395153,
+    "strong_mentions_per_scholar": {
+      "1": 56227,
+      "2": 5686,
+      "3": 1170,
+      "4": 351,
+      "5": 122,
+      "6": 55,
+      "7": 20,
+      "8": 10,
+      "9": 11,
+      "10": 7,
+      "11": 5,
+      "12": 2,
+      "13": 4,
+      "14": 3,
+      "15": 1,
+      "16": 1,
+      "18": 1
+    }
+  },
+  "name_keys": {
+    "total": 2466534,
+    "single_scholar": 1757037,
+    "multiple_scholars": 709497
+  },
+  "institutions": {
+    "entries": 0,
+    "resolved": 0
+  },
+  "labeled": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "precision": "不适用",
+    "recall": "不适用",
+    "f1": "不适用",
+    "reason": "没有独立人工标注样本，Precision/Recall/F1 不适用"
+  }
+}

@@ -55,7 +55,14 @@ def map_work(w):
         who = a.get("author") or {}
         if not who.get("display_name"):
             continue
-        insts = [{"name": i["display_name"]} for i in a.get("institutions") or [] if i.get("display_name")]
+        insts = []
+        for i in a.get("institutions") or []:
+            if not i.get("display_name"):
+                continue
+            inst = {"name": i["display_name"]}
+            if i.get("ror"):
+                inst["ror"] = i["ror"]          # 交给 clean.normalize_ror 校验；合法 ROR 直接作为机构 ID
+            insts.append(inst)
         authors.append({"name": who["display_name"], "id": (who.get("id") or "").rsplit("/", 1)[-1] or None,
                         "institutions": insts})
     row = {"id": (w.get("id") or "").rsplit("/", 1)[-1], "title": w.get("title"),

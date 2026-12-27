@@ -58,8 +58,9 @@ DOI 规范化为 `10.<4–9 位数字>/…`，非法进隔离区；专利号、O
 - 强键：同一 DOI/专利号等规范化后相同才合并。强键相同但标题冲突，进入 review，不覆盖。
 - 弱匹配（同类型、标题键、年份相同且有同名作者）**只产生人工审核建议，不自动合并**。
 - `src:<来源>` 命名空间只用于同来源重跑的幂等，不参与跨记录匹配或冲突判断（曾因此误判 900 行，见 B-M7-C02）。
-- 作者关联与机构归一化有测试；`cluster_records`（整簇冲突检测）只有单元测试，**没有接入管线**。
-- **作者消歧的 Precision / Recall / F1 没有测量**，没有独立标注样本。
+- 作者关联与机构归一化有测试；`cluster_records`（整簇冲突检测）已接入管线（2026-12-27，SPEC-M7-RESOLVE §2.1）：`pipeline._resolve` 先取入站记录 + 沿共享强标识可达的同类型成果组成候选簇，把入站记录与簇内既有成果的已登记强标识一起交给 `cluster_records`；有互斥值（单成果沿用 `STRONG_ID_CONFLICT`，多成果 `CLUSTER_CONFLICT`）或簇内多于一个成果时整簇进入 review，复核记录 `work_ids` 列出整簇、`detail` 含 `strong`/`cluster`/`conflicts`；既有成果保持上次已批准值，不自动传递合并、不自动裁决。当前清洗规则下论文每条记录只有一个跨记录强标识（DOI），真实 Crossref 数据未触发多成果簇分支（review=0），多命名空间分支由 `ClusterConflictTests` 用多强标识登记数据覆盖。
+- **作者消歧的 Precision / Recall / F1 不适用**：没有独立人工标注样本（SPEC-M7-RESOLVE §6 零分母报告不适用，不填 100%）。`etl_b/metrics.py` 给出真实数据描述性统计（见 §7），并支持 `--labels` 传入独立标注样本后按提及对计算 P/R/F1（`pairwise_prf`，合成样本测试覆盖）。
+- 机构归一化：`etl_b/aliases.py` 从 ROR 数据转储生成清单 `organization_aliases` 候选表（只取 active、显示名/别名、比较键全等；同键多 ROR 丢弃；需人工批准后写入清单）。OpenAlex 抓取透传机构 `ror`（`clean.normalize_ror` 校验后直接作为机构 ID）；Crossref 适配器 `institutions` 恒为空数组（SPEC-M7-CROSSREF §4），真实 Crossref 样本机构条目数为 0，机构解析率不适用。未下载真实 ROR 转储生成正式对照表。
 
 ## 6 增量更新与发布
 
@@ -71,14 +72,15 @@ DOI 规范化为 `10.<4–9 位数字>/…`，非法进隔离区；专利号、O
 
 | 指标 | 数值 | 说明 |
 | --- | --- | --- |
-| 测试 | 171 项通过 | 规则 30、管线/任务/故障注入/增量/来源契约 43、在线协议 12、OpenAlex 抓取 29、Crossref 抓取 41、部署适配 16 |
-| 行覆盖率 | 87.0%（1714/1969 行，171 项测试，2026-12-27） | 标准库 `trace`：列 cover 文件的 11 个模块 88.6%（`fetch_crossref` 84.8%、`fetch_openalex` 82.1%），`tasks` 359/406（88.4%）、`__main__` 34/72（47.2%）另用 `trace.Trace` 统计；只是行覆盖，不代表分支覆盖 |
+| 测试 | 188 项通过 | 规则 30、管线/任务/故障注入/增量/来源契约 48、在线协议 12、OpenAlex 抓取 30、Crossref 抓取 41、部署适配 16、指标与别名表 11（`test_metrics_aliases.py`） |
+| 行覆盖率 | 86.5%（1912/2211 行，188 项测试，2026-12-27） | 标准库 `trace.Trace(count=1)` 统一统计 15 个模块（新增 `aliases` 84.0%、`metrics` 91.3%；`pipeline` 95.5%、`tasks` 359/406 88.4%、`__main__` 34/72 47.2%、`fetch_crossref` 84.2%、`fetch_openalex` 81.8%）；只是行覆盖，不代表分支覆盖 |
 | 1 万条合成数据入库 | 本次 3.75 秒（此前 1.2～1.6 秒，机器波动大） | 账目平衡；规范成果 9000；**真实成果 0** |
 | 10 万条 | 约 93 秒 | 吞吐在约 2 万行后下降，疑似本机降频，不能据此得出性能结论 |
 | 100 万条合成（`benchmark --rows 1000000`） | 878.89 秒（约 14.6 分钟），约 1,138 行/秒 | read 1,000,000 = valid 990,000 + quarantine 10,000；valid = new 900,000 + duplicate 90,000；账目错误 0；canonical_simulated 900,000、canonical_real 0；库 2.50 GB（2026-12-25，本机） |
 | **1,000,961 条真实 Crossref 入库** | 约 45.4 分钟（03:58:02 → 04:43:29，2026-12-26，本机） | read 1,000,961 = valid 1,000,096 + quarantine 865（`EMPTY_TITLE`）；valid = new 1,000,096；review 0；弱匹配复核建议 7,537（不改处置）；`canonical_real=1,000,096`；`data_version=b-96293dcd-0001-2527f221d100`；库 6.18 GB。年份 97.7% 为 2015，代表性不足；数据在临时目录 |
 | 1,000 条真实 Crossref 冒烟（`--count 1000`） | 本地，4 页 | 1,000 valid / 0 quarantine；`approved=false` 时 1,000 条全部 filtered（权限闸门生效） |
 | **1,006,819 条真实 Crossref 入库（ECS，按年分桶）** | 2026-12-27 续跑后发布成功（`SUCCEEDED`，504 批，checkpoint 1,006,819） | read 1,006,819 = valid 1,006,537 + quarantine 282（`EMPTY_TITLE`）；valid = new 1,006,537；review 0；弱匹配复核建议 2,989（不改处置）；`canonical_real=1,006,537`；`data_version=b-96293dcd-0001-524f92dea128`；snapshot/outbox 各 1,006,537 行；库 6.89 GB；2015–2023 各年约 11%。首次启动在发布阶段 OOM（约 7.2 GB），`_publish` 改流式后成功 |
+| **作者消歧描述性指标**（本机 1,000,961 条 Crossref 库，`python -m etl_b.metrics --immutable`，只读，2026-12-27） | 4 次全表扫描，约 20 分钟 | 作者提及 4,405,541 条：ORCID 74,064、来源作者 ID 0、无强证据 4,331,477（98.3%）；学者 ID 4,395,153 个（强证据 63,676、匿名 4,331,477）；强证据学者提及次数：1 次 56,227、2 次 5,686、3 次 1,170、4–18 次 593；姓名比较键 2,466,534 个，其中 709,497 个（28.8%）对应多个学者 ID（同名或无强证据作者保持独立 ID）；机构条目 0（已解析 0，Crossref 不含机构）。**Precision/Recall/F1 不适用**（无独立人工标注样本，不填 100%）。证据 `docs/contributions/member-07/author-metrics-local-1m.json` |
 
 ## 8 状态语义差异（待确认）
 
@@ -89,6 +91,6 @@ B 组：STOPPED 为终态，要再运行需新建任务并带 `previous_task_id`
 1. 真实百万级数据：2026-12-26 已用 Crossref（免 key）在本机完成 1,000,961 条真实数据入库；2026-12-27 在 ECS `/opt/soff-m7-20261226` 用 `--balanced` 按年分桶完成 1,006,819 条入库（`SUCCEEDED`，`canonical_real=1,006,537`，2015–2023 各年约 11%，见 §7）。数据已归档（不进 git 仓库）：本机 `C:\Users\Helium\Desktop\soff-data-archive\local-single-cursor-20261226\`（含 `ARCHIVE.md` 与各文件 SHA-256），服务器 `/opt/soff-m7-20261226/var/crossref-1m/`；详见 `docs/contributions/member-07/data-archive.md`。
 2. 人工审查 `etl_b/` 全部代码并补充 `docs/ai/model-b/usage-log.md`。
 3. 与成员 8 对接入库与索引（outbox 消费、同版本对账、撤回 epoch）。
-4. 作者消歧指标、机构 ROR 对照表（清单里 `organization_aliases` 目前为空，真实样本的机构全部未解析）。
-5. 簇级冲突接入管线，需先确认语义。
+4. 作者消歧指标、机构 ROR 对照表：2026-12-27 已补 `etl_b/metrics.py`（真实 100 万条库描述性统计，P/R/F1 因无独立标注样本报告不适用）与 `etl_b/aliases.py`（ROR 转储 → `organization_aliases` 候选表，需人工批准）；OpenAlex 透传机构 `ror`。真实 Crossref 样本机构条目数为 0（适配器不取机构），正式 ROR 对照表待有机构数据时生成并批准；独立标注样本仍待人工标注。
+5. 簇级冲突接入管线：2026-12-27 已按 SPEC-M7-RESOLVE §2.1 语义接入（`cluster_records` 整簇检查），有测试；当前数据模型下论文只有一个跨记录强标识，多成果簇分支未被真实数据触发。
 6. 标准库之外的依赖、API、数据库语义均未改动。

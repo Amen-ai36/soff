@@ -80,6 +80,13 @@ class MapWorkTests(unittest.TestCase):
                                                 "institutions": [{"display_name": None}, {"display_name": "ETH"}]}]))
         self.assertEqual(row["authors"][0]["institutions"], [{"name": "ETH"}])
 
+    def test_institution_ror_is_passed_through(self):
+        row = fo.map_work(work(1, authorships=[{"author": {"display_name": "Cy"},
+                                                "institutions": [{"display_name": "ETH",
+                                                                  "ror": "https://ror.org/05a28rw58"}]}]))
+        self.assertEqual(row["authors"][0]["institutions"],
+                         [{"name": "ETH", "ror": "https://ror.org/05a28rw58"}])
+
     def test_missing_location_gives_no_venue(self):
         self.assertIsNone(fo.map_work(work(1, primary_location=None))["venue"])
         self.assertIsNone(fo.map_work(work(1, primary_location={"source": None}))["venue"])

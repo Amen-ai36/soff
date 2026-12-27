@@ -162,3 +162,20 @@
 | 过程记录 | SSH 到服务器的 scp 与复合命令多次被 Claude Code 自动模式分类器拒绝；改用单条 `ssh` + `tar` 管道上传（四个文件 SHA-256 与本地一致），经用户在 `/permissions` 逐条批准后，在服务器上续跑入库任务 `T42a373b277b9` 成功。 |
 | 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
 | 遗留问题 | RDS PostgreSQL、OBS `dev/b/`、成员 8 outbox 消费者未实现；公共文件仍写 10,000 条；数据归档见 `docs/contributions/member-07/data-archive.md`（不进 git 仓库）。 |
+
+## B-M7-009 簇级冲突接入管线、机构 ROR 对照表工具与作者消歧指标
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-27 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 完成实现说明 §9 的两项技术遗留：① 作者消歧指标、机构 ROR 对照表；② 簇级冲突接入管线（先写 SPEC 语义） |
+| 对应 SPEC | SPEC-M7-RESOLVE 新增 §2.1（管线中的簇级冲突检测）、§5.1（机构 ROR 对照表）、§6.1（作者消歧指标口径）；未修改公共 API、实体与验收标准 |
+| 提示词 | [prompts/B-M7-009.md](prompts/B-M7-009.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 改 `etl_b/pipeline.py`（`_registered_ids`、`_cluster_works`、`_cluster_conflicts`；`_resolve` 经 `resolve.cluster_records` 做整簇检查并返回冲突明细，复核记录 `detail` 含 `strong`/`cluster`/`conflicts`）；新增 `etl_b/aliases.py`（ROR 转储 → 清单 `organization_aliases` 候选表）；新增 `etl_b/metrics.py`（作者消歧指标，只读）；改 `etl_b/fetch_openalex.py`（机构 `ror` 透传）；改 `etl_b/tests/test_pipeline.py`（`ClusterConflictTests` 5 项 + 标题冲突复核明细断言）、`etl_b/tests/test_fetch_openalex.py`（1 项），新增 `etl_b/tests/test_metrics_aliases.py`（11 项）；改 `SPEC-M7-RESOLVE.md`、`etl_b/README.md`、`docs/contributions/member-07/etl-implementation-b.md`，新增 `docs/contributions/member-07/author-metrics-local-1m.json`、`docs/ai/model-b/prompts/B-M7-009.md`、本记录 |
+| 测试命令 | `python -B -m unittest discover -s etl_b/tests -t .`；`python -B -m etl_b.metrics --db <本机 1,000,961 条归档库> --immutable` |
+| 测试结果 | 188 项全部通过（新增 17 项）。行覆盖率（`trace.Trace(count=1)`，188 项测试）1912/2211 = 86.5%（aliases 84.0%、metrics 91.3%、pipeline 95.5%、tasks 88.4%）。真实库指标：作者提及 4,405,541（ORCID 74,064、无强证据 4,331,477）；学者 ID 4,395,153（强证据 63,676、匿名 4,331,477）；强证据学者提及次数 1 次 56,227、2 次 5,686、3 次 1,170、4–18 次 593；姓名比较键 2,466,534 个中 709,497 个对应多个学者 ID；机构条目 0。P/R/F1 报告“不适用”（无独立人工标注样本）。归档库主文件 SHA-256 复核未变（`8533495c…`）。 |
+| 过程记录 | 指标运行输出经 Git Bash 重定向为 GBK，已解码转 UTF-8 保存为证据 JSON。探索性只读打开在归档目录留下 0 字节 `etl.sqlite3-wal` 与 32 KB `etl.sqlite3-shm`，删除命令被 Claude Code 自动模式分类器拒绝，未删除；不影响主文件摘要。未联网下载 ROR 转储。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | 无独立标注样本，作者消歧 P/R/F1 仍为不适用；正式 ROR 对照表待有机构数据时生成并经人工批准；当前数据模型下论文只有一个跨记录强标识，多成果簇分支未被真实数据触发。RDS PostgreSQL、OBS `dev/b/`、成员 8 outbox 消费者未实现；公共文件仍写 10,000 条。 |
