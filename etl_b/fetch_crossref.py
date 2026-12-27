@@ -34,6 +34,7 @@ PER_PAGE = 1000
 # 实测 rows=1000 游标翻页正常、页间无重复。gzip 传输把 1000 条页从约 787 KB 降到约 155 KB。
 MAX_RETRIES = 5
 MAX_WAIT = 300
+RETRYABLE_HTTP = frozenset({"HTTP_404"})
 DEFAULT_INTERVAL = 1.0
 STATE_NAME = "fetch_state.json"
 FIELDS = ["title", "year", "publication_date", "citation_count", "venue", "authors", "doi"]
@@ -193,7 +194,10 @@ def _get_page(fetch, cursor, sleep):
                 raise SourceError("SOURCE_CONTRACT_MISMATCH", "分页响应缺少 message.items 列表")
             return message
         except SourceError as exc:
-            if not exc.retryable or attempt == MAX_RETRIES:
+            # 2026-12-27 实测：游标翻页中途 Crossref 偶发返回 404，重跑同游标即可继续，
+            # 故 HTTP_404 按可重试处理（仍受 MAX_RETRIES 限制，重试耗尽才失败）。
+            retryable = exc.retryable or exc.code in RETRYABLE_HTTP
+            if not retryable or attempt == MAX_RETRIES:
                 raise
             wait = exc.retry_after if exc.retry_after is not None else 2 ** (attempt + 1)
             sleep(min(wait, MAX_WAIT))

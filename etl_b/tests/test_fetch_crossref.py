@@ -225,6 +225,20 @@ class FetchTests(unittest.TestCase):
         self.assertEqual(self.run_fetch(api), 1)
         self.assertEqual(self.slept, [3.0])
 
+    def test_transient_404_is_retried(self):
+        # 2026-12-27 实测：游标翻页中途 Crossref 偶发 404，同游标重试即可继续
+        api = FakeApi(three_pages(), {"c1": [(404, JSON_HEADERS, b"{}"), page([work(3), work(4)], "c2")]})
+        self.assertEqual(self.run_fetch(api), 6)
+        self.assertEqual(api.calls, ["*", "c1", "c1", "c2"])
+        self.assertEqual(self.slept, [2])
+
+    def test_persistent_404_gives_up_after_max_retries(self):
+        api = FakeApi(three_pages(), {"c1": (404, JSON_HEADERS, b"{}")})
+        with self.assertRaises(SourceError) as ctx:
+            self.run_fetch(api)
+        self.assertEqual(ctx.exception.code, "HTTP_404")
+        self.assertEqual(len(api.calls), 1 + fc.MAX_RETRIES + 1)
+
     def test_server_error_backoff_grows_and_gives_up(self):
         api = FakeApi(three_pages(), {"*": (503, {}, b"")})
         with self.assertRaises(SourceError) as ctx:
