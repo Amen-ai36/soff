@@ -27,9 +27,9 @@
 | --- | ---: | --- |
 | `papers.jsonl` | 652,014,434 | `83c0ae8dbe510a16e4164e0c9e84ebacf5186dcc36020e298a5a72f9d17f20c2` |
 | `manifest.json` | 846 | `a95a1592050632ef8ef471443f4958bf8feb55b2353fe7b15ae4464645cadfe6` |
-| `etl.sqlite3` | 6,886,150,144 | 见服务器 `var/crossref-1m/SHA256SUMS`（2026-12-27 生成；本机尚未抄录原文） |
+| `etl.sqlite3` | 6,886,150,144 | `dfdb281439e6c3a53dd5c42d3a071ea1d8de6747b77564b46df813145ab03d28` |
 
-归档收尾：2026-12-27 在服务器上生成了 `status.json`、`report.json` 与 `SHA256SUMS`（`sha256sum papers.jsonl manifest.json etl.sqlite3`）。
+归档收尾：2026-12-27 在服务器上生成了 `status.json`、`report.json` 与 `SHA256SUMS`（`sha256sum papers.jsonl manifest.json etl.sqlite3`，记录的是相对 `/opt/soff-m7-20261226` 的路径 `var/crossref-1m/...`）。
 
 入库结果：任务 `T42a373b277b9` `SUCCEEDED`（stage `published`，504 批，checkpoint 1,006,819）；read 1,006,819 = valid 1,006,537 + quarantine 282（`EMPTY_TITLE`）；弱匹配复核建议 2,989；`data_version=b-96293dcd-0001-524f92dea128`，`canonical_real=1,006,537`，`snapshot_hash=524f92dea12817b90a33b2b216dff6e6e9203eda1b41ac851546c01567c7a951`；snapshot/outbox 各 1,006,537 行；2015–2023 各年约 11.0%～11.2%。
 
