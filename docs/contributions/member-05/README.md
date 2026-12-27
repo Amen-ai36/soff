@@ -6,7 +6,8 @@
 
 ## 直接使用
 
-- **当前部署交付入口：[12 月 20 日环境交付](implementation/20261220-environment-handoff.md)**：真实站点、访问命令、巡检与备份结果、云控制台阻塞；这是当前状态，早期方案和记录按其日期阅读
+- **历史交付入口：[12 月 20 日环境交付](implementation/20261220-environment-handoff.md)**：记录首次 ECS 交接、巡检与备份安装；当前状态以最新核验记录为准
+- **最新部署核验：[12 月 25 日最终部署核验](implementation/20261225-final-deployment-verification.md)**：A/B 冒烟、真实 DBLP 百万条与合成百万条边界、OBS 归档、CES、安全组和待交接事项
 
 - [PPT内容与分页交接](slides/PPT内容与分页交接.md)：14页内容、来源与交接提示词；不制作PPT，不规定审美
 - [讲稿与问答](slides/讲稿与问答.md)：对应内容提纲的时间、可核查结论和问题准备
