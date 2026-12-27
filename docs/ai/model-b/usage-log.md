@@ -141,10 +141,10 @@
 | 生成范围 | 改 `etl_b/fetch_crossref.py`（`bucket_plan`、`build_bucket_params`、`balanced_fingerprint`、`fetch_balanced`、`--balanced` 参数、`fetch_state.json` version 2 多桶状态、`RETRYABLE_HTTP={"HTTP_404"}`）；改 `etl_b/tests/test_fetch_crossref.py`（新增 `BalancedTests` 与 404 重试 2 项，该文件共 41 项）；改 `docs/contributions/member-07/requirements/specs/SPEC-M7-CROSSREF.md`、`etl_b/README.md`、`docs/contributions/member-07/etl-implementation-b.md`、`docs/contributions/member-07/README.md`、`docs/ai/model-b/prompts/B-M7-007.md`、本记录 |
 | 测试命令 | `python -B -m unittest discover -s etl_b/tests -t .`；服务器（Python 3.10.12）同命令；`python3 -B -m etl_b.fetch_crossref --out var/crossref-1m --count 1000000 --balanced --approve` |
 | 测试结果 | 服务器补传 `rule-cases.json` 后 167 项全部通过；加入 404 重试后本地 169 项全部通过 |
-| 运行结果 | 服务器 `--count 9000 --balanced` 冒烟：2015–2023 每年 1000 条。`--count 1000000 --balanced --approve`：1,006,819 行，去重后 1,006,819（重复 id 0）；分年 2015 112,892 / 2016 111,947 / 2017 111,830 / 2018 111,970 / 2019 111,890 / 2020 111,000 / 2021 111,826 / 2022 111,674 / 2023 111,790；文件 652,014,434 字节；manifest SHA-256 `83c0ae8dbe510a16e4164e0c9e84ebacf5186dcc36020e298a5a72f9d17f20c2`，`approved=true`，`acquired_at=2026-12-26T18:24:47Z`。抓取在 959,842 行（2023 桶 64,813）时因 HTTP 404 中断，同命令断点续抓后完成；随后把 HTTP 404 加入可重试状态码并补测试。 |
-| 未完成 / 受阻 | 服务器入库任务 `T42a373b277b9`（`create.json` 2026-12-27 02:25）启动后约 9 分钟被内核杀死（`ingest.log` 为 `Killed`，库文件 5.2 GB，无 `status.json`/`report.json`）；根因定位与修复见 B-M7-008。 |
+| 运行结果 | 服务器 `--count 9000 --balanced` 冒烟：2015–2023 每年 1000 条。`--count 1000000 --balanced --approve`：1,006,819 行，去重后 1,006,819（重复 id 0）；分年 2015 112,892 / 2016 111,947 / 2017 111,830 / 2018 111,970 / 2019 111,890 / 2020 111,000 / 2021 111,826 / 2022 111,674 / 2023 111,790；文件 652,014,434 字节；manifest SHA-256 `83c0ae8dbe510a16e4164e0c9e84ebacf5186dcc36020e298a5a72f9d17f20c2`，`approved=true`，`acquired_at=2026-12-26T18:24:47Z`。抓取在 959,842 行（2023 桶 64,813）时因 HTTP 404 中断，同命令断点续抓后完成；随后把 HTTP 404 加入可重试状态码并补测试。服务器入库任务 `T42a373b277b9` 续跑后 `SUCCEEDED`（见 B-M7-008）。 |
+| 过程记录 | 服务器入库任务 `T42a373b277b9`（`create.json` 2026-12-27 02:25）首次启动后在发布阶段被内核 OOM 杀死（`ingest.log` 为 `Killed`，python3 anon-rss 约 7.2 GB，库文件 5.2 GB）；根因定位与修复见 B-M7-008，修复后续跑 `SUCCEEDED`：`canonical_real=1,006,537`、`data_version=b-96293dcd-0001-524f92dea128`。 |
 | 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
-| 遗留问题 | 服务器入库待 B-M7-008 修复后续跑；RDS PostgreSQL、OBS `dev/b/`、成员 8 outbox 消费者未实现；公共文件 `AGENT.md`/`README.md`/`phase-1-joint-baseline.md` 仍写 10,000 条，需成员 1/6 确认后统一。 |
+| 遗留问题 | RDS PostgreSQL、OBS `dev/b/`、成员 8 outbox 消费者未实现；公共文件 `AGENT.md`/`README.md`/`phase-1-joint-baseline.md` 仍写 10,000 条，需成员 1/6 确认后统一；数据在服务器目录，未归档到交付位置。 |
 
 ## B-M7-008 发布与报告改为分块流式读取（修复百万级入库 OOM）
 
@@ -158,7 +158,7 @@
 | 提示词 | [prompts/B-M7-008.md](prompts/B-M7-008.md) 为意图摘要，非逐字记录 |
 | 生成范围 | 改 `etl_b/tasks.py`（`_publish` 按 1000 行分块流式计算快照哈希、写 `snapshot` 与 `outbox`；新增 `_snapshot_public`、`_snapshot_hash`、`SNAPSHOT_CHUNK`）；改 `etl_b/pipeline.py`（`public_works` 新增可选参数 `limit=None`）；改 `etl_b/__main__.py`（`report` 的 `sample` 用 `limit=3`）；改 `etl_b/tests/test_pipeline.py`（新增 2 项测试）；改 `SPEC-M7-INGEST.md`、`etl_b/README.md`、`docs/contributions/member-07/etl-implementation-b.md`、`docs/ai/model-b/prompts/B-M7-008.md`、本记录 |
 | 测试命令 | `python -B -m unittest discover -s etl_b/tests -t .`；另对本机 1,000,961 行真实库只读重算 `_snapshot_hash()` 并测 `public_works(limit=3)` |
-| 测试结果 | 171 项全部通过（新增：快照哈希与公开内容对完整列表 `digest()` 逐字节一致（含中文标题）；`public_works(limit=...)` 与完整视图前缀一致、`limit=0` 返回空）。本机 1,000,961 行真实库重算哈希 `2527f221d10056e38d28480b049ededc334aca167bc0b4fd0087955c0583b7c1` 与旧代码写入的 `snapshot_hash` 一致（261 秒）；`public_works(limit=3)` 用时 0.001 秒。行覆盖率待重测。 |
-| 未完成 / 受阻 | SSH 到服务器的复合查询与上传命令被 Claude Code 自动模式分类器拒绝，修复后的代码尚未上传到 `/opt/soff-m7-20261226`，服务器入库任务尚未续跑。 |
+| 测试结果 | 171 项全部通过（新增：快照哈希与公开内容对完整列表 `digest()` 逐字节一致（含中文标题）；`public_works(limit=...)` 与完整视图前缀一致、`limit=0` 返回空）。本机 1,000,961 行真实库重算哈希 `2527f221d10056e38d28480b049ededc334aca167bc0b4fd0087955c0583b7c1` 与旧代码写入的 `snapshot_hash` 一致（261 秒）；`public_works(limit=3)` 用时 0.001 秒。行覆盖率待重测。服务器续跑后 `T42a373b277b9` `SUCCEEDED`（stage `published`，504 批，checkpoint 1,006,819；read 1,006,819 = valid 1,006,537 + quarantine 282；`canonical_real=1,006,537`；`data_version=b-96293dcd-0001-524f92dea128`；snapshot/outbox 各 1,006,537 行；库 6.89 GB）。 |
+| 过程记录 | SSH 到服务器的 scp 与复合命令多次被 Claude Code 自动模式分类器拒绝；改用单条 `ssh` + `tar` 管道上传（四个文件 SHA-256 与本地一致），经用户在 `/permissions` 逐条批准后，在服务器上续跑入库任务 `T42a373b277b9` 成功。 |
 | 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
-| 遗留问题 | 续跑服务器入库并导出质量结果；重测行覆盖率；RDS PostgreSQL、OBS `dev/b/`、成员 8 outbox 消费者未实现；公共文件仍写 10,000 条。 |
+| 遗留问题 | 重测行覆盖率；RDS PostgreSQL、OBS `dev/b/`、成员 8 outbox 消费者未实现；公共文件仍写 10,000 条；服务器数据未归档到交付位置。 |

@@ -95,6 +95,19 @@ python -B -m etl_b --db etl.sqlite3 run <task_id>
 | 发布版本 | `data_version=b-96293dcd-0001-2527f221d100`，`canonical_real=1,000,096`、`canonical_simulated=0`；SQLite 库 6.18 GB |
 | 限制 | 抓取与入库在本机完成，未在 ECS 上执行；数据在临时目录，未进入仓库或交付目录；年份代表性不足，对外表述须如实说明 |
 
+### 服务器按年分桶百万级采集与入库（2026-12-26 至 2026-12-27，ECS，Python 3.10.12 / SQLite 3.37.2）
+
+| 项 | 值 |
+| --- | --- |
+| 抓取 | `--count 1000000 --balanced --approve`：1,006,819 行（去重后 1,006,819，重复 id 0）；`papers.jsonl` 652,014,434 字节，SHA-256 `83c0ae8dbe510a16e4164e0c9e84ebacf5186dcc36020e298a5a72f9d17f20c2`；`manifest.json` SHA-256 `a95a1592050632ef8ef471443f4958bf8feb55b2353fe7b15ae4464645cadfe6`，`approved=true`，`acquired_at=2026-12-26T18:24:47Z` |
+| 年份分布（抓取） | 2015 112,892 / 2016 111,947 / 2017 111,830 / 2018 111,970 / 2019 111,890 / 2020 111,000 / 2021 111,826 / 2022 111,674 / 2023 111,790（各年约 11.0%～11.2%） |
+| 抓取中断与续抓 | 抓取在 959,842 行（2023 桶 64,813）时遇 HTTP 404 中断，同命令断点续抓后完成；随后把 HTTP 404 加入可重试状态码并补测试 |
+| 入库任务 | `T42a373b277b9`：2026-12-27 02:25 首次启动，在发布阶段被 OOM 杀死（python3 anon-rss 约 7.2 GB，服务器 7.5 GB 内存、无 swap）；把 `_publish` 改为分块流式后 15:44 左右续跑，`SUCCEEDED`，stage `published`，504 批，checkpoint 1,006,819 |
+| 账目 | read 1,006,819 = valid 1,006,537 + quarantine 282（全部 `EMPTY_TITLE`）；valid = new 1,006,537（duplicate/updated/unchanged/filtered/review/withdrawn 0）；弱匹配复核建议 2,989 条写入 `review` 表（`weak_match`，不改变处置、不自动合并） |
+| 年份分布（入库后） | 2015 112,892 / 2016 111,945 / 2017 111,777 / 2018 111,870 / 2019 111,798 / 2020 110,969 / 2021 111,825 / 2022 111,674 / 2023 111,787 |
+| 发布版本 | `data_version=b-96293dcd-0001-524f92dea128`，`canonical_real=1,006,537`、`canonical_simulated=0`，`snapshot_hash=524f92dea12817b90a33b2b216dff6e6e9203eda1b41ac851546c01567c7a951`；snapshot 1,006,537 行、outbox 1,006,537 行；SQLite 库 6,886,150,144 字节（约 6.89 GB） |
+| 限制 | 部署在独立目录 `/opt/soff-m7-20261226`（root 运行，仅验证用），未改动 A 组服务；数据在服务器该目录下，未进入仓库或交付目录 |
+
 ## 真实数据抓取（OpenAlex）
 
 ```bash
@@ -127,7 +140,7 @@ python -B -m etl_b --db etl.sqlite3 run <task_id>
 
 ## 未完成与已知限制
 
-- **真实数据规模。** 新增 Crossref 免 key 采集器 `fetch_crossref.py`（`SPEC-M7-CROSSREF`）。2026-12-26 在本机完成 1,000,961 条真实 Crossref 期刊论文入库：任务 `SUCCEEDED`，`canonical_real=1,000,096`（README 文末「真实数据采集结果」）。数据暂存在本机临时目录，未进入仓库或交付目录；数据集 97.7% 为 2015 年，年份代表性不足。`online.py` 只含与来源无关的协议处理；OpenAlex、DBLP、NSF、CORDIS 的具体适配器（字段映射、认证、限速）中除 OpenAlex/Crossref 外的仍未实现，设计里"待核实"的接入路径仍待核实。
+- **真实数据规模。** 新增 Crossref 免 key 采集器 `fetch_crossref.py`（`SPEC-M7-CROSSREF`）。2026-12-26 在本机完成 1,000,961 条真实 Crossref 期刊论文入库：任务 `SUCCEEDED`，`canonical_real=1,000,096`（README 文末「真实数据采集结果」）。2026-12-26 至 27 在 ECS 上用 `--balanced` 按年分桶抓取 1,006,819 条并全量入库：任务 `T42a373b277b9` `SUCCEEDED`，`canonical_real=1,006,537`，2015–2023 各年约 11%（见「服务器按年分桶百万级采集与入库」）。数据暂存在本机临时目录与服务器 `/opt/soff-m7-20261226`，未进入仓库或交付目录。`online.py` 只含与来源无关的协议处理；OpenAlex、DBLP、NSF、CORDIS 的具体适配器（字段映射、认证、限速）中除 OpenAlex/Crossref 外的仍未实现，设计里"待核实"的接入路径仍待核实。
 - **没有对接外部索引或成员 8 的数据库。** 存储是本地 SQLite；`outbox` 只落库，没有消费者。发布对账只比对本地快照。
 - **STOPPED 为终态**是 B 组语义，与 A 组可恢复不同，需成员 1/6 确认（C-2）。
 - 账目新增 `review`、`withdrawn` 两类，扩展了 SPEC-M7-INGEST §6 的提案账目，需确认。

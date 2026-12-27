@@ -12,9 +12,9 @@
 | 冻结文件（JSONL/CSV）导入 | 已实现并测试 |
 | 在线协议处理（限流退避、挑战页识别、重复游标检测） | 已实现并测试，仅用模拟响应 |
 | OpenAlex 抓取脚本 | 已实现并用模拟响应测试；真实小样本（200 条）已走通完整流水线；百万级 OpenAlex 采集需 API key，未用该路径执行 |
-| Crossref 抓取脚本（`fetch_crossref.py`，SPEC-M7-CROSSREF） | 已实现并用模拟响应测试（离线 33 项）；**免 key** 游标翻页，2026-12-26 实测抓取 1,000,961 条并全量入库 |
+| Crossref 抓取脚本（`fetch_crossref.py`，SPEC-M7-CROSSREF） | 已实现并用模拟响应测试（离线 41 项）；**免 key** 游标翻页；2026-12-26 本机抓取 1,000,961 条并全量入库；2026-12-26～27 在 ECS 用 `--balanced` 按年分桶抓取 1,006,819 条并全量入库 |
 | 部署适配（SPEC-M7-DEPLOY-ADAPT） | 配置加载与启动拒绝、清单摘要/数据集版本核对、`previous_task_id` 校验与继承、版本递增、`processed_count`、不透明 `data_version`、`observation.acquired_at`、`soff-smoke-v1` 夹具转换已实现并测试；**PostgreSQL/OBS 未实现** |
-| 不少于 1,000,000 条（百万级）**真实**成果入库 | **本机已验证**：Crossref 真实数据 1,000,961 行 → `SUCCEEDED`，`canonical_real=1,000,096`（valid 1,000,096 / quarantine 865 / new 1,000,096 / 弱匹配复核建议 7,537），`data_version=b-96293dcd-0001-2527f221d100`。数据在临时目录，未进入交付目录；年份 97.7% 为 2015，代表性不足 |
+| 不少于 1,000,000 条（百万级）**真实**成果入库 | **本机与 ECS 均已验证**：① 本机 Crossref 真实数据 1,000,961 行 → `SUCCEEDED`，`canonical_real=1,000,096`（valid 1,000,096 / quarantine 865 / new 1,000,096 / 弱匹配复核建议 7,537），`data_version=b-96293dcd-0001-2527f221d100`（年份 97.7% 为 2015）；② ECS 按年分桶 1,006,819 行 → `SUCCEEDED`，`canonical_real=1,006,537`（valid 1,006,537 / quarantine 282 / new 1,006,537 / 弱匹配复核建议 2,989），`data_version=b-96293dcd-0001-524f92dea128`，2015–2023 各年约 11%。数据在临时目录与服务器目录，未进入交付目录 |
 | 对接成员 8 的数据库与索引 | **未做**，`outbox` 只落库，没有消费者 |
 | 人工审查 | **未进行** |
 
@@ -43,7 +43,7 @@
 | 来源 | 类型 | 许可 | 状态 |
 | --- | --- | --- | --- |
 | OpenAlex Works API | 论文 | 数据 CC0（见其公开声明，**最终许可确认由成员 7 或组长负责**） | 抓取脚本已写；无 key 仅能取第一页（实测，第二页起 401） |
-| Crossref Works API | 论文 | 元数据 CC0 1.0（Crossref 公开声明，**最终确认由成员 7 或组长负责**） | **免 key 游标翻页已实测**：1,000,961 条入库（见 §7） |
+| Crossref Works API | 论文 | 元数据 CC0 1.0（Crossref 公开声明，**最终确认由成员 7 或组长负责**） | **免 key 游标翻页已实测**：本机 1,000,961 条、ECS 按年分桶 1,006,819 条入库（见 §7） |
 | DBLP / NSF / CORDIS 等 | 论文 / 项目 | 见调研稿 | **未实现适配器** |
 | 国内专利、项目 | 专利 / 项目 | 未取得 | **未覆盖**，见 `research/20261011-source-validation.md` |
 
@@ -78,6 +78,7 @@ DOI 规范化为 `10.<4–9 位数字>/…`，非法进隔离区；专利号、O
 | 100 万条合成（`benchmark --rows 1000000`） | 878.89 秒（约 14.6 分钟），约 1,138 行/秒 | read 1,000,000 = valid 990,000 + quarantine 10,000；valid = new 900,000 + duplicate 90,000；账目错误 0；canonical_simulated 900,000、canonical_real 0；库 2.50 GB（2026-12-25，本机） |
 | **1,000,961 条真实 Crossref 入库** | 约 45.4 分钟（03:58:02 → 04:43:29，2026-12-26，本机） | read 1,000,961 = valid 1,000,096 + quarantine 865（`EMPTY_TITLE`）；valid = new 1,000,096；review 0；弱匹配复核建议 7,537（不改处置）；`canonical_real=1,000,096`；`data_version=b-96293dcd-0001-2527f221d100`；库 6.18 GB。年份 97.7% 为 2015，代表性不足；数据在临时目录 |
 | 1,000 条真实 Crossref 冒烟（`--count 1000`） | 本地，4 页 | 1,000 valid / 0 quarantine；`approved=false` 时 1,000 条全部 filtered（权限闸门生效） |
+| **1,006,819 条真实 Crossref 入库（ECS，按年分桶）** | 2026-12-27 续跑后发布成功（`SUCCEEDED`，504 批，checkpoint 1,006,819） | read 1,006,819 = valid 1,006,537 + quarantine 282（`EMPTY_TITLE`）；valid = new 1,006,537；review 0；弱匹配复核建议 2,989（不改处置）；`canonical_real=1,006,537`；`data_version=b-96293dcd-0001-524f92dea128`；snapshot/outbox 各 1,006,537 行；库 6.89 GB；2015–2023 各年约 11%。首次启动在发布阶段 OOM（约 7.2 GB），`_publish` 改流式后成功 |
 
 ## 8 状态语义差异（待确认）
 
@@ -85,7 +86,7 @@ B 组：STOPPED 为终态，要再运行需新建任务并带 `previous_task_id`
 
 ## 9 未完成事项
 
-1. 真实百万级数据：2026-12-26 已用 Crossref（免 key）在本机完成 1,000,961 条真实数据入库（见 §7）。尚待：在 ECS 服务器上复跑（本轮 SSH 被自动模式分类器拦截）；改善年份代表性（当前 97.7% 为 2015）；把数据从临时目录归档到交付位置。
+1. 真实百万级数据：2026-12-26 已用 Crossref（免 key）在本机完成 1,000,961 条真实数据入库；2026-12-27 在 ECS `/opt/soff-m7-20261226` 用 `--balanced` 按年分桶完成 1,006,819 条入库（`SUCCEEDED`，`canonical_real=1,006,537`，2015–2023 各年约 11%，见 §7）。尚待：把数据从临时目录与服务器目录归档到交付位置。
 2. 人工审查 `etl_b/` 全部代码并补充 `docs/ai/model-b/usage-log.md`。
 3. 与成员 8 对接入库与索引（outbox 消费、同版本对账、撤回 epoch）。
 4. 作者消歧指标、机构 ROR 对照表（清单里 `organization_aliases` 目前为空，真实样本的机构全部未解析）。
