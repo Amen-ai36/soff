@@ -41,6 +41,7 @@ def catalog(paths):
 class Directory:
     def __init__(self, db, report, count):
         self.db = db
+        self.report = report
         self.version = report["scope"] + "-" + report["prefix_sha256"][:16]
         self.timestamp = report["built_at"]
         self.count = count

@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import sqlite3
 from contextlib import closing, nullcontext
@@ -9,6 +10,7 @@ from urllib.parse import parse_qs, urlparse
 from etl.management import TaskManager
 
 from .scholars import catalog, public_read
+from .cloud import cloud_reader
 from .domain import Service, ServiceError
 from .etl_admin import handle_etl_admin, is_etl_admin_path
 
@@ -81,6 +83,9 @@ class Handler(BaseHTTPRequestHandler):
             if self.dblp:
                 with catalog(self.dblp) as directory:
                     directory.db.execute("SELECT 1 FROM pair LIMIT 1")
+                    if os.getenv("SOFF_DBLP_CLOUD") == "1":
+                        with cloud_reader(directory) as reader:
+                            reader.ready()
                     return {"status": "ok", "data_version": directory.version}
             return {"status": "ok"}
         if not path.startswith("/api/v1/"):
@@ -99,6 +104,13 @@ class Handler(BaseHTTPRequestHandler):
             simulated = simulation == "true"
             if self.dblp and scope == "dblp-real":
                 with catalog(self.dblp) as directory:
+                    if os.getenv("SOFF_DBLP_CLOUD") == "1":
+                        if simulated:
+                            raise ServiceError("INVALID_INPUT", "真实数据集需要 simulated=false")
+                        with cloud_reader(directory, one("data_version")) as reader:
+                            result = self.collection(reader, route, one, scope, simulated)
+                            result.update(data_version=directory.version, updated_at=directory.timestamp)
+                            return result
                     reader = Service(None, connection=directory.db)
                     result = self.collection(reader, route, one, scope, simulated)
                     if route in ("works", "statistics"):

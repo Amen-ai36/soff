@@ -35,6 +35,28 @@ class ServiceError(ValueError):
         self.category = category
 
 
+def search_params(query, work_type, year_from, year_to, page, page_size, sort):
+    if sort not in SORTS or work_type not in (None, *TYPES):
+        raise ServiceError("INVALID_INPUT", "筛选或排序值无效")
+    try:
+        page, page_size = int(page), int(page_size)
+    except (TypeError, ValueError):
+        raise ServiceError("INVALID_INPUT", "分页参数无效")
+    if page < 1 or not 1 <= page_size <= 100:
+        raise ServiceError("INVALID_INPUT", "分页范围无效")
+    query = query or ""
+    if max(len(query), len(norm(query))) > 200:
+        raise ServiceError("INVALID_INPUT", "检索词过长")
+    try:
+        low = int(year_from) if year_from is not None else 1000
+        high = int(year_to) if year_to is not None else 9999
+    except (ValueError, TypeError) as exc:
+        raise ServiceError("INVALID_INPUT", "年份无效") from exc
+    if not 1000 <= low <= high <= 9999:
+        raise ServiceError("INVALID_INPUT", "年份范围无效")
+    return page, page_size, query, low, high
+
+
 class Service:
     def __init__(self, db_path, *, catalog=None, initialize=True, connection=None):
         if connection is not None:
@@ -147,24 +169,8 @@ class Service:
 
     def search(self, scope="demo", query="", work_type=None, year_from=None, year_to=None,
                page=1, page_size=20, sort="relevance", simulated=True):
-        if sort not in SORTS or work_type not in (None, *TYPES):
-            raise ServiceError("INVALID_INPUT", "筛选或排序值无效")
-        try:
-            page, page_size = int(page), int(page_size)
-        except (TypeError, ValueError):
-            raise ServiceError("INVALID_INPUT", "分页参数无效")
-        if page < 1 or not 1 <= page_size <= 100:
-            raise ServiceError("INVALID_INPUT", "分页范围无效")
-        query = query or ""
-        if max(len(query), len(norm(query))) > 200:
-            raise ServiceError("INVALID_INPUT", "检索词过长")
-        try:
-            low = int(year_from) if year_from is not None else 1000
-            high = int(year_to) if year_to is not None else 9999
-        except (ValueError, TypeError) as exc:
-            raise ServiceError("INVALID_INPUT", "年份无效") from exc
-        if not 1000 <= low <= high <= 9999:
-            raise ServiceError("INVALID_INPUT", "年份范围无效")
+        page, page_size, query, low, high = search_params(
+            query, work_type, year_from, year_to, page, page_size, sort)
         if real_catalog.available(self.db, scope, simulated):
             try:
                 return real_catalog.search(self.db, norm(query), work_type, year_from, year_to,
