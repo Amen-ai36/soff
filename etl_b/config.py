@@ -35,6 +35,9 @@ class Config:
     obs_endpoint: str | None = None
     obs_bucket: str | None = None
     obs_prefix: str | None = None
+    obs_access_key_id: str | None = field(default=None, repr=False)
+    obs_secret_access_key: str | None = field(default=None, repr=False)
+    obs_security_token: str | None = field(default=None, repr=False)
     openalex_api_key: str | None = field(default=None, repr=False)
 
     @classmethod
@@ -80,9 +83,17 @@ class Config:
         else:
             obs = {key: None for key in OBS_KEYS}
 
-        return cls(app_env, group, log_level, db_path, dataset, sha,
-                   obs["OBS_ENDPOINT"], obs["OBS_BUCKET"], obs["OBS_PREFIX"],
-                   (env.get("OPENALEX_API_KEY") or "").strip() or None)
+        access_key = (env.get("OBS_ACCESS_KEY_ID") or "").strip() or None
+        secret_key = (env.get("OBS_SECRET_ACCESS_KEY") or "").strip() or None
+        if bool(access_key) != bool(secret_key):
+            raise ConfigError("OBS_ACCESS_KEY_ID 与 OBS_SECRET_ACCESS_KEY 必须同时提供")
+        token = (env.get("OBS_SECURITY_TOKEN") or "").strip() or None
+
+        return cls(app_env=app_env, app_group=group, log_level=log_level, etl_db_path=db_path,
+                   dataset_version=dataset, manifest_sha256=sha, obs_endpoint=obs["OBS_ENDPOINT"],
+                   obs_bucket=obs["OBS_BUCKET"], obs_prefix=obs["OBS_PREFIX"],
+                   obs_access_key_id=access_key, obs_secret_access_key=secret_key, obs_security_token=token,
+                   openalex_api_key=(env.get("OPENALEX_API_KEY") or "").strip() or None)
 
     def verify_manifest(self, manifest_path, manifest):
         """启动导入前核对清单原始字节摘要与登记的版本；不符抛出 SourceError 拒绝导入。

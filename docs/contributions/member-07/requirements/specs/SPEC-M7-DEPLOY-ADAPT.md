@@ -18,6 +18,7 @@
 - 可选：`LOG_LEVEL` 默认 `INFO`；`OPENALEX_API_KEY` 仅在线采集使用，不进入 repr、日志或文件。
 - 不允许回退到另一组：`APP_GROUP=b` 时 `ETL_DB_PATH` 不得指向 `var/a/`；`APP_GROUP=a` 时不得指向 `var/b/`。
 - OBS：`OBS_ENDPOINT`/`OBS_BUCKET`/`OBS_PREFIX` 任一提供则三项必填；endpoint 必须为 HTTPS 且不含用户信息；prefix 以 `/` 结尾且不得指向另一组的 `dev/{other}/`。三项都未提供表示本机不使用 OBS。
+- OBS 运行身份凭据（候选变量名 `OBS_ACCESS_KEY_ID`/`OBS_SECRET_ACCESS_KEY`，可选 `OBS_SECURITY_TOKEN`）只提供其一时拒绝启动；三项路径未提供时配置仍合法，仅在实际执行 `obs-upload`/`obs-get` 时要求凭据齐全。凭据不进入 repr、日志或错误消息。上传语义见 `SPEC-M7-OBS`。
 - 缺失或非法时拒绝启动（`ConfigError`），不启动服务、不创建任务。
 - 配置模板不自动加载；部署时由运行环境注入。
 

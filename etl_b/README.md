@@ -13,7 +13,7 @@ export APP_ENV=development APP_GROUP=b ETL_DB_PATH=./var/b/etl.sqlite3 \
        ETL_DATASET_VERSION=soff-smoke-v1 ETL_MANIFEST_SHA256=<清单原始字节 SHA-256>
 
 # 测试与本地基准直接使用 Scheduler，不要求环境变量
-python -B -m unittest discover -s etl_b/tests -t . -v        # 188 项测试
+python -B -m unittest discover -s etl_b/tests -t . -v        # 220 项测试
 python -B -m etl_b.tests.benchmark --rows 10000              # 1 万条合成数据
 
 # 只读诊断工具（不需要环境变量）
@@ -28,6 +28,12 @@ python -B -m etl_b run <task_id> [--stop-after-batches N]
 python -B -m etl_b status|stop|retry <task_id>
 python -B -m etl_b report
 python -B -m etl_b approve-title <work_id> <标题> <操作人> <原因>
+python -B -m etl_b merge <存续 work_id> <被合并 work_id> <操作人> <原因>
+python -B -m etl_b undo-merge <合并日志 id> <操作人> <原因>
+python -B -m etl_b split <work_id> <操作人> <原因> --record <来源> <来源记录 ID> [--record ...]
+python -B -m etl_b redirect <work_id>
+python -B -m etl_b obs-upload <task_id> [--raw] [--batches] [--backup]   # 需 OBS 运行身份凭据
+python -B -m etl_b obs-get <key> <输出文件>
 ```
 
 `--db` 默认取 `ETL_DB_PATH`。清单格式见 `etl_b/sources.py` 的 `load_manifest`，测试里的 `etl_b/tests/helpers.py` 有可直接参考的生成方法。
@@ -49,6 +55,8 @@ python -B -m etl_b approve-title <work_id> <标题> <操作人> <原因>
 | `fetch_crossref.py` | Crossref 抓取（无需 key，游标翻页，`--mailto` 进 polite pool）、断点续抓、生成冻结 JSONL 和清单；清单默认 `approved=false` | SPEC-M7-CROSSREF、INGEST §2 |
 | `config.py` | 部署环境变量加载与启动校验（缺项/跨组拒绝）、清单摘要与数据集版本核对 | SPEC-M7-DEPLOY-ADAPT §2–3 |
 | `fixtures.py` | soff-smoke-v1 夹具转换（逐字节复制原文件、专利字段映射为 `patent`、记录原摘要与数据集版本） | SPEC-M7-DEPLOY-ADAPT §8 |
+| `governance.py` | 管理员合并、撤销合并（旧 ID 重定向）、拆分；强标识不变量校验与审计日志 | SPEC-M7-RESOLVE §3、§3.1 |
+| `obs.py` | OBS S3 兼容 SigV4 客户端（PUT/GET/DELETE），原始文件、批次回执、数据库备份上传 | SPEC-M7-OBS |
 | `store.py` | SQLite 表结构 | 设计 02 |
 
 ## 验收场景对照（设计稿 03 的 B-C01～B-C17）
@@ -66,9 +74,9 @@ python -B -m etl_b approve-title <work_id> <标题> <操作人> <原因>
 | B-C09 权限闸门 | `test_unapproved_source_is_filtered_not_public`、`test_public_fields_follow_display_whitelist`、gate 单测 | 通过 |
 | B-C10 强键与冲突 | `test_strong_conflict_goes_to_review_not_overwrite`、`ClusterConflictTests`、`cluster_records` 单测 | 通过（管线经 `cluster_records` 做整簇检查，SPEC-M7-RESOLVE §2.1；多命名空间分支用多强标识登记数据测试） |
 | B-C11 作者与机构 | `test_same_name_authors_*`、`test_author_and_institution_resolution`、institution 单测、`AuthorMetricsTests`、`AliasTableTests` | 通过（OpenAlex 机构带 `ror` 透传；Crossref 机构为空数组） |
-| B-C12 稳定 ID | `test_stable_ids_across_order_and_rerun` | 通过（输入顺序反转、重跑）。**合并后撤销、拆分未实现** |
+| B-C12 稳定 ID | `test_stable_ids_across_order_and_rerun`、`GovernanceTests` | 通过（输入顺序反转、重跑；管理员合并、撤销合并、拆分，旧 ID 重定向与审计日志，强标识不变量校验，失败整体回滚） |
 | B-C13 增量分类 | `test_incremental_classification_and_idempotent_replay`、`test_missing_rows_are_not_deletions` | 通过 |
-| B-C14 水位 | `test_stop_wins_over_publish`、`test_publish_swaps_versions_and_reconciles` | 部分：已测"停止与发布只有一个生效"、版本切换。**水位字段本身未实现**；入库/索引/核验各点注入失败只测了批次提交前后 |
+| B-C14 水位 | `WatermarkTests`、`test_stop_wins_over_publish`、`test_publish_swaps_versions_and_reconciles` | 部分：成功水位（`watermark` 表）在发布事务内与 active 版本、outbox 共同推进；检查点、停止、发布对账失败不推进，重试成功后推进，旧上界不回退，按来源独立（AC07-22）。入库/索引/核验各点注入失败只测了批次提交前后与发布对账失败 |
 | B-C15 撤回即时生效 | `test_withdrawal_takes_effect_in_authoritative_view_immediately` | 部分：权威视图立即生效；**epoch 阻断旧索引/缓存/PIT 未实现**（无索引） |
 | B-C16 同版本对账 | `test_publish_swaps_versions_and_reconciles` | 部分：只对账快照与权威表的 ID 集合；**没有对接外部索引**（C-4 待成员 8） |
 | B-C17 计数口径 | `test_batch_ledger_example_from_design`、`test_end_to_end_counts_and_ledger` | 通过；真实/模拟单列 |
@@ -152,8 +160,11 @@ python -B -m etl_b --db etl.sqlite3 run <task_id>
 - 账目新增 `review`、`withdrawn` 两类，扩展了 SPEC-M7-INGEST §6 的提案账目，需确认。
 - 退避参数（1/2/4/8 秒、最多 4 次）、租约 30 秒是候选配置，不是已批准值。
 - 簇级冲突检测（`cluster_records`）已接入管线（`pipeline._resolve` → `_cluster_works` / `_cluster_conflicts`，SPEC-M7-RESOLVE §2.1）：入站记录与簇内既有成果的已登记强标识一起检查，有互斥值或簇内多于一个成果时整簇进入 review，不自动传递合并；既有成果保持上次已批准值，复核结论不回写管线。当前清洗规则下论文每条记录只有一个跨记录强标识（DOI），真实 Crossref 数据未触发多成果簇分支（review=0）；多命名空间分支由 `ClusterConflictTests` 用多强标识登记数据覆盖。
-- 机构 ROR 对照表：`aliases.py` 可从 ROR 数据转储生成清单 `organization_aliases` 候选表（歧义键丢弃，需人工批准后写入清单）；OpenAlex 抓取透传机构 `ror`，合法 ROR 直接作为机构 ID。Crossref 适配器的 `institutions` 恒为空数组，真实 Crossref 样本机构条目数为 0，机构解析率不适用；未下载真实 ROR 转储生成正式对照表。
-- 行覆盖率（标准库 `trace.Trace(count=1)`，2026-12-27，188 项测试，测试发现放在 `runfunc` 内）：全部 15 个模块 1912/2211 = 86.5%（aliases 84.0%、metrics 91.3%、clean 88.3%、config 97.7%、fetch_crossref 84.2%、fetch_openalex 81.8%、fixtures 74.4%、gate 91.3%、online 93.0%、pipeline 95.5%、resolve 86.7%、sources 85.7%、store 94.7%、tasks 88.4%、`__main__` 47.2%）。这只是行覆盖，不代表分支或边界覆盖；`fetch_openalex.py` 未覆盖的是真实联网部分，`aliases.py` 未覆盖的是命令行错误分支，`tasks.py` 部分错误分支未被执行。单行超过 1 MiB 的行按坏行隔离，非法 UTF-8 判契约不匹配且不重试（均有测试）；没有 XXE 测试（未实现 XML 适配器）。
+- 机构 ROR 对照表：`aliases.py` 从 ROR 数据转储生成清单 `organization_aliases` 候选表（歧义键丢弃，需人工批准后写入清单）；OpenAlex 抓取透传机构 `ror`，合法 ROR 直接作为机构 ID。Crossref 适配器的 `institutions` 恒为空数组，真实 Crossref 样本机构条目数为 0，机构解析率不适用。**2026-12-28 已用官方 ROR v2.17（2026-12-14）数据转储生成候选表**：153,858 条记录 → 227,251 个名称比较键，丢弃歧义键 1,703 个、非活跃记录 3,955 条；产物在仓库外归档（`C:\Users\Helium\Desktop\soff-data-archive\ror-data-v2.17-20261214\organization_aliases_v2.17.json`，SHA-256 `2c0efefa…`），尚未人工批准写入正式清单。
+- **OBS 上传代码已实现、真实上传未验证。** `obs.py`（SPEC-M7-OBS）用标准库 SigV4 上传原始文件、批次回执和数据库备份，`test_obs.py` 用本机回环服务验证签名/键/重试/凭据隐藏；缺 B 组受限运行身份 AK/SK，`dev/b/` 真实上传、回读、清理未执行。
+- **水位字段已实现（2026-12-28）。** `watermark` 表按来源记录成功水位（文件来源取清单 `acquired_at` 作为已成功发布的来源上界），只在 `_publish` 事务内推进；批次检查点不是水位。Crossref/OpenAlex 抓取器尚未按水位做增量过滤（SPEC-M7-CROSSREF §1 仍不启用增量）。
+- **管理员合并/撤销合并/拆分已实现（2026-12-28）。** `governance.py` 与 CLI `merge`/`undo-merge`/`split`/`redirect`：合并保留存续 ID 并登记旧 ID 重定向，撤销按合并日志迁回，拆分分配新成果 ID；强标识不变量（非 `src:` 命名空间同一成果至多一个值）被破坏的操作整体回滚（`STRONG_ID_CONFLICT`/`SHARED_STRONG_ID`/`STATE_CHANGED`）。不同 DOI 的两个成果仍需人工先处理强标识冲突，不能直接合并。
+- 行覆盖率（标准库 `trace.Trace(count=1)`，2026-12-27，188 项测试（此后新增水位、管理员合并/拆分、OBS 共 32 项，合计 220 项，未重测覆盖率），测试发现放在 `runfunc` 内）：全部 15 个模块 1912/2211 = 86.5%（aliases 84.0%、metrics 91.3%、clean 88.3%、config 97.7%、fetch_crossref 84.2%、fetch_openalex 81.8%、fixtures 74.4%、gate 91.3%、online 93.0%、pipeline 95.5%、resolve 86.7%、sources 85.7%、store 94.7%、tasks 88.4%、`__main__` 47.2%）。这只是行覆盖，不代表分支或边界覆盖；`fetch_openalex.py` 未覆盖的是真实联网部分，`aliases.py` 未覆盖的是命令行错误分支，`tasks.py` 部分错误分支未被执行。单行超过 1 MiB 的行按坏行隔离，非法 UTF-8 判契约不匹配且不重试（均有测试）；没有 XXE 测试（未实现 XML 适配器）。
 - 服务器上没有 OpenAlex API key：无 key 时 `--count 1000000` 直接拒绝（不发请求），单页可访问（实测返回 2 条）；OpenAlex 百万级采集仍待申请 key（Crossref 路径不依赖 key）。
 - 作者消歧的 Precision/Recall/F1（SPEC-M7-RESOLVE §6）没有独立标注样本，**不适用**（不填 100%）。`metrics.py` 在真实 100 万条 Crossref 库上给出描述性统计（作者提及 4,405,541 条：ORCID 74,064、无强证据 4,331,477；学者 ID 4,395,153 个；姓名比较键 2,466,534 个中 709,497 个对应多个学者 ID；机构条目 0），并支持 `--labels` 传入独立标注样本后按提及对计算 P/R/F1；详见 `docs/contributions/member-07/etl-implementation-b.md` §7 与 `docs/contributions/member-07/author-metrics-local-1m.json`。
-- **人工审查尚未进行**，见 `docs/ai/model-b/usage-log.md` B-M7-001。
+- **人工审查尚未进行**，见 `docs/ai/model-b/usage-log.md` B-M7-001（B-M7-003、005～012 同样待成员 7 审查）。

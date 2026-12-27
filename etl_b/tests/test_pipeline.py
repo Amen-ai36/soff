@@ -522,5 +522,91 @@ class ClusterConflictTests(EtlTestCase):
         self.assertEqual(_resolve(self.conn, self.source, "X", {"src:other": self.w2}, "alpha"), ("new",))
 
 
+class WatermarkTests(EtlTestCase):
+    """SPEC-M7-INGEST §5 / AC07-22：成功水位只在发布成功后与 active 版本共同推进，检查点不是水位。"""
+
+    def source(self, acquired_at, rows=None, name="papers"):
+        src = write_source(self.dir, name, rows or [paper("P1", "Title", "10.1000/1")])
+        src["acquired_at"] = acquired_at
+        return src
+
+    def active_version(self):
+        rows = self.rows("SELECT id FROM data_version WHERE status='active'")
+        return rows[0]["id"] if rows else None
+
+    def test_publish_advances_watermark_with_active_version(self):
+        manifest = write_manifest(self.dir, [self.source("2026-12-27T00:00:00Z")], name="m1.json")
+        task_id = self.sched.create("admin", str(manifest), request_key="k1")
+        self.assertEqual(self.sched.watermarks(), {})
+        self.assertEqual(self.sched.work_once(), "SUCCEEDED")
+        wm = self.sched.watermarks()["papers"]
+        self.assertEqual(wm["watermark"], "2026-12-27T00:00:00Z")
+        self.assertEqual((wm["task_id"], wm["version_id"]), (task_id, self.active_version()))
+
+    def test_checkpoint_and_stop_do_not_advance_watermark(self):
+        rows = [paper("P1", "One", "10.1000/1"), paper("P2", "Two", "10.1000/2")]
+        manifest = write_manifest(self.dir, [self.source("2026-12-27T00:00:00Z", rows)], name="m1.json")
+        task_id = self.sched.create("admin", str(manifest), request_key="k1", batch_size=1)
+        claimed = self.sched.claim()
+        self.assertEqual(self.sched.run_task(*claimed, stop_after_batches=1), "RUNNING")
+        task = self.sched.get(task_id)
+        self.assertEqual((task["checkpoint"], task["batch_no"]), (1, 1))   # 检查点已保存
+        self.assertEqual(self.sched.watermarks(), {})                       # 但水位未推进
+        self.assertIsNone(self.active_version())
+        self.assertEqual(self.sched.work_once(), "SUCCEEDED")               # 续跑后发布
+        self.assertEqual(self.sched.watermarks()["papers"]["watermark"], "2026-12-27T00:00:00Z")
+
+        manifest2 = write_manifest(self.dir, [self.source("2026-12-28T00:00:00Z")], name="m2.json")
+        self.sched.create("admin", str(manifest2), request_key="k2")
+        claimed = self.sched.claim()
+        self.sched.stop(claimed[0])
+        self.assertEqual(self.sched.run_task(*claimed), "STOPPED")
+        self.assertEqual(self.sched.watermarks()["papers"]["watermark"], "2026-12-27T00:00:00Z")
+
+    def test_publish_failure_keeps_old_version_and_watermark_then_retry_advances(self):
+        m1 = write_manifest(self.dir, [self.source("2026-12-27T00:00:00Z")], name="m1.json")
+        self.sched.create("admin", str(m1), request_key="k1")
+        self.assertEqual(self.sched.work_once(), "SUCCEEDED")
+        old_version = self.active_version()
+        m2 = write_manifest(self.dir, [self.source("2026-12-28T00:00:00Z", [
+            paper("P1", "Title", "10.1000/1"), paper("P2", "Second", "10.1000/2")])], name="m2.json")
+        task_id = self.sched.create("admin", str(m2), request_key="k2")
+
+        def boom():
+            raise SourceError("PUBLISH_RECONCILE_FAILED", "injected")
+
+        self.sched._snapshot_hash = boom
+        try:
+            self.assertEqual(self.sched.work_once(), "FAILED")
+        finally:
+            del self.sched._snapshot_hash
+        self.assertEqual(self.active_version(), old_version)
+        self.assertEqual(self.sched.watermarks()["papers"]["watermark"], "2026-12-27T00:00:00Z")
+        self.assertEqual(self.sched.retry(task_id), 2)
+        self.assertEqual(self.sched.work_once(), "SUCCEEDED")
+        self.assertNotEqual(self.active_version(), old_version)
+        self.assertEqual(self.sched.watermarks()["papers"]["watermark"], "2026-12-28T00:00:00Z")
+
+    def test_older_upper_bound_does_not_regress_watermark(self):
+        self.sched.create("admin", str(write_manifest(self.dir, [self.source("2026-12-28T00:00:00Z")],
+                                                      name="m1.json")), request_key="k1")
+        self.assertEqual(self.sched.work_once(), "SUCCEEDED")
+        self.sched.create("admin", str(write_manifest(self.dir, [self.source("2026-12-27T00:00:00Z")],
+                                                      name="m2.json")), request_key="k2")
+        self.assertEqual(self.sched.work_once(), "SUCCEEDED")
+        self.assertEqual(self.sched.watermarks()["papers"]["watermark"], "2026-12-28T00:00:00Z")
+
+    def test_watermarks_are_per_source(self):
+        rows = [paper("P1", "One", "10.1000/1")]
+        src_a = self.source("2026-12-27T00:00:00Z", rows, name="papers")
+        src_b = self.source("2026-12-27T06:00:00Z", [paper("Q1", "Other", "10.1000/2")], name="other")
+        manifest = write_manifest(self.dir, [src_a, src_b], name="m1.json")
+        self.sched.create("admin", str(manifest), request_key="k1")
+        self.assertEqual(self.sched.work_once(), "SUCCEEDED")
+        wm = self.sched.watermarks()
+        self.assertEqual({k: v["watermark"] for k, v in wm.items()},
+                         {"papers": "2026-12-27T00:00:00Z", "other": "2026-12-27T06:00:00Z"})
+
+
 if __name__ == "__main__":
     unittest.main()

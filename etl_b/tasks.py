@@ -281,7 +281,7 @@ class Scheduler:
                     return "RUNNING"          # 仅测试：模拟进程在批次边界中断，不释放状态
                 if not self._renew(task_id, token):
                     raise StaleToken(task_id)
-            return self._publish(task_id, token, counts)
+            return self._publish(task_id, token, counts, manifest)
         except StaleToken:
             return "STALE"
         except SourceError as exc:
@@ -391,10 +391,32 @@ class Scheduler:
             raise
 
     # ---------------- 发布：候选版本核对后才切换 ----------------
-    def _publish(self, task_id, token, counts):
+    def watermarks(self):
+        """各来源成功水位（SPEC-M7-INGEST §5）：只在发布成功后于发布事务内推进。"""
+        return {r["source"]: dict(r) for r in self.conn.execute(
+            "SELECT source,watermark,task_id,version_id,updated_at FROM watermark ORDER BY source")}
+
+    def _advance_watermarks(self, manifest, task_id, version_id, now):
+        """在发布事务内推进各来源水位到本次清单声明的来源上界（acquired_at），只前进不后退。
+
+        文件来源没有可靠更新时间，清单是受控的冻结输入，故水位表示"已成功发布的来源上界"；
+        批次检查点不是水位（见 SPEC-M7-INGEST §5）。
+        """
+        for source in manifest.sources:
+            row = self.conn.execute("SELECT watermark FROM watermark WHERE source=?", (source.id,)).fetchone()
+            if row is not None and source.acquired_at < row["watermark"]:
+                continue
+            self.conn.execute(
+                "INSERT INTO watermark (source,watermark,task_id,version_id,updated_at) VALUES (?,?,?,?,?) "
+                "ON CONFLICT(source) DO UPDATE SET watermark=excluded.watermark,task_id=excluded.task_id,"
+                "version_id=excluded.version_id,updated_at=excluded.updated_at",
+                (source.id, source.acquired_at, task_id, version_id, now))
+
+    def _publish(self, task_id, token, counts, manifest=None):
         """入库后对账：快照与权威成果集合一致才切换 active 版本；失败保持旧版本。
 
         stop 与发布并发时只有一个赢家：发布事务内重读状态，STOPPING 则放弃发布并转 STOPPED。
+        版本切换、outbox 与来源成功水位在同一事务内提交（SPEC-M7-INGEST §5，AC07-22）。
         """
         self._set_stage(task_id, token, "publishing")
         self.conn.execute("BEGIN IMMEDIATE")
@@ -446,6 +468,8 @@ class Scheduler:
                 self.conn.executemany(
                     "INSERT INTO outbox (version_id,work_id,op,epoch) VALUES (?,?,?,?)",
                     [(version_id, w["work_id"], "upsert", version_id) for w in chunk])
+            if manifest is not None:
+                self._advance_watermarks(manifest, task_id, version_id, now)
             self.conn.execute("UPDATE task SET status='SUCCEEDED',stage='published',data_version=?,"
                               "data_version_code=?,lease_owner=NULL,lease_until=NULL,version=version+1,"
                               "updated_at=? WHERE id=?",

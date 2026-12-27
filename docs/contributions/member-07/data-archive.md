@@ -33,7 +33,20 @@
 
 入库结果：任务 `T42a373b277b9` `SUCCEEDED`（stage `published`，504 批，checkpoint 1,006,819）；read 1,006,819 = valid 1,006,537 + quarantine 282（`EMPTY_TITLE`）；弱匹配复核建议 2,989；`data_version=b-96293dcd-0001-524f92dea128`，`canonical_real=1,006,537`，`snapshot_hash=524f92dea12817b90a33b2b216dff6e6e9203eda1b41ac851546c01567c7a951`；snapshot/outbox 各 1,006,537 行；2015–2023 各年约 11.0%～11.2%。
 
-## 3. 复现命令
+## 3. ROR 官方数据转储与机构对照候选表（2026-12-28，v2.17）
+
+- 来源：官方 GitHub 仓库 `ror-community/ror-data`（公开，默认分支 `main`）中的 `v2.17-2026-12-14-ror-data.zip`；ROR API v2 单查询上限 500 页（10,000 条）且过滤字段有限，Zenodo 与 ror.org/download 在本机不可达，故改用官方转储。
+- 位置：`C:\Users\Helium\Desktop\soff-data-archive\ror-data-v2.17-20261214\`（含 `SHA256SUMS`，不进 git 仓库）
+
+| 文件 | 字节 | SHA-256 |
+| --- | ---: | --- |
+| `ror-data.zip` | 41,468,217 | `7811484f69ecc2db94d1ecf2f74a7a6e82d0103722295c36094cda9c996392e8` |
+| `v2.17-2026-12-14-ror-data.json` | 345,899,264 | `96bbea729bada62d4c0234f55ff564abcc37ae4191d91e9ef86ebc695e7f9365` |
+| `organization_aliases_v2.17.json` | 15,550,600 | `2c0efefaa32e9e25edd34601b26d7f01611c491137b9472c9ce4174345821b6e` |
+
+候选表由 `python -B -m etl_b.aliases --ror <json> --out <out>` 生成：记录 153,858 条 → 227,251 个名称比较键，丢弃歧义键 1,703 个、非活跃记录 3,955 条；值为 `https://ror.org/...`。抽查 "harvard university"→`03vek6s52`、"tsinghua university"→`03cve4549`、"peking university"→`02v51f717`、"university of oxford"→`052gg0110`、"massachusetts institute of technology"→`042nb2s44`、"stanford university"→`00f54p054`。候选表**尚未人工批准**写入正式清单（`approved` 不由 AI 代填）。
+
+## 4. 复现命令
 
 ```bash
 export CROSSREF_MAILTO=<真实联系邮箱>

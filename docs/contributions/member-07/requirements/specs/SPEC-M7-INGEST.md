@@ -40,6 +40,15 @@ RUNNING覆盖获取、处理、入库及等待索引确认等阶段，通过stag
 
 权限撤销、删除和隐藏优先于任何旧索引：立刻在权威公开响应层阻止返回，并安排索引/统计同步，不能等待新版本构建再阻止泄露。来源一页缺失不当作删除；仅来源明确撤回标记或完整快照核对规则才能发起删除。
 
+### 5.1 管线中的成功水位（2026-12-28 补充，B 组实现口径）
+
+- **存储**：本地候选库 `watermark` 表按来源记录 `source`、`watermark`、`task_id`、`version_id`、`updated_at`。
+- **上界**：文件来源没有可靠更新时间，清单是受控的冻结输入，故以清单各来源声明的 `acquired_at` 作为"本次固定上界 U"；水位表示已成功发布的来源上界，不冒充精确增量时间。
+- **推进时机**：只在 `_publish` 发布事务内、候选快照与权威成果对账通过并切换 `active` 版本、写入 outbox 之后推进，与版本切换同一事务提交；失败或回滚时水位不变。批次提交、检查点保存、停止、退避等待、发布对账失败均不推进水位（AC07-22）。
+- **单调性**：新上界早于已记录水位时不回退；相同上界时刷新 `task_id`/`version_id`。各来源独立推进。
+- **读取**：`Scheduler.watermarks()` 返回 `{source: {watermark, task_id, version_id, updated_at}}`；`etl_b report` 输出 `watermarks`。
+- **未接入**：Crossref / OpenAlex 抓取器尚未按水位做增量过滤（`SPEC-M7-CROSSREF` §1 仍不做增量）；增量窗口与重叠窗口参数待成员 1/6 确认后接入。
+
 ## 6 计数和故障账目
 
 运行计数至少包含read_rows、valid_rows、quarantine_rows、filtered_rows、new_rows、updated_rows、unchanged_rows、duplicate_rows以及发布版本canonical_count。每个输入行只属于一个处置类别。

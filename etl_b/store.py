@@ -101,6 +101,24 @@ CREATE TABLE IF NOT EXISTS snapshot (
   version_id INTEGER NOT NULL, work_id TEXT NOT NULL, public TEXT NOT NULL,
   PRIMARY KEY (version_id, work_id)
 );
+CREATE TABLE IF NOT EXISTS work_redirect (
+  old_id TEXT PRIMARY KEY, new_id TEXT NOT NULL, operator TEXT NOT NULL, reason TEXT NOT NULL,
+  created_at REAL NOT NULL, active INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS work_merge_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, survivor_id TEXT NOT NULL, merged_id TEXT NOT NULL,
+  moved_observations TEXT NOT NULL, moved_ids TEXT NOT NULL, operator TEXT NOT NULL, reason TEXT NOT NULL,
+  created_at REAL NOT NULL, undone_at REAL, undone_by TEXT, undo_reason TEXT
+);
+CREATE TABLE IF NOT EXISTS work_split_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, source_work_id TEXT NOT NULL, new_work_id TEXT NOT NULL,
+  moved_observations TEXT NOT NULL, moved_ids TEXT NOT NULL, operator TEXT NOT NULL, reason TEXT NOT NULL,
+  created_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS watermark (
+  source TEXT PRIMARY KEY, watermark TEXT NOT NULL, task_id TEXT NOT NULL,
+  version_id INTEGER, updated_at REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS outbox (
   id INTEGER PRIMARY KEY AUTOINCREMENT, version_id INTEGER, work_id TEXT NOT NULL,
   op TEXT NOT NULL, epoch INTEGER NOT NULL

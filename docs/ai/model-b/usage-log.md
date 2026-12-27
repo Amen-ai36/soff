@@ -179,3 +179,53 @@
 | 过程记录 | 指标运行输出经 Git Bash 重定向为 GBK，已解码转 UTF-8 保存为证据 JSON。探索性只读打开在归档目录留下 0 字节 `etl.sqlite3-wal` 与 32 KB `etl.sqlite3-shm`，删除命令被 Claude Code 自动模式分类器拒绝，未删除；不影响主文件摘要。未联网下载 ROR 转储。 |
 | 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
 | 遗留问题 | 无独立标注样本，作者消歧 P/R/F1 仍为不适用；正式 ROR 对照表待有机构数据时生成并经人工批准；当前数据模型下论文只有一个跨记录强标识，多成果簇分支未被真实数据触发。RDS PostgreSQL、OBS `dev/b/`、成员 8 outbox 消费者未实现；公共文件仍写 10,000 条。 |
+## B-M7-010 成功水位（watermark）与管理员合并/撤销合并/拆分
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-28 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 补齐 ETL 侧未实现语义：① 成功水位（SPEC-M7-INGEST §5/AC07-22）；② 管理员合并保留存续 ID 与旧 ID 重定向、撤销合并、拆分并分配新成果 ID（SPEC-M7-RESOLVE §3） |
+| 对应 SPEC | SPEC-M7-INGEST 新增 §5.1（管线中的成功水位实现口径）；SPEC-M7-RESOLVE 新增 §3.1（管理员合并、撤销合并与拆分）；未修改公共 API、实体与验收标准 |
+| 提示词 | [prompts/B-M7-010.md](prompts/B-M7-010.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 改 `etl_b/store.py`（SCHEMA 新增 `watermark`、`work_redirect`、`work_merge_log`、`work_split_log`）；改 `etl_b/tasks.py`（`_publish` 在发布事务内写 outbox 后调用 `_advance_watermarks`；新增 `watermarks()`、`_advance_watermarks()`）；新增 `etl_b/governance.py`（`merge_works`、`undo_merge`、`split_work`、`redirect_target`、`GovernanceError`）；改 `etl_b/__main__.py`（`merge`/`undo-merge`/`split`/`redirect` 子命令；`report` 增加 `watermarks`）；改 `etl_b/tests/test_pipeline.py`（`WatermarkTests` 5 项）；新增 `etl_b/tests/test_governance.py`（`GovernanceTests` 9 项）；改 `etl_b/README.md`、`docs/contributions/member-07/etl-implementation-b.md`、本记录 |
+| 测试命令 | `python -B -m unittest discover -s etl_b/tests -t . -q` |
+| 测试结果 | 水位实现后 193 项通过；合并/拆分实现后 202 项通过（188 → 193 → 202）。水位测试覆盖：发布推进并与 active 版本同事务、检查点/停止不推进、发布对账失败保留旧版本与旧水位且重试后推进、旧上界不回退、按来源独立。治理测试覆盖：合并迁移观测/强标识并写重定向与日志、同命名空间不同强标识拒绝、审计必填与 NOT_FOUND、撤销恢复与 ALREADY_UNDONE、后续记录依赖被迁强标识时撤销拒绝（STATE_CHANGED）、拆分分配新 ID、共享强标识拒绝、记录不属于该成果拒绝、无强标识观测拆分。 |
+| 过程记录 | 先写测试并确认失败（`WatermarkTests` 报 `Scheduler` 无 `watermarks` 属性），再实现。合并时测试数据曾因标题不同触发 `TITLE_CONFLICT` 或 DOI 不同触发 `STRONG_ID_CONFLICT`，已调整夹具使合并路径符合"同命名空间至多一个强标识值"的不变量。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | 抓取器尚未按水位做增量过滤（增量窗口/重叠窗口参数待成员 1/6 确认）；当前数据模型下同一成果同一非 `src:` 命名空间只能有一个值，不同 DOI 的合并会被拒绝（`STRONG_ID_CONFLICT`），多标识合并需先确认语义。 |
+
+## B-M7-011 OBS 上传模块（SigV4、原始文件、批次回执、SQLite 在线备份）
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-28 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 实现 ETL 产物上传到 OBS `dev/b/` 的代码与测试（此前只有 SPEC 与配置项）；真实上传缺 B 组受限身份 AK/SK 未执行 |
+| 对应 SPEC | 新增 `docs/contributions/member-07/requirements/specs/SPEC-M7-OBS.md`（对象键、SigV4 路径风格、重试、错误码、CLI）；SPEC-M7-DEPLOY-ADAPT 补充 OBS 运行身份凭据候选变量名；未修改公共契约 |
+| 提示词 | [prompts/B-M7-011.md](prompts/B-M7-011.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 新增 `etl_b/obs.py`（`ObsError`、`signing_key`、`authorization`、`validate_key`、`raw_key`/`batch_key`/`backup_key`、`ObsClient` 的 `put_object`/`put_file`/`get_object`/`delete_object`、`client_from_config`、`upload_source_files`、`upload_batch_receipts`、`backup_database`、`upload_task_artifacts`）；改 `etl_b/config.py`（`obs_access_key_id`/`obs_secret_access_key`/`obs_security_token`，`repr=False`，只给其一时报 `ConfigError`）；改 `etl_b/__main__.py`（`obs-upload`、`obs-get`）；新增 `etl_b/tests/test_obs.py`（18 项，本地 `ThreadingHTTPServer` 模拟 S3）；改 `etl_b/README.md`、`SPEC-M7-DEPLOY-ADAPT.md`、`docs/contributions/member-07/etl-implementation-b.md`、本记录 |
+| 测试命令 | `python -B -m unittest discover -s etl_b/tests -t . -q` |
+| 测试结果 | 全套 220 项通过（新增 18 项）。覆盖：与独立参考实现逐字节一致的 SigV4 签名（含 session token）、PUT/GET/DELETE 往返、ETag 不一致报错、503 重试退避 [1,2]、403 不重试且错误消息不含密钥、`repr` 隐藏凭据、2 MB 流式 `put_file`、对象键校验、来源文件 SHA-256 校验失败不上传、批次回执内容、在线备份为有效 SQLite 且键为 `dev/b/backups/b/<stamp>.sqlite3`、`upload_task_artifacts` 与 CLI `obs-upload`/`obs-get`、配置凭据成对校验。 |
+| 过程记录 | 仅使用标准库 `http.client`/`hashlib`/`hmac`；先写 SPEC 与测试再实现。真实 OBS 端点未连接，未在仓库或日志写入任何凭据。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | **真实 OBS 上传未验证**：ECS 环境只有 `OBS_ENDPOINT`/`OBS_BUCKET`/`OBS_PREFIX`，缺 B 组受限运行身份 AK/SK（候选变量名 `OBS_ACCESS_KEY_ID`/`OBS_SECRET_ACCESS_KEY`，可选 `OBS_SECURITY_TOKEN`），需成员 5、10 或组长提供；凭据变量名需与运维环境确认。 |
+
+## B-M7-012 ROR v2.17 官方转储与机构对照候选表
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-28 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 取得 ROR 官方数据转储并生成正式机构对照表候选输入（`organization_aliases`），此前只有构建工具与合成测试 |
+| 对应 SPEC | SPEC-M7-RESOLVE §5.1（更新"真实转储结果"）；`etl_b/aliases.py` 未改代码 |
+| 提示词 | [prompts/B-M7-012.md](prompts/B-M7-012.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 仅数据获取与归档，无仓库代码改动（`etl_b/aliases.py` 复用 2026-12-27 版本）；更新 `docs/contributions/member-07/data-archive.md`（新增 §3 ROR 归档）、`SPEC-M7-RESOLVE.md` §5.1、`etl_b/README.md`、`docs/contributions/member-07/etl-implementation-b.md` §9、本记录 |
+| 测试命令 | `python -B -m etl_b.aliases --ror <转储 JSON> --out <候选表>`；`python -B -m unittest discover -s etl_b/tests -t . -q` |
+| 测试结果 | 全套 220 项通过（本轮未改代码）。真实转储：153,858 条记录 → 227,251 个名称比较键，丢弃歧义键 1,703、非活跃记录 3,955；候选表 15,550,600 字节，SHA-256 `2c0efefaa32e9e25edd34601b26d7f01611c491137b9472c9ce4174345821b6e`。抽查 6 所高校名称均映射到 `https://ror.org/...` 且与 ROR 公开 ID 一致（harvard university→03vek6s52、tsinghua university→03cve4549、peking university→02v51f717、university of oxford→052gg0110、massachusetts institute of technology→042nb2s44、stanford university→00f54p054）。 |
+| 过程记录 | ROR API v2 单查询上限 500 页（10,000 条）、过滤字段仅国家/类型/状态，按字母分桶的 `query` 通配不可靠（返回未过滤总数）；Zenodo DNS 解析到 0.0.0.0，ror.org/download 被 Vercel 限流，raw.githubusercontent.com 在 Git Bash 中 TLS 失败；最终经 GitHub API 从公开仓库 `ror-community/ror-data` 下载 `v2.17-2026-12-14-ror-data.zip`（41,468,217 字节，SHA-256 `7811484f…`），解压得 `v2.17-2026-12-14-ror-data.json`（345,899,264 字节，SHA-256 `96bbea72…`）。归档在仓库外 `C:\Users\Helium\Desktop\soff-data-archive\ror-data-v2.17-20261214\`（含 `SHA256SUMS`），不进 git；中途的 ROR API 部分抓取文件已删除。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | 候选表**尚未人工批准**写入正式清单（`approved` 不由 AI 代填）；ROR 数据许可与署名表述需人工确认；真实 Crossref 数据无机构字段，对照表暂未在真实入库中生效。 |

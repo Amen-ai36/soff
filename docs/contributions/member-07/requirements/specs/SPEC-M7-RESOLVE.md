@@ -45,6 +45,16 @@ B 组管线在写入每条记录前按以下口径执行 §2 的簇级检查（`
 
 新成果ID由持久化ID注册映射分配，不从临时行号生成；重跑和输入顺序变化不换ID。合并保留选定存续ID和旧ID重定向；拆分由管理员确认关系归属并分配新映射，旧记录和审核证据保留，查询/门户/统计重建相应版本。
 
+### 3.1 管理员合并、撤销合并与拆分（2026-12-28 补充，B 组实现口径）
+
+自动管线只做保守合并；人工复核后的裁决由离线命令 `etl_b merge` / `undo-merge` / `split` / `redirect`（`etl_b/governance.py`）记录，操作人、原因、时间与迁移明细全部写入审计日志，既有观测、复核记录和日志不删除。
+
+- **合并 `merge_works(survivor, merged, operator, reason)`**：仅同类型成果；被合并成果的观测与 `id_registry` 记录迁到存续成果，写 `work_merge_log`（迁移的观测与强标识明细）与 `work_redirect`（旧 ID → 存续 ID，`active=1`），被合并成果 `active=0`。若两个成果在同一非 `src:` 命名空间各有不同强标识值（如不同 DOI），拒绝并整体回滚（`STRONG_ID_CONFLICT`），不破坏"同一成果同一命名空间最多一个值"。
+- **撤销合并 `undo_merge(merge_id, operator, reason)`**：按日志把迁移的观测与强标识迁回原成果，恢复原成果、停用重定向，写 `undone_at/undone_by/undo_reason`。若合并后又有记录依赖被迁走的强标识（迁回会破坏归属），拒绝并整体回滚（`STATE_CHANGED`）；重复撤销返回 `ALREADY_UNDONE`。
+- **拆分 `split_work(work_id, records, operator, reason)`**：`records` 为该成果下的有效未撤回观测 `(source, source_record_id)`；分配新成果 ID（同一 `next_work` 序列，不重用），把观测及仅属于它们的强标识迁到新成果，写 `work_split_log`。被拆分记录与保留记录共享非 `src:` 强标识时拒绝（`SHARED_STRONG_ID`，共享强标识的合并由自动管线判定，不能人工拆散）。
+- **重定向解析 `redirect_target(work_id)`**：沿有效重定向返回当前成果 ID。
+- **不变量**：每次操作提交前校验非 `src:` 命名空间下同一成果至多一个强标识值、每个有效观测的强标识登记在其所属成果上；不满足则回滚。操作只改权威表，下一次发布重建快照/outbox；撤回即时生效语义不变。
+
 ## 4 作者消歧
 
 优先使用经校验ORCID或同来源作者ID，以及已经人工批准的跨源映射。ORCID先检查格式和校验位；通过格式不等于身份已认证，来源ID也可能出错。自动关联仍需无互斥身份ID及明显上下文冲突。
@@ -64,6 +74,7 @@ B 组管线在写入每条记录前按以下口径执行 §2 的簇级检查（`
 - **生效顺序**：作者机构自带合法 ROR 时直接作为 `institution_id`；否则用别名表做比较键全等匹配；否则保留名称、`resolved=false`。
 - **批准与版本**：别名表属于"已批准、带版本的映射"。工具输出只是候选表，须人工批准后才能写入清单；写入后清单指纹改变，应按新版本清单重新创建任务。
 - **真实数据现状**：Crossref 适配器的 `authors[].institutions` 恒为空数组（`SPEC-M7-CROSSREF` §4），真实 Crossref 样本中机构条目数为 0，机构解析率不适用；OpenAlex 适配器按名称给出机构（可携带 `ror`），未做真实百万级采集。
+- **真实转储结果（2026-12-28）**：从官方 `ror-community/ror-data` 仓库取得 `v2.17-2026-12-14-ror-data.zip`（SHA-256 `7811484f…`），运行 `etl_b.aliases`：153,858 条记录 → 227,251 个名称比较键，丢弃歧义键 1,703 个、非活跃记录 3,955 条；候选表 15,550,600 字节，SHA-256 `2c0efefa…`，归档在仓库外 `C:\Users\Helium\Desktop\soff-data-archive\ror-data-v2.17-20261214\`。候选表**尚未人工批准**写入正式清单。
 
 ## 6 质量指标与验收
 
