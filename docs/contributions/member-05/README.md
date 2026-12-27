@@ -7,7 +7,7 @@
 ## 直接使用
 
 - **历史交付入口：[12 月 20 日环境交付](implementation/20261220-environment-handoff.md)**：记录首次 ECS 交接、巡检与备份安装；当前状态以最新核验记录为准
-- **最新部署核验：[12 月 25 日最终部署核验](implementation/20261225-final-deployment-verification.md)**：A/B 冒烟、真实 DBLP 百万条与合成百万条边界、OBS 归档、CES、安全组和待交接事项
+- **最新部署核验：[12 月 27 日复核](implementation/20261225-final-deployment-verification.md#8-12-月-27-日复核)**，含 RDS/CSS 连通性、A/B 演示冒烟、两份 SQLite 隔离恢复和百万数据核对
 
 - [PPT内容与分页交接](slides/PPT内容与分页交接.md)：14页内容、来源与交接提示词；不制作PPT，不规定审美
 - [讲稿与问答](slides/讲稿与问答.md)：对应内容提纲的时间、可核查结论和问题准备
