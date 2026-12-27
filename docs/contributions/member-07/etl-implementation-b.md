@@ -86,7 +86,7 @@ B 组：STOPPED 为终态，要再运行需新建任务并带 `previous_task_id`
 
 ## 9 未完成事项
 
-1. 真实百万级数据：2026-12-26 已用 Crossref（免 key）在本机完成 1,000,961 条真实数据入库；2026-12-27 在 ECS `/opt/soff-m7-20261226` 用 `--balanced` 按年分桶完成 1,006,819 条入库（`SUCCEEDED`，`canonical_real=1,006,537`，2015–2023 各年约 11%，见 §7）。尚待：把数据从临时目录与服务器目录归档到交付位置。
+1. 真实百万级数据：2026-12-26 已用 Crossref（免 key）在本机完成 1,000,961 条真实数据入库；2026-12-27 在 ECS `/opt/soff-m7-20261226` 用 `--balanced` 按年分桶完成 1,006,819 条入库（`SUCCEEDED`，`canonical_real=1,006,537`，2015–2023 各年约 11%，见 §7）。数据已归档（不进 git 仓库）：本机 `C:\Users\Helium\Desktop\soff-data-archive\local-single-cursor-20261226\`（含 `ARCHIVE.md` 与各文件 SHA-256），服务器 `/opt/soff-m7-20261226/var/crossref-1m/`；详见 `docs/contributions/member-07/data-archive.md`。
 2. 人工审查 `etl_b/` 全部代码并补充 `docs/ai/model-b/usage-log.md`。
 3. 与成员 8 对接入库与索引（outbox 消费、同版本对账、撤回 epoch）。
 4. 作者消歧指标、机构 ROR 对照表（清单里 `organization_aliases` 目前为空，真实样本的机构全部未解析）。

@@ -93,7 +93,7 @@ python -B -m etl_b --db etl.sqlite3 run <task_id>
 | 入库任务 | `T2ad9b291f62d`，`SUCCEEDED`，03:58:02 → 04:43:29（约 45.4 分钟），501 批 × 2000 条，`processed_count=1,000,961` |
 | 账目 | read 1,000,961 = valid 1,000,096 + quarantine 865（全部 `EMPTY_TITLE`）；valid = new 1,000,096（duplicate/updated/unchanged 0）；review 0；另有弱匹配复核建议 7,537 条写入 `review` 表（`weak_match`，不改变处置、不自动合并） |
 | 发布版本 | `data_version=b-96293dcd-0001-2527f221d100`，`canonical_real=1,000,096`、`canonical_simulated=0`；SQLite 库 6.18 GB |
-| 限制 | 抓取与入库在本机完成，未在 ECS 上执行；数据在临时目录，未进入仓库或交付目录；年份代表性不足，对外表述须如实说明 |
+| 限制 | 抓取与入库在本机完成，未在 ECS 上执行；数据已归档到本机 `C:\Users\Helium\Desktop\soff-data-archive\local-single-cursor-20261226\`（含 `ARCHIVE.md` 与 SHA-256，见 `docs/contributions/member-07/data-archive.md`），不进入 git 仓库或交付目录；年份代表性不足，对外表述须如实说明 |
 
 ### 服务器按年分桶百万级采集与入库（2026-12-26 至 2026-12-27，ECS，Python 3.10.12 / SQLite 3.37.2）
 
@@ -106,7 +106,7 @@ python -B -m etl_b --db etl.sqlite3 run <task_id>
 | 账目 | read 1,006,819 = valid 1,006,537 + quarantine 282（全部 `EMPTY_TITLE`）；valid = new 1,006,537（duplicate/updated/unchanged/filtered/review/withdrawn 0）；弱匹配复核建议 2,989 条写入 `review` 表（`weak_match`，不改变处置、不自动合并） |
 | 年份分布（入库后） | 2015 112,892 / 2016 111,945 / 2017 111,777 / 2018 111,870 / 2019 111,798 / 2020 110,969 / 2021 111,825 / 2022 111,674 / 2023 111,787 |
 | 发布版本 | `data_version=b-96293dcd-0001-524f92dea128`，`canonical_real=1,006,537`、`canonical_simulated=0`，`snapshot_hash=524f92dea12817b90a33b2b216dff6e6e9203eda1b41ac851546c01567c7a951`；snapshot 1,006,537 行、outbox 1,006,537 行；SQLite 库 6,886,150,144 字节（约 6.89 GB） |
-| 限制 | 部署在独立目录 `/opt/soff-m7-20261226`（root 运行，仅验证用），未改动 A 组服务；数据在服务器该目录下，未进入仓库或交付目录 |
+| 限制 | 部署在独立目录 `/opt/soff-m7-20261226`（root 运行，仅验证用），未改动 A 组服务；数据在服务器该目录下，归档说明见 `docs/contributions/member-07/data-archive.md`，不进入 git 仓库或交付目录 |
 
 ## 真实数据抓取（OpenAlex）
 
