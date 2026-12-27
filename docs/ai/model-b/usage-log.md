@@ -127,3 +127,38 @@
 | 未完成 / 受阻 | ① 服务器 SSH 访问被 Claude Code 自动模式分类器拦截（凭据泄露规则），本轮未在 ECS 上执行抓取与入库；以上抓取与入库均在本机 Windows（Python 3.14.3 / SQLite 3.50.4）完成。② 数据集覆盖的是 Crossref 期刊论文 2015 年为主，年份代表性不足。③ 真实数据暂存于本机临时目录，未进入仓库或交付目录。④ 人工审查尚未进行。 |
 | 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并在补充审查人、日期和结论前，本条不算完成。 |
 | 遗留问题 | RDS PostgreSQL、OBS `dev/b/`、成员 8 outbox 消费者未实现；公共文件 `AGENT.md`/`README.md`/`phase-1-joint-baseline.md` 仍写 10,000 条，需成员 1/6 确认后统一；真实数据的年份偏斜（2015 占 97.7%）在对外表述时应如实说明。 |
+
+## B-M7-007 Crossref 按年份分桶采集（--balanced）与服务器百万级抓取
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-26 至 2026-12-27 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.5（`claude-sonnet-5-5`），通过 Claude Code 使用（会话中途曾切到 Opus 5.5） |
+| 任务 | 修正 Crossref 数据集 2015 年占 97.7% 的年份偏斜；在 ECS 独立目录 `/opt/soff-m7-20261226` 上按年均衡抓取 100 万条真实数据；补 HTTP 404 瞬时重试；发起服务器全量入库 |
+| 对应 SPEC | SPEC-M7-CROSSREF（补充 `--balanced` 分桶模式、年份偏斜风险与修正）；其余遵循 SPEC-M7-INGEST；未修改公共契约 |
+| 提示词 | [prompts/B-M7-007.md](prompts/B-M7-007.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 改 `etl_b/fetch_crossref.py`（`bucket_plan`、`build_bucket_params`、`balanced_fingerprint`、`fetch_balanced`、`--balanced` 参数、`fetch_state.json` version 2 多桶状态、`RETRYABLE_HTTP={"HTTP_404"}`）；改 `etl_b/tests/test_fetch_crossref.py`（新增 `BalancedTests` 与 404 重试 2 项，该文件共 41 项）；改 `docs/contributions/member-07/requirements/specs/SPEC-M7-CROSSREF.md`、`etl_b/README.md`、`docs/contributions/member-07/etl-implementation-b.md`、`docs/contributions/member-07/README.md`、`docs/ai/model-b/prompts/B-M7-007.md`、本记录 |
+| 测试命令 | `python -B -m unittest discover -s etl_b/tests -t .`；服务器（Python 3.10.12）同命令；`python3 -B -m etl_b.fetch_crossref --out var/crossref-1m --count 1000000 --balanced --approve` |
+| 测试结果 | 服务器补传 `rule-cases.json` 后 167 项全部通过；加入 404 重试后本地 169 项全部通过 |
+| 运行结果 | 服务器 `--count 9000 --balanced` 冒烟：2015–2023 每年 1000 条。`--count 1000000 --balanced --approve`：1,006,819 行，去重后 1,006,819（重复 id 0）；分年 2015 112,892 / 2016 111,947 / 2017 111,830 / 2018 111,970 / 2019 111,890 / 2020 111,000 / 2021 111,826 / 2022 111,674 / 2023 111,790；文件 652,014,434 字节；manifest SHA-256 `83c0ae8dbe510a16e4164e0c9e84ebacf5186dcc36020e298a5a72f9d17f20c2`，`approved=true`，`acquired_at=2026-12-26T18:24:47Z`。抓取在 959,842 行（2023 桶 64,813）时因 HTTP 404 中断，同命令断点续抓后完成；随后把 HTTP 404 加入可重试状态码并补测试。 |
+| 未完成 / 受阻 | 服务器入库任务 `T42a373b277b9`（`create.json` 2026-12-27 02:25）启动后约 9 分钟被内核杀死（`ingest.log` 为 `Killed`，库文件 5.2 GB，无 `status.json`/`report.json`）；根因定位与修复见 B-M7-008。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | 服务器入库待 B-M7-008 修复后续跑；RDS PostgreSQL、OBS `dev/b/`、成员 8 outbox 消费者未实现；公共文件 `AGENT.md`/`README.md`/`phase-1-joint-baseline.md` 仍写 10,000 条，需成员 1/6 确认后统一。 |
+
+## B-M7-008 发布与报告改为分块流式读取（修复百万级入库 OOM）
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-27 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Opus 5.5（`claude-opus-5-5`），通过 Claude Code 使用 |
+| 任务 | 排查服务器入库任务 `T42a373b277b9` 被 `Killed` 的原因并修复：发布阶段把 100 万条 `work` 整表读入内存，服务器 7.5 GB 内存、无 swap 时触发 OOM；`report` 命令的 `public_works` 同样全量加载 |
+| 对应 SPEC | SPEC-M7-INGEST §5 新增流式发布约束（快照哈希须与对完整列表一次性计算的结果逐字节一致）；未修改公共 API、实体与验收标准 |
+| 提示词 | [prompts/B-M7-008.md](prompts/B-M7-008.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 改 `etl_b/tasks.py`（`_publish` 按 1000 行分块流式计算快照哈希、写 `snapshot` 与 `outbox`；新增 `_snapshot_public`、`_snapshot_hash`、`SNAPSHOT_CHUNK`）；改 `etl_b/pipeline.py`（`public_works` 新增可选参数 `limit=None`）；改 `etl_b/__main__.py`（`report` 的 `sample` 用 `limit=3`）；改 `etl_b/tests/test_pipeline.py`（新增 2 项测试）；改 `SPEC-M7-INGEST.md`、`etl_b/README.md`、`docs/contributions/member-07/etl-implementation-b.md`、`docs/ai/model-b/prompts/B-M7-008.md`、本记录 |
+| 测试命令 | `python -B -m unittest discover -s etl_b/tests -t .`；另对本机 1,000,961 行真实库只读重算 `_snapshot_hash()` 并测 `public_works(limit=3)` |
+| 测试结果 | 171 项全部通过（新增：快照哈希与公开内容对完整列表 `digest()` 逐字节一致（含中文标题）；`public_works(limit=...)` 与完整视图前缀一致、`limit=0` 返回空）。本机 1,000,961 行真实库重算哈希 `2527f221d10056e38d28480b049ededc334aca167bc0b4fd0087955c0583b7c1` 与旧代码写入的 `snapshot_hash` 一致（261 秒）；`public_works(limit=3)` 用时 0.001 秒。行覆盖率待重测。 |
+| 未完成 / 受阻 | SSH 到服务器的复合查询与上传命令被 Claude Code 自动模式分类器拒绝，修复后的代码尚未上传到 `/opt/soff-m7-20261226`，服务器入库任务尚未续跑。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | 续跑服务器入库并导出质量结果；重测行覆盖率；RDS PostgreSQL、OBS `dev/b/`、成员 8 outbox 消费者未实现；公共文件仍写 10,000 条。 |
