@@ -146,7 +146,7 @@ python -B -m etl_b --db etl.sqlite3 run <task_id>
 - 账目新增 `review`、`withdrawn` 两类，扩展了 SPEC-M7-INGEST §6 的提案账目，需确认。
 - 退避参数（1/2/4/8 秒、最多 4 次）、租约 30 秒是候选配置，不是已批准值。
 - 簇级冲突检测（`cluster_records`）有单测但没有接入管线；管线只在写入时逐条检查成果级冲突。
-- 行覆盖率（标准库 `trace --count --missing`，2026-12-26 测得，当时 161 项测试；2026-12-27 新增 10 项测试与流式发布改动后待重测）：列出 cover 文件的 11 个模块合计 1250/1391 = 89.9%（clean 88.6%、config 100%、fetch_crossref 91.2%、fetch_openalex 82.1%、fixtures 76.6%、gate 100%、online 96.4%、pipeline 95.6%、resolve 89.8%、sources 86.8%、store 100%）；`trace` 命令行未为 `tasks.py`、`__main__.py` 生成 cover 文件，单独用 `trace.Trace` 统计 exec 行：tasks 329/374（88.0%）、`__main__` 35/71（49.3%）。全部模块合计 1614/1836 约 87.9%。这只是行覆盖，不代表分支或边界覆盖；`fetch_openalex.py` 未覆盖的是真实联网部分，`resolve.py` 的机构别名表构建和 `tasks.py` 部分错误分支未被执行。单行超过 1 MiB 的行按坏行隔离，非法 UTF-8 判契约不匹配且不重试（均有测试）；没有 XXE 测试（未实现 XML 适配器）。
+- 行覆盖率（标准库 `trace --count --missing`，2026-12-27，171 项测试）：列出 cover 文件的 11 个模块合计 1321/1491 = 88.6%（clean 88.6%、config 100%、fetch_crossref 84.8%、fetch_openalex 82.1%、fixtures 76.6%、gate 100%、online 96.4%、pipeline 95.7%、resolve 89.8%、sources 86.8%、store 100%）；`trace` 命令行未为 `tasks.py`、`__main__.py` 生成 cover 文件，单独用 `trace.Trace` 统计 exec 行：tasks 359/406（88.4%）、`__main__` 34/72（47.2%）。全部模块合计 1714/1969 约 87.0%。这只是行覆盖，不代表分支或边界覆盖；`fetch_openalex.py` 未覆盖的是真实联网部分，`resolve.py` 的机构别名表构建和 `tasks.py` 部分错误分支未被执行。单行超过 1 MiB 的行按坏行隔离，非法 UTF-8 判契约不匹配且不重试（均有测试）；没有 XXE 测试（未实现 XML 适配器）。
 - 服务器上没有 OpenAlex API key：无 key 时 `--count 1000000` 直接拒绝（不发请求），单页可访问（实测返回 2 条）；OpenAlex 百万级采集仍待申请 key（Crossref 路径不依赖 key）。
 - 作者消歧的 Precision/Recall/F1（SPEC-M7-RESOLVE §6）没有独立标注样本，**没有测量**。
 - **人工审查尚未进行**，见 `docs/ai/model-b/usage-log.md` B-M7-001。
