@@ -1,0 +1,10 @@
+[Unit]
+Description=Check SOFF A/B local services and resources every five minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=5min
+RandomizedDelaySec=15s
+
+[Install]
+WantedBy=timers.target
