@@ -1,5 +1,7 @@
 # 成员 4 · A 组前端联调
 
+[云端并发实测、HTTPS 状态和复测步骤](integration/https-load-1228.md) · [验收规范](integration/SPEC-M4-008.md)
+
 [12 月 28 日云端验收复核](integration/cloud-1228.md) · 答辩入口新增 DBLP 百万真实论文与合作证据。以下 12 月 24 日的记录保留当时的样本范围。
 
 [最终答辩四分钟流程、创新候选和复核结果](integration/defense-1224.md) · SSH 转发后访问 http://localhost:17404/defense.html

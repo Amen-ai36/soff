@@ -186,3 +186,9 @@
 - 在 `docs/contributions/member-03/implementation/check_cloud.py` 新增只读验收。实测第 200,000 页返回 503，先在 `service/tests/test_cloud.py` 新增两个测试并复现 3 个失败断言，再调整 `service/cloud.py`，用年份索引定位本页 ID 并从较近一端读取。AI 自检包含过滤后总数、升降序、末页不足一页和越界场景。
 - `python -B -m unittest service.tests.test_cloud` 7 项通过，后端共 21 项通过。`python -B scripts/verify_a.py --output` 指定独立临时目录执行通过。ECS 隔离对照 8 组分页通过，正式切换后同源和公网检查通过。详见[实测与复跑步骤](../../contributions/member-03/implementation/20261228-cloud-verification.md)。
 - 人工复核待成员 3 和交叉复核人完成，建议重点检查反向读取时的同年 ID 顺序和版本一致性。未代签人工修正。ELB、浏览器公网直连与跨实例恢复尚未验证。
+
+## 2026-12-28 · M4-CLOUD-HTTPS-008
+
+- Codex（GPT-6），按成员 4 要求复核 HTTPS 和云端并发，依据 SPEC-M4-008 和 A 组联调基线。先写分页、统计、关键词、网址与分位数检查，再实现只读压测和证书检查，限制在成员 4 范围。
+- 本机与 ECS 新增测试各 5 项通过。前端 25 项、服务 21 项、成员 4 集成目录共 14 项、A 组构建、浏览器联调通过。云内实测 240 次分批请求、10 次关键词读取及 30 次突发请求，公网 HTTP 10 次并发读取均成功。[实测记录](../../contributions/member-04/implementation/integration/https-load-1228.md)
+- 公网 HTTPS 未通过握手。现有云身份无法查询监听器，仅完成本机 TLS 验证。人工及交叉复核待办，建议核对证书轮换、读写隔离及 30 并发下的延迟余量。
