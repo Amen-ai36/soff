@@ -297,3 +297,20 @@
 | 过程记录 | 成员 1/2 的 `/opt/soff-obs/archive.py` 用 `obs` SDK `security_provider_policy='ECS'`，只启用 `soff-obs@a`/`soff-obs@backup`，B 组无 `/etc/soff-obs/b.env` 且 `soff-obs@b.timer` disabled。首次驱动脚本按 `/latest/api/token` 取元数据 token 报 404，改为直接请求 `/openstack/latest/securitykey` 后成功。桶内残留成员 7 测试对象 7 个（6 个上传对象 + 35 字节探测对象 `dev/b/datasets/m7-probe-20261228.txt`），Delete 403 需控制台清理。 |
 | 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
 | 遗留问题 | 委托只有 `dev/b/datasets/*` 的 PutObject，不能回读/列表/删除；与设计的 `dev/b/raw/`、`dev/b/batches/` 前缀不一致；B 组受限 AK/SK 与 `soff-obs@b` 定时任务未就位；回读校验、清理、跨组隔离未验证；桶内 7 个测试对象待清理。 |
+
+## B-M7-017 成员 7 人工批准 ROR v2.17 别名表并写入新版本清单
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-29 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 记录成员 7 对 ROR v2.17 候选别名表的人工批准，并把批准表写入正式清单（另写新版本清单文件，不改原清单） |
+| 对应 SPEC | SPEC-M7-RESOLVE §5.1（批准与版本：须人工批准后写入清单，写入后指纹改变，应按新版本清单重新创建任务）；未改 `etl_b` 代码、公共 API、实体与验收标准 |
+| 提示词 | [prompts/B-M7-017.md](prompts/B-M7-017.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 仅文档：`docs/contributions/member-07/requirements/specs/SPEC-M7-RESOLVE.md`（§5.1）、`docs/contributions/member-07/data-archive.md`（§3、§3.1）、`docs/contributions/member-07/etl-implementation-b.md`（§5、§9 第 4 项）、`etl_b/README.md`、本记录与提示词摘要；仓库外：ECS `/opt/soff-m7-20261226/var/crossref-1m/manifest-v2.json`（由原 `manifest.json` + 批准表生成，构建脚本 `build_manifest_v2.py` 不纳入仓库）与 `SHA256SUMS` 追加两行、本地归档 `soff-data-archive\local-single-cursor-20261226\manifest-v2.json` |
+| 测试命令 | 仓库外校验脚本（ECS 与本地）：`etl_b.sources.load_manifest` 加载 `manifest-v2.json`；`sha256sum`；ECS `sha256sum -c var/crossref-1m/SHA256SUMS`；`python -B -m unittest discover -s etl_b/tests -t . -q` |
+| 测试结果 | 批准表 `organization_aliases_v2.17.json` 15,550,600 字节 SHA-256 `2c0efefa…` 与归档记录一致，227,251 键。`manifest-v2.json`：ECS 15,551,442 字节 SHA-256 `eb8ffec2…` 指纹 `2ee0a929…`；本地归档 15,778,736 字节 SHA-256 `16b66a87…` 指纹 `4c29a74d…`（两份源 `papers.jsonl` 不同故指纹不同）。`load_manifest` 载入 227,251 个别名，抽查 Harvard/Tsinghua/Oxford 与 2026-12-28 验证一致。原 `manifest.json` 未改动（ECS `a95a1592…`、本地 `080fc743…`）。`SHA256SUMS` 校验 papers.jsonl / manifest.json / organization_aliases_v2.17.json / manifest-v2.json 均 OK。单元测试 247 项通过。 |
+| 过程记录 | 成员 7 在会话中确认"ROR 候选表 我批准了"。未原地修改 `manifest.json`（任务 `T42a373b277b9` 与 RDS 发布 `dv_6e9ff0ae…` 的溯源校验绑定其指纹）；另写 `version: 2` 的新版本清单，`scope`/`domain_map`/`sources` 不变、`organization_aliases` 换为批准表。按 SPEC §5.1，需用新版本清单新建任务后生效；Crossref 适配器不取机构，已发布数据不受影响。未在 ECS 上新建任务、未重新发布。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | 新版本清单尚未用于新建任务/重跑；ECS 全量库仍是旧清单（version 1）产物；其余未完成事项（代码人工审查、B 组受限账号、Issue #23 回复、契约确认、云端残留清理）不变。 |
