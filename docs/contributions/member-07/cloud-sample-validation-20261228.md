@@ -1,6 +1,6 @@
 # 成员 7 · B 组云端小样本联调记录（ETL → RDS → CSS）
 
-2026-12-27 夜至 2026-12-28 凌晨（北京时间）｜成员 7｜依据：组长 12-27 交接文档 `docs/deliverables/05-implementation/cloud-resources-20261227.md` 与 Issue #23「成员 2、7：验证小样本发布，再扩大规模并对账」。
+2026-12-27 夜至 2026-12-29（北京时间）｜成员 7｜依据：组长 12-27 交接文档 `docs/deliverables/05-implementation/cloud-resources-20261227.md` 与 Issue #23「成员 2、7：验证小样本发布，再扩大规模并对账」。
 
 本记录只写脱敏结果：不含口令、连接串、地址、证书、环境文件或资源 ID。口令通过组长私有渠道获得，未写入仓库。
 
@@ -98,9 +98,21 @@
 - 三处一致：ETL `canonical_real` = RDS `real_count` = CSS `_count` = 1,006,537，模拟 0；A 组索引与 A 组库未触碰。
 - 遗留：仍用管理员账号（未用受限业务账号复跑）；未做 `migrate --down` 回退验证；未验证 outbox 消费与撤回 epoch；成员 8 的查询/检索接口未做端到端查询验证；未清理旧样本索引。
 
+## 5.3 OBS 真实上传（ECS 实例委托临时凭据，`dev/b/datasets/`）
+
+成员 1/2 在 ECS 上的 OBS 运维脚本 `/opt/soff-obs/archive.py` 用华为云 `obs` SDK 的 `security_provider_policy='ECS'`（实例委托临时凭据，来自元数据服务，不落盘 AK/SK），只启用了 `soff-obs@a` 与 `soff-obs@backup` 两个定时任务；B 组没有 `/etc/soff-obs/b.env`，`soff-obs@b.timer` 为 disabled。
+
+2026-12-29 实测（仓库外驱动脚本 `/opt/soff-m7-20261226/obs-real/run_obs_upload.py`，凭据只经进程环境传入）：
+
+- 元数据服务可取实例委托临时凭据（access/secret/securitytoken，约 12 小时过期）；`/latest/api/token` 在本机返回 404，`/openstack/latest/securitykey` 直接返回 200。
+- 用 `etl_b obs-upload`（自研 SigV4 客户端，`OBS_PREFIX=dev/b/datasets/`）对 1,000 条样本任务 `Tef6452616dec` 上传成功：原始文件 1 个（`dev/b/datasets/raw/crossref-articles/v1/crossref/f3a1dbf8…jsonl`，552,248 字节）+ 批次回执 5 个（`dev/b/datasets/batches/Tef6452616dec/batch-000001..000005.json`），共 6 个对象，命令退出码 0。
+- 委托权限按前缀限制：`dev/b/datasets/*` PutObject 成功（含 `raw/`、`batches/` 子路径）；`dev/b/imports/*` PutObject 403；List 任意前缀 403；`obs-get` 回读 403；Delete 403。因此只能验证"上传被 OBS 接受"，无法由我们回读校验或清理。
+- 桶内现有成员 7 测试对象 7 个：上述 6 个 + 一个 35 字节探测对象 `dev/b/datasets/m7-probe-20261228.txt`（Delete 403，需控制台或有删除权限的账号清理）。
+- 与 `obs-access.md`/SPEC 的设计差异：`etl_b/obs.py` 的对象键为 `{OBS_PREFIX}raw/...`、`{OBS_PREFIX}batches/...`，按 `soff-b.env` 的 `dev/b/` 会被 403；本次把 `OBS_PREFIX` 设为 `dev/b/datasets/` 才落在允许前缀内。若要按设计使用 `dev/b/raw/`、`dev/b/batches/`，需组长/成员 1 扩展委托策略或提供 B 组受限 AK/SK，并按 `soff-obs@a` 模式建 `/etc/soff-obs/b.env` 与 `soff-obs@b.timer`。
+
 ## 6. 未完成 / 阻塞
 
-1. **OBS 未验证**：没有 B 组受限身份（AK/SK 或临时凭据），`dev/b/` 上传、回读、清理与跨组隔离未测；`etl_b` 的 OBS 上传代码（B-M7-011）只有本地模拟服务测试，未对真实 OBS 执行。
+1. **OBS**：已用 ECS 实例委托临时凭据把 1,000 条样本任务的 1 个原始文件 + 5 个批次回执真实上传到 `dev/b/datasets/...`（PUT 200，6 个对象）；但委托只有 `dev/b/datasets/*` 的 PutObject 权限，不能回读、列表或删除，且与设计的 `dev/b/raw/`、`dev/b/batches/` 前缀不一致；B 组受限 AK/SK 与 `soff-obs@b` 定时任务仍未就位，回读校验与清理未做；桶内有 7 个成员 7 测试对象待清理。
 2. **受限业务账号未就绪**：RDS 用实例管理员账号、CSS 用 `admin` 账号完成样本与全量验证；B 组受限账号/权限待成员 5、10 或资源负责人提供（ECS `/etc/soff-cloud/` 无 B 组业务账号文件）。
 3. **候选 ES 映射不兼容（已由成员 8 修正）**：`wildcard` 类型在 CSS 7.10.2 不支持；成员 8 在 `95c5138` 已把 `title_norm`/`keywords_norm`/`abstract_norm` 改为 `keyword`，全量索引按该映射创建成功。
 4. **规模**：已分批做到 1,000 → 10,000 → 100,000 → 全量 1,006,537 条（§5.2）；剩余为受限账号复跑与发布窗口确认（成员 1、6、8）。

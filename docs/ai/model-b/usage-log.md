@@ -280,3 +280,20 @@
 | 过程记录 | 成员 8 在 origin/b `95c5138` 提供流式 `publish`、`css.sync` 与 `keyword` 映射后，全量不再受 ECS 7.5 GB 内存限制。`cloud.py` 在 `APP_GROUP=b` 时要求受限角色，当前实例没有 B 组受限角色，驱动脚本直接调用 `backend_b` 模块并用实例管理员账号完成（未写入仓库）；首次 `sync` 因驱动脚本只导出 `SOFF_CSS_PASSWORD`、缺 `SOFF_DB_PASSWORD` 报 `KeyError`，补导出后成功。 |
 | 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
 | 遗留问题 | B 组受限业务账号仍未创建；OBS 真实上传仍缺 AK/SK；未做 `migrate --down` 回退验证、outbox 消费、撤回 epoch、成员 8 查询接口端到端验证；旧样本索引与 `soff_b_sample` 中旧 release 是否清理待定。 |
+
+## B-M7-016 OBS 真实上传尝试（ECS 实例委托临时凭据，`dev/b/datasets/`）
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-29 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 查明其他成员的 OBS 上传方式与默认凭据；用 ECS 实例委托临时凭据尝试 `etl_b obs-upload` 真实上传 |
+| 对应 SPEC | SPEC-M7-OBS §6（真实上传结果与限制）；未改 `etl_b` 代码、公共 API、实体与验收标准 |
+| 提示词 | [prompts/B-M7-016.md](prompts/B-M7-016.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 仅文档：`docs/contributions/member-07/cloud-sample-validation-20261228.md`（§5.3、§6 第 1 项）、`docs/contributions/member-07/requirements/specs/SPEC-M7-OBS.md`（§6）、`etl_b/README.md`、`docs/contributions/member-07/etl-implementation-b.md`（§9 第 8 项）、本记录与提示词摘要；仓库外 ECS 驱动脚本 `/opt/soff-m7-20261226/obs-real/run_obs_upload.py`（不纳入仓库） |
+| 测试命令 | 仓库外驱动：`python3 -B run_obs_upload.py upload`（ECS，`etl_b` @ `6b899f0`，凭据只经进程环境传入）；`run_obs_upload.py get <key> /tmp/...` 回读探测；未改代码，未重跑单元测试（上次 247 项通过） |
+| 测试结果 | 元数据 `/openstack/latest/securitykey` 返回临时凭据（`/latest/api/token` 404）。`etl_b obs-upload Tef6452616dec`（1,000 条样本任务）以 `OBS_PREFIX=dev/b/datasets/` 上传成功，退出码 0：原始文件 1 个 `dev/b/datasets/raw/crossref-articles/v1/crossref/f3a1dbf8…jsonl`（552,248 字节）+ 批次回执 5 个 `dev/b/datasets/batches/Tef6452616dec/batch-000001..000005.json`。委托权限：`dev/b/datasets/*` PutObject 200；`dev/b/imports/*` PutObject 403；List 403；`obs-get` 回读 403；Delete 403。 |
+| 过程记录 | 成员 1/2 的 `/opt/soff-obs/archive.py` 用 `obs` SDK `security_provider_policy='ECS'`，只启用 `soff-obs@a`/`soff-obs@backup`，B 组无 `/etc/soff-obs/b.env` 且 `soff-obs@b.timer` disabled。首次驱动脚本按 `/latest/api/token` 取元数据 token 报 404，改为直接请求 `/openstack/latest/securitykey` 后成功。桶内残留成员 7 测试对象 7 个（6 个上传对象 + 35 字节探测对象 `dev/b/datasets/m7-probe-20261228.txt`），Delete 403 需控制台清理。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | 委托只有 `dev/b/datasets/*` 的 PutObject，不能回读/列表/删除；与设计的 `dev/b/raw/`、`dev/b/batches/` 前缀不一致；B 组受限 AK/SK 与 `soff-obs@b` 定时任务未就位；回读校验、清理、跨组隔离未验证；桶内 7 个测试对象待清理。 |
