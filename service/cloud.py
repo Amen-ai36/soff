@@ -110,7 +110,8 @@ class CloudReader:
             return dict(items=[], total=0, page=page, page_size=size, total_pages=1)
         query = norm(query)
         offset = (page - 1) * size
-        deep = offset + size > 10000
+        window = 10000
+        deep = offset + size > window
         filters = [{"range": {"year": {"gte": low, "lte": high}}}]
         clauses = ["version=%s", "year BETWEEN %s AND %s"]
         args = [self.version, low, high]
@@ -142,9 +143,23 @@ class CloudReader:
         rows = []
         if offset < total and deep:
             # Avoid increasing the shared cluster's result window. Only constants enter the SQL.
-            sql = "SELECT * FROM soff_a_read.paper WHERE " + " AND ".join(clauses)
-            rows = self.db.execute(sql + " ORDER BY " + order + " LIMIT %s OFFSET %s",
-                                   (*args, size, offset)).fetchall()
+            where = " AND ".join(clauses)
+            if query:
+                sql = f"SELECT * FROM soff_a_read.paper WHERE {where} ORDER BY {order} LIMIT %s OFFSET %s"
+                rows = self.db.execute(sql, (*args, size, offset)).fetchall()
+            else:
+                # Locate IDs with the year index before fetching titles and author lists.
+                # Past the first window, scan from the nearer end of the filtered result.
+                count = min(size, total - offset)
+                tail = total - offset - count
+                scan, skip = order, offset
+                if offset > window and tail < offset:
+                    scan = "year DESC, work_id DESC" if sort == "year_asc" else "year ASC, work_id DESC"
+                    skip = tail
+                sql = (f"SELECT p.* FROM (SELECT version, work_id FROM soff_a_read.paper WHERE {where} "
+                       f"ORDER BY {scan} LIMIT %s OFFSET %s) AS page "
+                       f"JOIN soff_a_read.paper p USING (version, work_id) ORDER BY {order}")
+                rows = self.db.execute(sql, (*args, count, skip)).fetchall()
         elif offset < total:
             keys = [h["_id"] for h in hits["hits"]]
             found = self.db.execute("SELECT * FROM soff_a_read.paper WHERE version=%s AND work_id=ANY(%s)",

@@ -41,6 +41,30 @@ class CloudTest(unittest.TestCase):
         self.assertEqual(self.db.execute.call_args.args[1][-2:], (1, 10000))
         self.assertEqual(self.search("", page=10002)["items"], [])
 
+    def test_millionth_result_reads_only_the_tail_in_display_order(self):
+        self.hits.update(total={"relation": "eq", "value": 1000000}, hits=[])
+        self.reader.total = 1000000
+        self.db.execute.return_value.fetchall.return_value = [dict(self.row, work_id=k) for k in "abcde"]
+        for sort, reverse, display in [("relevance", "ASC", "DESC"), ("year_asc", "DESC", "ASC")]:
+            with self.subTest(sort=sort):
+                result = self.search("", sort=sort, page=200000, page_size=5)
+                sql, params = self.db.execute.call_args.args
+                self.assertEqual(params[-2:], (5, 0))
+                self.assertIn("SELECT version, work_id FROM", sql)
+                self.assertIn(f"ORDER BY year {reverse}, work_id DESC LIMIT", sql)
+                self.assertTrue(sql.endswith(f"ORDER BY year {display}, work_id"))
+                self.assertEqual([w["work_id"] for w in result["items"]], list("abcde"))
+
+    def test_filtered_partial_last_page_and_middle_page(self):
+        self.hits.update(total={"relation": "eq", "value": 50001}, hits=[])
+        self.reader.total = 1000000
+        self.search("", page=10001, page_size=5, year_from=2020)
+        self.assertEqual(self.db.execute.call_args.args[1], ("v1", 2020, 9999, 1, 0))
+        self.search("", page=20001, year_from=2020)
+        sql, params = self.db.execute.call_args.args
+        self.assertIn("SELECT version, work_id FROM", sql)
+        self.assertEqual(params[-2:], (1, 20000))
+
     def test_invalid(self):
         for kw in [dict(page=0), dict(page_size=101), dict(year_from=2022, year_to=2021), dict(sort="unknown")]:
             with self.assertRaises(ServiceError):
