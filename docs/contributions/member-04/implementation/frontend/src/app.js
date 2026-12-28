@@ -92,7 +92,7 @@ async function page(name, id) {
     return empty('此入口只展示真实公开成果。')
   if (real && name === 'home')
     return `<section class="hero"><p class="eyebrow">${dataset}</p>
-    <h1>检索公开学术成果</h1><p>按标题、类型和年份查找论文，打开详情查看相关成果与匹配依据。</p>
+    <h1>检索公开学术成果</h1><p>${directory ? '按标题、DOI 或署名查找论文，打开详情查看相关成果与合作证据。' : '按标题、类型和年份查找论文，打开详情查看相关成果与匹配依据。'}</p>
     ${searchForm(query, false, true, {}, true, directory)}
     ${config.switchDataset ? (directory ? '<a href="?dataset=openalex#works">查看 OpenAlex 样本</a>' : '<a href="?dataset=dblp#works">查看 DBLP 论文与署名</a>') : ''}</section>`
   if (real && !directory && name === 'scholars')
@@ -159,7 +159,8 @@ async function page(name, id) {
         recommendations = `<section class="card related"><h2>相关成果与推荐依据</h2>
           <p>从当前公开范围前 100 条中，按标题共同词的数量排序，最多展示 3 条。共同词仅供探索。</p>
           ${matches.map((r) => `<article><a href="#work/${enc(r.id)}">${esc(r.title)}</a><p>共同词 · ${esc(r.matches.join('、'))}</p></article>`).join('') || empty('当前候选中没有匹配的标题词。')}</section>`
-      } catch {
+      } catch (error) {
+        if (error.stale) throw error
         recommendations = empty('暂时无法读取相关成果，仍可查看当前详情。')
       }
     }
@@ -169,7 +170,7 @@ async function page(name, id) {
     return (
       heading(w.title, `${w.type} · ${w.year ?? '年份未知'}${w.simulated ? ' · 模拟' : ''}`) +
       `<div class="two-columns"><article class="card"><h2>成果信息</h2><p>${label(w.abstract, '暂无摘要或 DOI')}</p><p>机构　${label(w.institution)}</p>
-      <p>来源　${label(w.source)}</p><p>${real ? '发表时间' : config.sandbox ? '读取时间' : '更新时间'}　${label(w.updatedAt)}</p><details><summary>成果编号</summary>${esc(w.id)}</details>
+      <p>来源　${label(w.source)}</p>${directory && w.version ? `<p class="muted">发布版本　${esc(w.version)}</p>` : ''}<p>${real ? '发表时间' : config.sandbox ? '读取时间' : '更新时间'}　${label(w.updatedAt)}</p><details><summary>成果编号</summary>${esc(w.id)}</details>
       ${real ? '' : link('feedback/' + enc(id), '提交纠错')} ${link('works', '返回成果')}</article><aside><h2>署名学者</h2>${authors.filter(Boolean).map(person).join('') || empty('暂无可核对的学者信息。')}</aside></div>${recommendations}`
     )
   }
@@ -208,7 +209,7 @@ async function page(name, id) {
     return (
       heading(p.name, [p.institution, p.field].filter(Boolean).join(' · ')) +
       `<div class="two-columns"><article><h2>已展示 ${p.rows.length} / ${p.total} 条公开成果</h2>${p.sections ? p.sections.map((s) => `<section class="work-section"><h3>${s.label} · ${Number(s.total)}</h3>${s.items.map(card).join('')}${s.total > s.items.length ? `<button data-action="more" data-id="${esc(id)}" data-context="${esc(s.context)}" data-version="${esc(s.version)}" data-category="${s.category}" data-page="1" data-total="${Number(s.total)}">加载更多${s.label}</button>` : ''}</section>`).join('') : p.rows.map(card).join('') || empty('暂无成果')}</article>
-      <aside class="card"><h2>学者简介</h2><p>${label(p.bio)}</p><details><summary>学者编号</summary>${esc(id)}</details>${p.claimed ? '<p>已认领</p>' : link('claim/' + enc(id), '申请认领')}
+      <aside class="card"><h2>学者简介</h2><p>${label(p.bio)}</p><details><summary>学者编号</summary>${esc(id)}</details>${p.claimed ? '<p>已认领</p>' : config.readOnly ? '' : link('claim/' + enc(id), '申请认领')}
       ${canEdit ? link('maintain/' + enc(id), '维护门户') : ''} ${link('collab', '合作探索')}</aside></div>`
     )
   }
@@ -330,7 +331,7 @@ function realTaskControls(t) {
 }
 const lookup = {}
 const failure = (e) =>
-  `<div class="notice error" role="alert">${esc(e.message)} ${action('reload', '重试')} ${config.readOnly ? '' : link('login', '登录')}</div>`
+  `<div class="notice error" role="alert">${esc(e.message)} ${e.stale ? action('refresh-release','重新加载') : action('reload', '重试')} ${config.readOnly ? '' : link('login', '登录')}</div>`
 async function render() {
   const token = gate.next()
   const url = route()
@@ -465,6 +466,7 @@ async function submit(f, button) {
 }
 async function click(b) {
   const k = b.dataset.action
+  if (k === 'refresh-release') return location.reload()
   if (k === 'more') {
     const { id, category, context, version, total } = b.dataset
     const next = Number(b.dataset.page) + 1

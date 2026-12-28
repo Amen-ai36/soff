@@ -29,7 +29,7 @@ function work(row) {
     signatures: (row.authors || []).map((a) => ({ id: a.scholar_id, name: a.name })),
     institution: (row.organization_ids || []).join('、'),
     field: (row.field_ids || []).join('、'),
-    version: row.source_version,
+    version: row.data_version || row.source_version,
     source: row.source_id,
     updatedAt: row.publication_date,
     abstract: row.doi ? 'DOI ' + row.doi : '',
@@ -39,9 +39,14 @@ function work(row) {
 
 export function createRealProvider(config) {
   let token = ''
+  let release = ''
+  const stale = () => Object.assign(Error('数据版本已变化，请重新加载当前页面。'), { status:409, stale:true })
   if (!['/api/v1', '/sample-api'].includes(config.base)) throw Error('请使用同源接口')
   const request = async (path, options = {}) => {
     if (config.readOnly && options.method) throw Error('公开样本只读')
+    const dbRead = config.directory && !options.method && /^\/(works|statistics|scholars)(?:[/?]|$)/.test(path)
+    const reference = dbRead && /^(?:\/works[/?]|\/statistics\?)/.test(path)
+    if (reference && release) path += (path.includes('?')?'&':'?')+'data_version='+encodeURIComponent(release)
     const response = await fetch(config.base + path, {
       ...options,
       redirect: 'error',
@@ -55,10 +60,20 @@ export function createRealProvider(config) {
     })
     const payload = await response.json().catch(() => null)
     if (!response.ok) {
+      if (dbRead && response.status === 409) throw stale()
       if (response.status === 401) token = ''
       throw Object.assign(Error(payload?.message || `后端请求失败（${response.status}）`), {
         status: response.status,
       })
+    }
+    if (dbRead) {
+      const version = payload?.data_version
+      if (version) {
+        if (typeof version !== 'string' || (release && version !== release)) throw stale()
+        release=version
+      } else if (!/^\/(works|scholars)\/[^/?]+(?:\?|$)/.test(path)) {
+        throw Error('当前发布版本缺失，请稍后重试。')
+      }
     }
     return payload
   }

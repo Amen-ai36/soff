@@ -40,6 +40,7 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     shutil.copyfile(here / "defense.html", out / "frontend/defense.html")
     for folder, config in (
+        ("cloud", "{mode:'real',scope:'dblp-real',base:'/sample-api',directory:true,readOnly:true,defense:true}"),
         ("graph", "{mode:'mock',defense:true}"),
         ("samples", "{mode:'real',scope:'openalex-sample',base:'/sample-api',readOnly:true,defense:true}"),
     ):
