@@ -160,7 +160,7 @@ python -B -m etl_b --db etl.sqlite3 run <task_id>
 ## 未完成与已知限制
 
 - **真实数据规模。** 新增 Crossref 免 key 采集器 `fetch_crossref.py`（`SPEC-M7-CROSSREF`）。2026-12-26 在本机完成 1,000,961 条真实 Crossref 期刊论文入库：任务 `SUCCEEDED`，`canonical_real=1,000,096`（README 文末「真实数据采集结果」）。2026-12-26 至 27 在 ECS 上用 `--balanced` 按年分桶抓取 1,006,819 条并全量入库：任务 `T42a373b277b9` `SUCCEEDED`，`canonical_real=1,006,537`，2015–2023 各年约 11%（见「服务器按年分桶百万级采集与入库」）。数据暂存在本机临时目录与服务器 `/opt/soff-m7-20261226`，未进入仓库或交付目录。`online.py` 只含与来源无关的协议处理；OpenAlex、DBLP、NSF、CORDIS 的具体适配器（字段映射、认证、限速）中除 OpenAlex/Crossref 外的仍未实现，设计里"待核实"的接入路径仍待核实。
-- **没有对接外部索引或成员 8 的数据库。** 存储是本地 SQLite；`outbox` 只落库，没有消费者。发布对账只比对本地快照。2026-12-28 已用 1,000 → 10,000 → 100,000 条真实样本经成员 8 的 `backend_b` 写入 RDS 样本库与 3 个 CSS 样本索引完成三处计数/ID 对账（见 `docs/contributions/member-07/cloud-sample-validation-20261228.md`），`etl_b` 本身仍不直接写 RDS/CSS/OBS。
+- **没有对接外部索引或成员 8 的数据库。** 存储是本地 SQLite；`outbox` 只落库，没有消费者。发布对账只比对本地快照。2026-12-28 已用 1,000 → 10,000 → 100,000 条真实样本经成员 8 的 `backend_b` 写入 RDS 样本库与 3 个 CSS 样本索引完成三处计数/ID 对账，同日晚用成员 8 流式版本（origin/b `95c5138`）完成全量 1,006,537 条发布与索引（RDS `soff_b_sample` 与 CSS 索引 `soff-dev-b-m8-idx_dee6b095b2cf414484cb1d362b7d0ad0`，别名 `soff-dev-b-m8-current`，`ids_match=true`；见 `docs/contributions/member-07/cloud-sample-validation-20261228.md` §5.2），`etl_b` 本身仍不直接写 RDS/CSS/OBS。
 - **STOPPED 为终态**是 B 组语义，与 A 组可恢复不同，需成员 1/6 确认（C-2）。
 - 账目新增 `review`、`withdrawn` 两类，扩展了 SPEC-M7-INGEST §6 的提案账目，需确认。
 - 退避参数（1/2/4/8 秒、最多 4 次）、租约 30 秒是候选配置，不是已批准值。

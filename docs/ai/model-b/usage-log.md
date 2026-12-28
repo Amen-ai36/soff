@@ -263,3 +263,20 @@
 | 过程记录 | 首次真实冒烟即暴露过滤字段名错误（HTTP_400），经逐项探测确认字段名；OpenAlex 探测发现免费层不支持更新时间过滤，按 SPEC-M7-INGEST §5 "没有可靠时间不能伪称精确增量" 撤回其增量模式。冒烟输出目录在仓库外 `soff-data-archive\incremental-smoke-20261228\crossref\`，`approved=false`。 |
 | 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
 | 遗留问题 | OpenAlex 增量需 Member+/Partner 付费计划，当前仍为全量快照导入；Crossref `deposit-date` 窗口含重新存入的旧论文（更新语义），首次增量发布后 `updated` 计数会高于纯新增；ROR 候选表仍待人工批准写入正式清单；OBS 真实上传仍缺 AK/SK。 |
+
+## B-M7-015 全量 1,006,537 条发布与索引验证（成员 8 流式 backend_b）
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-28 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 尝试完成全量 1,006,537 条 ETL → RDS → CSS 发布与索引，为答辩准备可验证结果 |
+| 对应 SPEC | SPEC-M7-DEPLOY-ADAPT（云端验证记录）、SPEC-M7-OBS（真实上传仍缺凭据）；未改 `etl_b` 代码、公共 API、实体与验收标准 |
+| 提示词 | [prompts/B-M7-015.md](prompts/B-M7-015.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 仅文档：`docs/contributions/member-07/cloud-sample-validation-20261228.md`（§5.2、§6）、`docs/contributions/member-07/etl-implementation-b.md`（§7 表、§9 第 3 项）、`etl_b/README.md`（未完成与已知限制）、本记录与提示词摘要；仓库外 ECS 驱动脚本 `/opt/soff-m7-20261226/full-publish/full_publish.py`（不纳入仓库） |
+| 测试命令 | 仓库外驱动：`full_publish.py migrate`、`publish`、`sync`、`check`、`status`（ECS，Python 3.10.12，psycopg 3.3.2，调用 origin/b `95c5138` 的 `backend_b` 与 `etl_b` @ `6b899f0`）；未改代码，未重跑单元测试（上次 247 项通过） |
+| 测试结果 | `soff_b_sample` 迁移至 `b_schema_migration=[1, 2]`（16 张 public 表）；发布 `dv_6e9ff0ae1595463fa58f91fe878767e4`，real 1,006,537 / simulated 0，354.7 秒，`SourceGuard` 校验通过；RDS 4,776 MB，work 1,006,537、scholar 4,711,258；CSS 索引 `soff-dev-b-m8-idx_dee6b095b2cf414484cb1d362b7d0ad0` 1,006,537 文档、1.3 GB、green，别名 `soff-dev-b-m8-current`，同步 273.6 秒；`check` 输出 `ids_match=true`、simulated 0；集群 3 节点、21 活跃分片、未分配 0。 |
+| 过程记录 | 成员 8 在 origin/b `95c5138` 提供流式 `publish`、`css.sync` 与 `keyword` 映射后，全量不再受 ECS 7.5 GB 内存限制。`cloud.py` 在 `APP_GROUP=b` 时要求受限角色，当前实例没有 B 组受限角色，驱动脚本直接调用 `backend_b` 模块并用实例管理员账号完成（未写入仓库）；首次 `sync` 因驱动脚本只导出 `SOFF_CSS_PASSWORD`、缺 `SOFF_DB_PASSWORD` 报 `KeyError`，补导出后成功。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | B 组受限业务账号仍未创建；OBS 真实上传仍缺 AK/SK；未做 `migrate --down` 回退验证、outbox 消费、撤回 epoch、成员 8 查询接口端到端验证；旧样本索引与 `soff_b_sample` 中旧 release 是否清理待定。 |

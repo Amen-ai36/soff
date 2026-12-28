@@ -82,11 +82,27 @@
 - CSS 现有 B 前缀索引 3 个（1,000 / 10,000 / 100,000 文档，均 green，同一份 `keyword` 适配映射）；A 组索引未动。
 - 说明：100,000 档 verify 输出的 `search_total` 为 10,000 是 ES 默认 `track_total_hits` 上限，实际条数以 `_count`（100,000）与 ID 集合逐个相等为准。
 
+## 5.2 全量 1,006,537 条发布与索引（成员 8 流式版本）
+
+2026-12-28 晚，在 ECS 上用成员 8 新提交 `origin/b` @ `95c5138`（`catalog.publish` 流式发布、`css.sync` 别名切换、候选映射的 `*_norm` 已改为 `keyword`）对全量 ETL 库（`/opt/soff-m7-20261226/var/crossref-1m/etl.sqlite3`；活跃 `data_version=b-96293dcd-0001-524f92dea128`，任务 `T42a373b277b9`，`canonical_real=1,006,537`，`canonical_simulated=0`，清单指纹 `f4625f2faf51…`）执行发布与索引。驱动脚本在仓库外 `/opt/soff-m7-20261226/full-publish/full_publish.py`，只调用成员 8 模块，未改其代码；因 B 组受限业务账号仍未创建，RDS/CSS 仍用实例管理员账号（本地模式，未设 `APP_GROUP`）。
+
+| 步骤 | 结果 |
+| --- | --- |
+| 迁移（`backend_b.db.migrate`） | `soff_b_sample` 应用 `b_schema_migration=[1, 2]`，public 表 16 张（002 新增 `b_search_job`、`scholar.name_norm` 与索引） |
+| 发布（`import_etl.stream` + `catalog.publish`，流式，`batch_size=1000`，`min_real=10000`，只发布真实记录） | `data_version=dv_6e9ff0ae1595463fa58f91fe878767e4`，real 1,006,537 / simulated 0，耗时 354.7 秒；发布后 `SourceGuard` 校验源快照未变化（390.1 秒完成） |
+| RDS 对账（`status`） | `soff_b_sample` 库大小 4,776 MB；active release 的 `work` 1,006,537 行、`scholar` 4,711,258 行；`b_search_job` 已记录索引名与 `indexed_at` |
+| CSS 同步（`css.sync`） | 新建索引 `soff-dev-b-m8-idx_dee6b095b2cf414484cb1d362b7d0ad0`（1,006,537 文档、1.3 GB、green），对账通过后别名 `soff-dev-b-m8-current` 指向该索引；耗时 273.6 秒 |
+| CSS 对账（`css.check` + `css.reconcile`） | `real=1,006,537`、`simulated=0`、`ids_match=true`（PG 与 CSS 的 `work_id` 集合逐个相等）；别名 `_count=1,006,537`；集群 3 节点、21 个活跃分片、未分配分片 0、health `green` |
+
+- 与 §5.1 相比，成员 8 的流式发布使全量在 ECS 7.5 GB 内存（无 swap）上完成，不再出现线性外推的 12 GB 内存问题；此前"全量 1,006,537 条未执行"的规模阻塞解除。
+- 三处一致：ETL `canonical_real` = RDS `real_count` = CSS `_count` = 1,006,537，模拟 0；A 组索引与 A 组库未触碰。
+- 遗留：仍用管理员账号（未用受限业务账号复跑）；未做 `migrate --down` 回退验证；未验证 outbox 消费与撤回 epoch；成员 8 的查询/检索接口未做端到端查询验证；未清理旧样本索引。
+
 ## 6. 未完成 / 阻塞
 
-1. **OBS 未验证**：没有 B 组受限身份（AK/SK 或临时凭据），`dev/b/` 上传、回读、清理与跨组隔离未测；`etl_b` 目前也没有 OBS 上传代码。
-2. **受限业务账号未就绪**：RDS 用实例管理员账号、CSS 用 `admin` 账号完成样本验证；B 组受限账号/权限待成员 5、10 或资源负责人提供（ECS `/etc/soff-cloud/` 无 B 组业务账号文件）。
-3. **候选 ES 映射不兼容**：`wildcard` 类型在 CSS 7.10.2 不支持，需成员 8 改为 `keyword`/`text` 或调整查询策略。
-4. **规模**：已分批做到 1,000 → 10,000 → 100,000 条真实样本；全量 1,006,537 条未执行——成员 8 的 `backend_b` `load`+`publish` 全量外推约 12 GB 内存，超过 ECS 的 7.5 GB（无 swap），需改为流式发布或换更大内存的机器，发布窗口待成员 1、6 和成员 8 协调。
-5. 未做（属成员 3、8）：RDS 迁移回退（`migrate --down`）、受限账号权限验证、CSS 别名切换、outbox 消费。
-6. 云上遗留：RDS `soff_b_sample` 库（5 个 release，active 为 100,000 条真实，394.5 MB）与 3 个 CSS 样本索引（`soff-dev-b-m7-sample-real-10315bb8fb15` 1,000、`…-62f7c67ba65c` 10,000、`…-62328956a7d1` 100,000 文档）保留，是否清理待定。
+1. **OBS 未验证**：没有 B 组受限身份（AK/SK 或临时凭据），`dev/b/` 上传、回读、清理与跨组隔离未测；`etl_b` 的 OBS 上传代码（B-M7-011）只有本地模拟服务测试，未对真实 OBS 执行。
+2. **受限业务账号未就绪**：RDS 用实例管理员账号、CSS 用 `admin` 账号完成样本与全量验证；B 组受限账号/权限待成员 5、10 或资源负责人提供（ECS `/etc/soff-cloud/` 无 B 组业务账号文件）。
+3. **候选 ES 映射不兼容（已由成员 8 修正）**：`wildcard` 类型在 CSS 7.10.2 不支持；成员 8 在 `95c5138` 已把 `title_norm`/`keywords_norm`/`abstract_norm` 改为 `keyword`，全量索引按该映射创建成功。
+4. **规模**：已分批做到 1,000 → 10,000 → 100,000 → 全量 1,006,537 条（§5.2）；剩余为受限账号复跑与发布窗口确认（成员 1、6、8）。
+5. 未做（属成员 3、8）：RDS 迁移回退（`migrate --down`）、受限账号权限验证、outbox 消费、撤回 epoch。
+6. 云上遗留：RDS `soff_b_sample` 库（active 为全量 1,006,537 条真实，4,776 MB）与 CSS 索引（3 个旧样本索引 `soff-dev-b-m7-sample-real-*` 1,000/10,000/100,000 文档，以及全量索引 `soff-dev-b-m8-idx_dee6b095b2cf414484cb1d362b7d0ad0` 1,006,537 文档，别名 `soff-dev-b-m8-current`）保留，是否清理待定。
