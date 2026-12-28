@@ -1,4 +1,4 @@
-// HTTP 实现。所有对未冻结契约的假设（A-01～A-18，见架构文档 02 第 8 节）只出现在本文件。
+// B 组浏览器 API 适配层。历史接口假设见架构文档 02 第 8 节；答辩联调见 SPEC-M9-FINAL-INTEGRATION。
 
 import { randomRequestKey } from '../domain/requestKey'
 import { isErrorKind, kindFromStatus } from '../domain/errors'
@@ -45,7 +45,7 @@ export interface HttpOptions {
   baseUrl?: string
   timeoutMs?: number
   fetchImpl?: typeof fetch
-  /** 会话方案未选型（ARCH9-Q02）。若采用 Cookie 方案，由这里提供 CSRF 头。 */
+  /** 自定义部署或测试可提供 CSRF 头；默认 B 组接口从会话获取令牌。 */
   csrfHeaders?: () => Record<string, string>
 }
 
@@ -177,7 +177,11 @@ export class HttpApiClient implements ApiClient {
         throw await toApiError(response)
       }
       if (response.status === 204) return undefined as T
-      const result = keysToCamel<T>(await readJson(response))
+      const payload = await readJson(response)
+      if (payload === null || typeof payload !== 'object') {
+        throw new ApiError('DEPENDENCY_UNAVAILABLE', { traceId: response.headers.get('x-trace-id') })
+      }
+      const result = keysToCamel<T>(payload)
       if (this.useSessionCsrf && path === '/session' && result && typeof result === 'object' &&
           'csrfToken' in result && typeof result.csrfToken === 'string') {
         this.csrfToken = result.csrfToken
@@ -230,7 +234,7 @@ export class HttpApiClient implements ApiClient {
   }
 
   searchWorks(query: WorkQuery, options?: RequestOptions): Promise<Page<WorkSummary>> {
-    return this.get(`/works${buildQuery({ ...workQueryParams(query), query_context: options?.queryContext })}`, options)
+    return this.searchPage('/works', workQueryParams(query), query.page, options)
   }
 
   getWork(id: string, options?: RequestOptions): Promise<WorkDetail> {
@@ -238,15 +242,24 @@ export class HttpApiClient implements ApiClient {
   }
 
   searchScholars(query: ScholarQuery, options?: RequestOptions): Promise<Page<ScholarSummary>> {
-    const params = {
+    return this.searchPage('/scholars', {
       name: query.name,
       field_ids: query.fieldIds,
       institution_ids: query.institutionIds,
       page: query.page,
       page_size: query.pageSize,
-      query_context: options?.queryContext,
+    }, query.page, options)
+  }
+
+  // A refreshed or shared search URL has no cached context yet.
+  private async searchPage<T>(path: string, params: Record<string, QueryValue>, page: number, options?: RequestOptions): Promise<Page<T>> {
+    let context = options?.queryContext
+    if (this.baseUrl === B_API_BASE && page > 1 && !context) {
+      const first = await this.get<Page<T>>(`${path}${buildQuery({ ...params, page: 1 })}`, options)
+      context = first.queryContext
+      if (!context) throw new ApiError('DEPENDENCY_UNAVAILABLE')
     }
-    return this.get(`/scholars${buildQuery(params)}`, options)
+    return this.get(`${path}${buildQuery({ ...params, query_context: context })}`, options)
   }
 
   getPortal(scholarId: string, options?: RequestOptions): Promise<ScholarPortal> {

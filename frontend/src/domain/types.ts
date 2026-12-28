@@ -226,6 +226,7 @@ export interface CollabFilter {
 export interface Collaborations extends StatsMeta {
   nodes: Ref[]
   edges: CollabEdge[]
+  truncated?: boolean
 }
 
 /** 成员 7 候选状态，未冻结（collection-transitions.json v0.1）。 */

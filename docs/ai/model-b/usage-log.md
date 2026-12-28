@@ -263,3 +263,15 @@
 | 过程记录 | 首次真实冒烟即暴露过滤字段名错误（HTTP_400），经逐项探测确认字段名；OpenAlex 探测发现免费层不支持更新时间过滤，按 SPEC-M7-INGEST §5 "没有可靠时间不能伪称精确增量" 撤回其增量模式。冒烟输出目录在仓库外 `soff-data-archive\incremental-smoke-20261228\crossref\`，`approved=false`。 |
 | 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
 | 遗留问题 | OpenAlex 增量需 Member+/Partner 付费计划，当前仍为全量快照导入；Crossref `deposit-date` 窗口含重新存入的旧论文（更新语义），首次增量发布后 `updated` 计数会高于纯新增；ROR 候选表仍待人工批准写入正式清单；OBS 真实上传仍缺 AK/SK。 |
+
+## B-M9-002 B 组答辩前端联调
+
+| 项 | 内容 |
+| --- | --- |
+| 日期与模型 | 2026-12-28；Codex（GPT-5） |
+| 任务、SPEC、提示词 | 成员 9；SPEC-M9-FINAL-INTEGRATION；[B-M9-002](prompts/B-M9-002.md) |
+| 生成范围 | `frontend/src/api/http.ts` 检索分页上下文和非 JSON 错误处理，`domain/collabGraph.ts`、`domain/types.ts`、`views/CollabExploreView.vue` 明确局部图和依据截断；对应前端回归测试，同源 API 的 Nginx 配置 |
+| AI 自查与修正 | 先复现无上下文的深链接、HTML 被误当成功、合作依据计数被当成总数；修复后三项回归通过。保留已有分页和图去重测试 |
+| 测试 | `npm test`：22 个文件、243 项通过；`npm run build`：HTTP、mock 两种均通过；Edge 验证实际 B API + PostgreSQL 的检索、统计、合作关系和隔离认领流程，见[答辩记录](../../contributions/member-09/final-defense/README.md) |
+| 人工审查 | 待成员 9 本人确认；建议核对同源写入和图截断提示。不记录未经确认的人工修正或签字 |
+| 遗留问题 | 正式 HTTPS、RDS/CSS 和业务发布未在本次测试；创新仍为候选 |

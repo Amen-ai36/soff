@@ -53,7 +53,7 @@ describe('HttpApiClient', () => {
       json(200, { items: [{ id: 'W1', link_status: 'ok' }], total: 1, page: 2, page_size: 20, data_version: 'v1', updated_at: null }),
     )
     const api = new HttpApiClient({ fetchImpl: fn })
-    const page = await api.searchWorks({ ...emptyWorkQuery(), q: 'graph', types: ['paper', 'patent'], yearFrom: 2020, page: 2 })
+    const page = await api.searchWorks({ ...emptyWorkQuery(), q: 'graph', types: ['paper', 'patent'], yearFrom: 2020, page: 2 }, { queryContext: 'known-release' })
     const url = new URL(calls[0]!.url, 'http://localhost')
     expect(url.pathname).toBe('/api/v1/b/works')
     expect(url.searchParams.get('q')).toBe('graph')
@@ -67,6 +67,35 @@ describe('HttpApiClient', () => {
     expect(page).toEqual({ items: [{ id: 'W1', linkStatus: 'ok' }], total: 1, page: 2, pageSize: 20, dataVersion: 'v1', updatedAt: null })
   })
 
+  it('restores a directly opened results page using the first-page query context', async () => {
+    const { fn, calls } = fakeFetch((url) => {
+      const params = new URL(url, 'http://localhost').searchParams
+      return params.get('page') === '1'
+        ? json(200, { page: 1, query_context: 'current-release' })
+        : json(200, { page: 2, items: [{ id: 'second-result' }] })
+    })
+    const api = new HttpApiClient({ fetchImpl: fn })
+    const signal = new AbortController().signal
+    const result = await api.searchWorks({ ...emptyWorkQuery(), q: 'graph', types: ['paper'], page: 2, pageSize: 1 }, { signal })
+    expect(result.items[0]?.id).toBe('second-result')
+    expect(calls.map((call) => call.url)).toEqual([
+      '/api/v1/b/works?q=graph&type=paper&sort=relevance&page=1&page_size=1',
+      '/api/v1/b/works?q=graph&type=paper&sort=relevance&page=2&page_size=1&query_context=current-release',
+    ])
+    const scholars = { name: 'Li', fieldIds: [], institutionIds: ['I1'], page: 2, pageSize: 1 }
+    await api.searchScholars(scholars)
+    await api.searchScholars(scholars, { queryContext: 'known-release' })
+    expect(calls.slice(2).map((call) => call.url)).toEqual([
+      '/api/v1/b/scholars?name=Li&institution_ids=I1&page=1&page_size=1',
+      '/api/v1/b/scholars?name=Li&institution_ids=I1&page=2&page_size=1&query_context=current-release',
+      '/api/v1/b/scholars?name=Li&institution_ids=I1&page=2&page_size=1&query_context=known-release',
+    ])
+  })
+
+  it('treats an SPA HTML response from a missing API proxy as service failure', async () => {
+    const { fn } = fakeFetch(() => new Response('<html>App</html>', { status: 200 }))
+    expect((await failureOf(new HttpApiClient({ fetchImpl: fn }).getFacets())).kind).toBe('DEPENDENCY_UNAVAILABLE')
+  })
   it('写请求体为下划线命名，并附带 CSRF 头', async () => {
     const { fn, calls } = fakeFetch(() => json(201, { id: 'C1', scholar_id: 'A1', status: 'PENDING' }))
     const api = new HttpApiClient({ fetchImpl: fn, csrfHeaders: () => ({ 'X-CSRF-Token': 't' }) })
