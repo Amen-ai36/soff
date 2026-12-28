@@ -7,6 +7,7 @@
   进度文件只记录游标、条数和字节数，不含 API key。
 - 按整页写入，所以实际条数是 --count 向上取整到每页 200 条的倍数（count=1000000 时正好 1000000）。
 - 输出 papers.jsonl + manifest.json（含 SHA-256）。manifest 的 approved 默认 False，需人工确认许可后用 --approve。
+- 增量模式（--incremental，或提供 --since / --db）：按上一成功水位 W 与重叠天数取 [W-overlap, U]，过滤条件用 updated_date，U 写入清单 acquired_at（见 SPEC-M7-INGEST §5.2）。
 """
 import argparse
 import hashlib
@@ -19,6 +20,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from . import incremental as inc
 from .online import MAX_PAGES, classify_response
 from .sources import SourceError
 
@@ -121,8 +123,8 @@ def _get_page(fetch, cursor, sleep):
             sleep(min(wait, MAX_WAIT))
 
 
-def fetch_to_jsonl(fetch, out_dir, *, count, fingerprint, sleep=time.sleep, max_pages=MAX_PAGES):
-    """抓取并写 papers.jsonl，可续抓。返回已写入条数。"""
+def fetch_to_jsonl(fetch, out_dir, *, count, fingerprint, sleep=time.sleep, max_pages=MAX_PAGES, state_extra=None):
+    """抓取并写 papers.jsonl，可续抓。返回已写入条数。state_extra 写入新进度文件（如增量窗口 window）。"""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     path, state_path = out / "papers.jsonl", out / STATE_NAME
@@ -130,7 +132,7 @@ def fetch_to_jsonl(fetch, out_dir, *, count, fingerprint, sleep=time.sleep, max_
     if state is None:
         path.write_bytes(b"")
         state = {"version": 1, "fingerprint": fingerprint, "cursor": "*", "written": 0, "bytes": 0,
-                 "exhausted": False}
+                 "exhausted": False, **(state_extra or {})}
         _save_state(state_path, state)
     else:
         if state["fingerprint"] != fingerprint:
@@ -171,17 +173,30 @@ def fetch_to_jsonl(fetch, out_dir, *, count, fingerprint, sleep=time.sleep, max_
     return state["written"]
 
 
-def build_manifest(papers_path, *, approved, acquired_at=None):
+def incremental_params(window, api_key=None):
+    """增量窗口的固定查询参数：updated_date 覆盖新增与更新，按 UTC 日期过滤。"""
+    params = {"filter": f"type:article,has_doi:true,from_updated_date:{window['since']},"
+                        f"to_updated_date:{window['until']}",
+              "per-page": PER_PAGE, "select": SELECT, "sort": "publication_date:desc"}
+    if api_key:
+        params["api_key"] = api_key
+    return params
+
+
+def build_manifest(papers_path, *, approved, acquired_at=None, incremental=None):
     digest = hashlib.sha256(Path(papers_path).read_bytes()).hexdigest()
     acquired_at = acquired_at or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     fields = ["title", "year", "publication_date", "citation_count", "venue", "authors", "doi"]
+    source = {"id": "openalex", "type": "paper", "path": Path(papers_path).name, "format": "jsonl",
+              "sha256": digest, "url": "https://api.openalex.org/works",
+              "license_ref": "CC0-1.0 (OpenAlex data)", "is_simulated": False,
+              "approved": bool(approved), "acquired_at": acquired_at,
+              "policy": {"access": True, "collect": True, "store": True,
+                         "store_fields": fields, "display_fields": fields}}
+    if incremental is not None:
+        source["incremental"] = dict(incremental)
     return {"scope": "openalex-articles", "version": 1, "organization_aliases": {}, "domain_map": {},
-            "sources": [{"id": "openalex", "type": "paper", "path": Path(papers_path).name, "format": "jsonl",
-                         "sha256": digest, "url": "https://api.openalex.org/works",
-                         "license_ref": "CC0-1.0 (OpenAlex data)", "is_simulated": False,
-                         "approved": bool(approved), "acquired_at": acquired_at,
-                         "policy": {"access": True, "collect": True, "store": True,
-                                    "store_fields": fields, "display_fields": fields}}]}
+            "sources": [source]}
 
 
 def main(argv=None):
@@ -190,6 +205,13 @@ def main(argv=None):
     ap.add_argument("--count", type=int, default=1000000)
     ap.add_argument("--from-year", type=int, default=2015)
     ap.add_argument("--to-year", type=int, default=2023)
+    ap.add_argument("--incremental", action="store_true",
+                    help="按上一成功水位做增量抓取（SPEC-M7-INGEST §5.2）；提供 --since 或 --db 时自动开启")
+    ap.add_argument("--since", default=None, help="上一成功水位（UTC YYYY-MM-DDTHH:MM:SSZ），优先于 --db")
+    ap.add_argument("--db", default=None, help="ETL SQLite 库路径，只读读取 watermark 表作为 --since")
+    ap.add_argument("--source", default="openalex", help="读取水位时的来源 id，默认 openalex")
+    ap.add_argument("--overlap-days", type=int, default=inc.DEFAULT_OVERLAP_DAYS, help="增量重叠天数，默认 7")
+    ap.add_argument("--until", default=None, help="增量上界（UTC YYYY-MM-DDTHH:MM:SSZ），默认当前时间")
     ap.add_argument("--api-key", default=os.environ.get("OPENALEX_API_KEY"), help="OpenAlex 免费 key；翻页必需")
     ap.add_argument("--approve", action="store_true", help="人工确认许可后才使用")
     args = ap.parse_args(argv)
@@ -197,21 +219,35 @@ def main(argv=None):
         check_key(args.count, args.api_key)
     except SourceError as exc:
         ap.error(str(exc))
-    params = {"filter": f"type:article,has_doi:true,from_publication_date:{args.from_year}-01-01,"
-                        f"to_publication_date:{args.to_year}-12-31",
-              "per-page": PER_PAGE, "select": SELECT, "sort": "publication_date:desc"}
-    fingerprint = params_fingerprint(params)
-    if args.api_key:
-        params["api_key"] = args.api_key
     out = Path(args.out)
+    incremental_mode = bool(args.incremental or args.since is not None or args.db is not None)
+    window = None
     try:
-        written = fetch_to_jsonl(http_fetch_factory(params), out, count=args.count, fingerprint=fingerprint)
+        if incremental_mode:
+            window, _ = inc.resolve_window(out / STATE_NAME, since=args.since, db=args.db, source_id=args.source,
+                                           overlap_days=args.overlap_days, until=args.until)
+            params = incremental_params(window, api_key=args.api_key)
+            fingerprint = params_fingerprint(params)
+            written = fetch_to_jsonl(http_fetch_factory(params), out, count=args.count, fingerprint=fingerprint,
+                                     state_extra={"window": window})
+        else:
+            params = {"filter": f"type:article,has_doi:true,from_publication_date:{args.from_year}-01-01,"
+                                f"to_publication_date:{args.to_year}-12-31",
+                      "per-page": PER_PAGE, "select": SELECT, "sort": "publication_date:desc"}
+            fingerprint = params_fingerprint(params)
+            if args.api_key:
+                params["api_key"] = args.api_key
+            written = fetch_to_jsonl(http_fetch_factory(params), out, count=args.count, fingerprint=fingerprint)
     except SourceError as exc:
         print(f"失败 [{exc.code}]：{exc}。进度已保存，重跑同一条命令可续抓。", file=sys.stderr)
         return 1
-    manifest = build_manifest(out / "papers.jsonl", approved=args.approve)
+    manifest = build_manifest(out / "papers.jsonl", approved=args.approve,
+                              acquired_at=window["until_at"] if window else None, incremental=window)
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(json.dumps({"rows": written, "sha256": manifest["sources"][0]["sha256"], "approved": bool(args.approve)}))
+    result = {"rows": written, "sha256": manifest["sources"][0]["sha256"], "approved": bool(args.approve)}
+    if window is not None:
+        result["incremental"] = window
+    print(json.dumps(result))
     return 0
 
 

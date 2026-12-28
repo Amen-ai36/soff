@@ -47,7 +47,20 @@ RUNNING覆盖获取、处理、入库及等待索引确认等阶段，通过stag
 - **推进时机**：只在 `_publish` 发布事务内、候选快照与权威成果对账通过并切换 `active` 版本、写入 outbox 之后推进，与版本切换同一事务提交；失败或回滚时水位不变。批次提交、检查点保存、停止、退避等待、发布对账失败均不推进水位（AC07-22）。
 - **单调性**：新上界早于已记录水位时不回退；相同上界时刷新 `task_id`/`version_id`。各来源独立推进。
 - **读取**：`Scheduler.watermarks()` 返回 `{source: {watermark, task_id, version_id, updated_at}}`；`etl_b report` 输出 `watermarks`。
-- **未接入**：Crossref / OpenAlex 抓取器尚未按水位做增量过滤（`SPEC-M7-CROSSREF` §1 仍不做增量）；增量窗口与重叠窗口参数待成员 1/6 确认后接入。
+- **抓取侧接入**：2026-12-28 起 Crossref / OpenAlex 抓取器支持按水位做增量过滤，见 §5.2（成员 7 决定实现口径；重叠天数等参数可由运维调整，公共契约如需变更仍待成员 1/6 确认）。
+
+### 5.2 水位驱动的增量抓取（2026-12-28 补充，B 组实现口径）
+
+- **窗口**：`[W − overlap, U]`。`W` 为上一成功水位（ETL `watermark` 表中该来源的值，或显式 `--since`）；`U` 为本次固定上界（默认启动时刻，可用 `--until` 固定，UTC 秒级 `YYYY-MM-DDTHH:MM:SSZ`）；`overlap` 为重叠天数，默认 7 天（`--overlap-days`，可为 0）。要求 `U > W`。
+- **日期粒度**：过滤条件用 UTC 日期 `YYYY-MM-DD`（`since = (W − overlap).date`，`until = U.date`），日期粒度带来的边界重复由入库幂等（同一 `(source, source_record_id)` 更新为 updated，不产生重复成果）和重叠窗口吸收；抓取器不做删除检测，增量不替代定期全量对账。
+- **来源字段**：
+  - Crossref：`type:journal-article,from-deposited-date:<since>,until-deposited-date:<until>`；`deposited-date` 为最近一次存入/更新日期，覆盖新增与更新。
+  - OpenAlex：`type:article,has_doi:true,from_updated_date:<since>,to_updated_date:<until>`。
+- **水位读取**：抓取器 `--db <ETL sqlite 路径> [--source <来源 id>]` 以只读方式读取 `watermark` 表；或 `--since <UTC 时间>` 显式给 `W`。两者都未提供、或库中无该来源水位 → `INCREMENTAL_WATERMARK_MISSING`（先做一次全量抓取并成功发布）。`--incremental` 可显式开启增量模式，`--since`/`--db` 任一提供也视为增量模式；与 `--balanced` 互斥。
+- **续抓**：窗口在首次启动时确定并写入 `fetch_state.json` 的 `window` 字段；重跑同一命令复用该窗口（`U` 与清单 `acquired_at` 不变），不重新计算；`--since`/`--until` 与进度文件中的窗口不一致 → `FETCH_STATE_MISMATCH`。
+- **清单**：增量清单的 `sources[0].acquired_at = U`（发布成功后成为新水位），`sources[0].incremental = {mode: "incremental", watermark, since, until, until_at, overlap_days}`；`approved` 仍默认 `false`。
+- **错误码**：`INCREMENTAL_WINDOW_INVALID`（时间格式非法、`overlap-days` 非法、`U ≤ W`）、`INCREMENTAL_WATERMARK_MISSING`（无水位可读）、`FETCH_STATE_MISMATCH`（续抓窗口不一致）。
+- **共用实现**：`etl_b/incremental.py`（时间解析、水位只读、窗口计算与续抓复用）；抓取器各自的过滤参数与指纹仍由 `fetch_crossref.py` / `fetch_openalex.py` 生成。
 
 ## 6 计数和故障账目
 

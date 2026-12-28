@@ -11,7 +11,7 @@
 - 不把 Crossref 写成已批准的公共来源；清单 `approved` 默认 `false`，许可确认由成员 7 或组长人工完成（与 `fetch_openalex.py` 一致）。
 - 不处理非期刊论文类型（会议论文、预印本、书籍章节、数据集等）；只取 `type:journal-article`。
 - 不抓取摘要全文（Crossref 摘要为 JATS XML 片段，许可状态参差，不在本期字段范围）。
-- 不做增量水位；Crossref 的 `indexed`/`deposited` 时间字段本期不用于水位（见 `SPEC-M7-INGEST` §5，水位字段本身未实现）。
+- 增量水位：2026-12-28 起支持 `--incremental` 按 ETL 水位做增量抓取（`from-deposited-date`/`until-deposited-date`，默认重叠 7 天，见 `SPEC-M7-INGEST` §5.2 与本文 §5.1）；默认仍为全量抓取，`--balanced` 仍为推荐的全量模式。
 
 ## 2 为什么选 Crossref
 
@@ -70,6 +70,15 @@ Crossref `message.items[]` → B 组来源行（`pipeline._raw_record` 会补 `t
 - 空 `items` 页但 `next-cursor` 非空：按页处理（不写数据），不提前结束。
 - 完成后写 `manifest.json`：`scope="crossref-articles"`、`version=1`、`sources[0]` 含 `id="crossref"`、`type="paper"`、`path="papers.jsonl"`、`format="jsonl"`、`sha256`、`url="https://api.crossref.org/works"`、`license_ref`、`is_simulated=false`、`approved`（默认 `false`，`--approve` 置 `true`）、`acquired_at`（UTC `YYYY-MM-DDTHH:MM:SSZ`，可由 `--acquired-at` 固定以便复现）、`policy` 的 `access/collect/store` 均为 `true`，`store_fields`/`display_fields` 为 B 组白名单内的字段（`title, year, publication_date, citation_count, venue, authors, doi`）。
 - `--approve` 语义：表示人工已确认 Crossref 元数据许可（Crossref 元数据事实标准为 CC0 1.0 公共领域贡献，见 https://www.crossref.org/operations-and-sustainability/#metadata ；最终确认由成员 7 或组长负责）。**默认不批准**。
+
+### 5.1 增量抓取（2026-12-28 补充）
+
+- 触发：`--incremental`，或提供 `--since <UTC>`，或提供 `--db <ETL sqlite>`（只读读取 `watermark` 表中 `--source`，默认 `crossref` 的水位）。与 `--balanced` 互斥。
+- 窗口：`[W − overlap, U]`；`--overlap-days` 默认 7；`U` 取 `--until`，其次 `--acquired-at`，否则启动时刻。过滤条件 `type:journal-article,from-deposited-date:<since>,until-deposited-date:<until>`（UTC 日期）。
+- 清单：`acquired_at = U`（`YYYY-MM-DDTHH:MM:SSZ`），`sources[0].incremental = {mode, watermark, since, until, until_at, overlap_days}`。
+- 续抓：窗口写入 `fetch_state.json` 的 `window` 字段并在续抓时复用；`--since`/`--until` 与已存窗口不一致报 `FETCH_STATE_MISMATCH`。
+- 错误：`INCREMENTAL_WINDOW_INVALID`、`INCREMENTAL_WATERMARK_MISSING`（无水位）、`FETCH_STATE_MISMATCH`。
+- 测试：`IncrementalTests`（窗口参数、清单字段、水位库读取、续抓复用窗口、与 `--balanced` 互斥）。
 
 ## 6 许可与合规
 

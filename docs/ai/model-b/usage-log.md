@@ -229,3 +229,20 @@
 | 过程记录 | ROR API v2 单查询上限 500 页（10,000 条）、过滤字段仅国家/类型/状态，按字母分桶的 `query` 通配不可靠（返回未过滤总数）；Zenodo DNS 解析到 0.0.0.0，ror.org/download 被 Vercel 限流，raw.githubusercontent.com 在 Git Bash 中 TLS 失败；最终经 GitHub API 从公开仓库 `ror-community/ror-data` 下载 `v2.17-2026-12-14-ror-data.zip`（41,468,217 字节，SHA-256 `7811484f…`），解压得 `v2.17-2026-12-14-ror-data.json`（345,899,264 字节，SHA-256 `96bbea72…`）。归档在仓库外 `C:\Users\Helium\Desktop\soff-data-archive\ror-data-v2.17-20261214\`（含 `SHA256SUMS`），不进 git；中途的 ROR API 部分抓取文件已删除。 |
 | 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
 | 遗留问题 | 候选表**尚未人工批准**写入正式清单（`approved` 不由 AI 代填）；ROR 数据许可与署名表述需人工确认；真实 Crossref 数据无机构字段，对照表暂未在真实入库中生效。 |
+
+## B-M7-013 水位驱动的增量抓取（Crossref / OpenAlex）
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-28 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 把 ETL 成功水位接到抓取侧：按上一水位与重叠窗口做增量抓取，实现方案由 AI 决定 |
+| 对应 SPEC | SPEC-M7-INGEST 新增 §5.2（水位驱动的增量抓取）；SPEC-M7-CROSSREF 新增 §5.1（增量抓取）并更新 §1；未修改公共 API、实体与验收标准 |
+| 提示词 | [prompts/B-M7-013.md](prompts/B-M7-013.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 新增 `etl_b/incremental.py`（UTC 时间解析、`read_watermark` 只读 ETL 水位、`build_window`、`window_from_state`、`resolve_window`）；改 `etl_b/fetch_crossref.py`（`incremental_params`、`build_manifest(..., incremental=...)`、`fetch_to_jsonl(..., state_extra=...)`、CLI `--incremental`/`--since`/`--db`/`--source`/`--overlap-days`/`--until`）；改 `etl_b/fetch_openalex.py`（同款选项，过滤字段 `updated_date`）；新增 `etl_b/tests/test_incremental.py`（18 项）；改 `etl_b/tests/test_fetch_crossref.py`（`IncrementalTests` 8 项、`IncrementalLoopTests` 1 项）、`etl_b/tests/test_fetch_openalex.py`（`IncrementalTests` 6 项）；改 `etl_b/README.md`、`docs/contributions/member-07/etl-implementation-b.md` §9、本记录 |
+| 测试命令 | `python -B -m unittest discover -s etl_b/tests -t . -q` |
+| 测试结果 | 253 项全部通过（新增 33 项）。覆盖：时间格式与窗口计算（重叠天数、0 重叠、上界必须晚于水位、非法 overlap）、只读水位库（按来源读取、库不存在/无表/无该来源）、`--since` 优先于 `--db`、续抓复用进度文件窗口、`--since`/`--until` 不一致拒绝 `FETCH_STATE_MISMATCH`、窗口损坏 `FETCH_STATE_CORRUPT`；Crossref/OpenAlex 增量过滤参数、清单 `incremental` 与 `acquired_at = U`、`--db` 读水位、无水位报 `INCREMENTAL_WATERMARK_MISSING` 且不发请求、`--balanced` 互斥（退出码 2）、续抓与进度文件不含邮箱/key；闭环：发布推进水位 → 下次增量从 ETL 水位读 W 并按 `[W-overlap, U]` 构造过滤条件 → 发布再推进到 U。 |
+| 过程记录 | 先改 SPEC、先写测试并确认失败（`etl_b.incremental` 不存在、CLI 无增量参数），再实现。`fetch_to_jsonl` 新增可选 `state_extra` 用于把窗口写入进度文件；两个抓取器的 `_load_state` 原样接受额外字段，未放宽校验。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | 未连接真实 Crossref / OpenAlex API 验证 `deposited-date`/`updated_date` 过滤（离线测试只验证请求构造与流程）；抓取器不做删除检测，增量不替代定期全量对账；重叠天数默认 7 天、日期粒度过滤为成员 7 决定的候选口径，若成员 1/6 对公共契约有不同要求可调。 |

@@ -10,6 +10,7 @@
 - 按整页写入，所以实际条数是 --count 向上取整到每页 1000 条的倍数（count=1000000 时正好 1000000）。
 - 请求带 Accept-Encoding: gzip，响应按 Content-Encoding 解压；页 1000 条/页。
 - 输出 papers.jsonl + manifest.json（含 SHA-256）。manifest 的 approved 默认 False，需人工确认许可后用 --approve。
+- 增量模式（--incremental，或提供 --since / --db）：按上一成功水位 W 与重叠天数取 [W-overlap, U]，过滤条件用 deposited-date，U 写入清单 acquired_at（见 SPEC-M7-INGEST §5.2）。
 """
 import argparse
 import gzip
@@ -24,6 +25,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from . import incremental as inc
 from .online import MAX_PAGES, classify_response
 from .sources import SourceError
 
@@ -203,8 +205,8 @@ def _get_page(fetch, cursor, sleep):
             sleep(min(wait, MAX_WAIT))
 
 
-def fetch_to_jsonl(fetch, out_dir, *, count, fingerprint, sleep=time.sleep, max_pages=MAX_PAGES):
-    """抓取并写 papers.jsonl，可续抓。返回已写入条数。"""
+def fetch_to_jsonl(fetch, out_dir, *, count, fingerprint, sleep=time.sleep, max_pages=MAX_PAGES, state_extra=None):
+    """抓取并写 papers.jsonl，可续抓。返回已写入条数。state_extra 写入新进度文件（如增量窗口 window）。"""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     path, state_path = out / "papers.jsonl", out / STATE_NAME
@@ -212,7 +214,7 @@ def fetch_to_jsonl(fetch, out_dir, *, count, fingerprint, sleep=time.sleep, max_
     if state is None:
         path.write_bytes(b"")
         state = {"version": 1, "fingerprint": fingerprint, "cursor": "*", "written": 0, "bytes": 0,
-                 "exhausted": False}
+                 "exhausted": False, **(state_extra or {})}
         _save_state(state_path, state)
     else:
         if state["fingerprint"] != fingerprint:
@@ -338,16 +340,29 @@ def fetch_balanced(make_fetch, out_dir, *, plan, fingerprint, sleep=time.sleep, 
     return state["written"]
 
 
-def build_manifest(papers_path, *, approved, acquired_at=None):
+def incremental_params(window, mailto=None, rows=PER_PAGE):
+    """增量窗口的固定查询参数：deposited-date 覆盖新增与更新，按 UTC 日期过滤。"""
+    params = {"filter": f"type:journal-article,from-deposited-date:{window['since']},"
+                        f"until-deposited-date:{window['until']}",
+              "rows": rows, "select": SELECT}
+    if mailto is not None:
+        params["mailto"] = mailto
+    return params
+
+
+def build_manifest(papers_path, *, approved, acquired_at=None, incremental=None):
     digest = hashlib.sha256(Path(papers_path).read_bytes()).hexdigest()
     acquired_at = acquired_at or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    source = {"id": "crossref", "type": "paper", "path": Path(papers_path).name, "format": "jsonl",
+              "sha256": digest, "url": "https://api.crossref.org/works",
+              "license_ref": "CC0-1.0 (Crossref metadata)", "is_simulated": False,
+              "approved": bool(approved), "acquired_at": acquired_at,
+              "policy": {"access": True, "collect": True, "store": True,
+                         "store_fields": FIELDS, "display_fields": FIELDS}}
+    if incremental is not None:
+        source["incremental"] = dict(incremental)
     return {"scope": "crossref-articles", "version": 1, "organization_aliases": {}, "domain_map": {},
-            "sources": [{"id": "crossref", "type": "paper", "path": Path(papers_path).name, "format": "jsonl",
-                         "sha256": digest, "url": "https://api.crossref.org/works",
-                         "license_ref": "CC0-1.0 (Crossref metadata)", "is_simulated": False,
-                         "approved": bool(approved), "acquired_at": acquired_at,
-                         "policy": {"access": True, "collect": True, "store": True,
-                                    "store_fields": FIELDS, "display_fields": FIELDS}}]}
+            "sources": [source]}
 
 
 def main(argv=None):
@@ -358,9 +373,16 @@ def main(argv=None):
     ap.add_argument("--to-year", type=int, default=2023)
     ap.add_argument("--balanced", action="store_true",
                     help="按年份分桶抓取（各年独立游标，count 均分），年份分布均衡；与单游标模式的输出目录不能混用")
+    ap.add_argument("--incremental", action="store_true",
+                    help="按上一成功水位做增量抓取（SPEC-M7-INGEST §5.2）；提供 --since 或 --db 时自动开启")
+    ap.add_argument("--since", default=None, help="上一成功水位（UTC YYYY-MM-DDTHH:MM:SSZ），优先于 --db")
+    ap.add_argument("--db", default=None, help="ETL SQLite 库路径，只读读取 watermark 表作为 --since")
+    ap.add_argument("--source", default="crossref", help="读取水位时的来源 id，默认 crossref")
+    ap.add_argument("--overlap-days", type=int, default=inc.DEFAULT_OVERLAP_DAYS, help="增量重叠天数，默认 7")
+    ap.add_argument("--until", default=None, help="增量上界（UTC YYYY-MM-DDTHH:MM:SSZ），默认 --acquired-at 或当前时间")
     ap.add_argument("--mailto", default=os.environ.get("CROSSREF_MAILTO"), help="真实联系邮箱；也可放环境变量 CROSSREF_MAILTO")
     ap.add_argument("--interval", type=float, default=DEFAULT_INTERVAL, help="请求间隔秒数，默认 1.0（polite pool）")
-    ap.add_argument("--acquired-at", default=None, help="固定采集时间（UTC），默认当前时间")
+    ap.add_argument("--acquired-at", default=None, help="固定采集时间（UTC），默认当前时间；增量模式下作为上界")
     ap.add_argument("--approve", action="store_true", help="人工确认许可后才使用")
     args = ap.parse_args(argv)
     try:
@@ -368,8 +390,20 @@ def main(argv=None):
     except SourceError as exc:
         ap.error(str(exc))
     out = Path(args.out)
+    incremental_mode = bool(args.incremental or args.since is not None or args.db is not None)
+    if incremental_mode and args.balanced:
+        ap.error("--incremental 与 --balanced 不能同时使用")
+    window = None
     try:
-        if args.balanced:
+        if incremental_mode:
+            window, _ = inc.resolve_window(out / STATE_NAME, since=args.since, db=args.db, source_id=args.source,
+                                           overlap_days=args.overlap_days, until=args.until or args.acquired_at)
+            params = incremental_params(window, mailto=mailto)
+            fingerprint = params_fingerprint(params)
+            params["mailto"] = mailto
+            written = fetch_to_jsonl(http_fetch_factory(params, pause=args.interval), out, count=args.count,
+                                     fingerprint=fingerprint, state_extra={"window": window})
+        elif args.balanced:
             if args.to_year < args.from_year:
                 raise ValueError("from-year 不能大于 to-year")
             plan = bucket_plan(args.from_year, args.to_year, args.count)
@@ -392,9 +426,13 @@ def main(argv=None):
         return 1
     except ValueError as exc:
         ap.error(str(exc))
-    manifest = build_manifest(out / "papers.jsonl", approved=args.approve, acquired_at=args.acquired_at)
+    manifest = build_manifest(out / "papers.jsonl", approved=args.approve,
+                              acquired_at=window["until_at"] if window else args.acquired_at, incremental=window)
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(json.dumps({"rows": written, "sha256": manifest["sources"][0]["sha256"], "approved": bool(args.approve)}))
+    result = {"rows": written, "sha256": manifest["sources"][0]["sha256"], "approved": bool(args.approve)}
+    if window is not None:
+        result["incremental"] = window
+    print(json.dumps(result))
     return 0
 
 

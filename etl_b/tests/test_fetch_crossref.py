@@ -2,12 +2,15 @@
 import contextlib
 import io
 import json
+import sqlite3
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from etl_b import fetch_crossref as fc
 from etl_b.sources import SourceError, load_manifest
+from etl_b.tests.helpers import EtlTestCase
 
 JSON_HEADERS = {"Content-Type": "application/json"}
 
@@ -407,6 +410,170 @@ class ManifestTests(unittest.TestCase):
                 self.assertRaises(SystemExit) as ctx:
             fc.main(["--out", tmp, "--count", "1000", "--mailto", ""])
         self.assertEqual(ctx.exception.code, 2)
+
+
+
+class IncrementalTests(unittest.TestCase):
+    def run_main(self, args, api):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(fc, "http_fetch_factory", return_value=api), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = fc.main(args)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_incremental_params_use_deposited_date_window(self):
+        window = {"mode": "incremental", "watermark": "2026-12-20T10:00:00Z", "since": "2026-12-13",
+                  "until": "2026-12-28", "until_at": "2026-12-28T00:00:00Z", "overlap_days": 7}
+        params = fc.incremental_params(window)
+        self.assertEqual(params["filter"], "type:journal-article,from-deposited-date:2026-12-13,"
+                                           "until-deposited-date:2026-12-28")
+        self.assertEqual(params["rows"], fc.PER_PAGE)
+        self.assertNotIn("mailto", params)
+        self.assertEqual(fc.incremental_params(window, mailto="a@b.c")["mailto"], "a@b.c")
+        later = fc.incremental_params({**window, "until": "2026-12-29"})
+        self.assertNotEqual(fc.params_fingerprint(params), fc.params_fingerprint(later))
+
+    def test_build_manifest_records_incremental_window(self):
+        window = {"mode": "incremental", "watermark": "2026-12-20T10:00:00Z", "since": "2026-12-13",
+                  "until": "2026-12-28", "until_at": "2026-12-28T00:00:00Z", "overlap_days": 7}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "papers.jsonl"
+            path.write_text("", encoding="utf-8")
+            manifest = fc.build_manifest(path, approved=False, acquired_at=window["until_at"], incremental=window)
+            self.assertEqual(manifest["sources"][0]["incremental"], window)
+            self.assertEqual(manifest["sources"][0]["acquired_at"], "2026-12-28T00:00:00Z")
+            self.assertNotIn("incremental", fc.build_manifest(path, approved=False)["sources"][0])
+
+    def test_main_incremental_with_since_writes_manifest_and_window(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            code, out, err = self.run_main(
+                ["--out", str(tmp), "--count", "100", "--mailto", "a@b.c", "--incremental",
+                 "--since", "2026-12-20T10:00:00Z", "--until", "2026-12-28T00:00:00Z", "--overlap-days", "7"],
+                FakeApi(three_pages()))
+            self.assertEqual(code, 0, err)
+            window = {"mode": "incremental", "watermark": "2026-12-20T10:00:00Z", "since": "2026-12-13",
+                      "until": "2026-12-28", "until_at": "2026-12-28T00:00:00Z", "overlap_days": 7}
+            manifest = json.loads((tmp / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["sources"][0]["acquired_at"], "2026-12-28T00:00:00Z")
+            self.assertEqual(manifest["sources"][0]["incremental"], window)
+            self.assertFalse(manifest["sources"][0]["approved"])
+            self.assertEqual(load_manifest(tmp / "manifest.json").sources[0].acquired_at, "2026-12-28T00:00:00Z")
+            state = json.loads((tmp / "fetch_state.json").read_text(encoding="utf-8"))
+            self.assertEqual(state["window"], window)
+            self.assertEqual(json.loads(out)["incremental"], window)
+            self.assertEqual(len((tmp / "papers.jsonl").read_text(encoding="utf-8").splitlines()), 6)
+
+    def test_main_incremental_reads_watermark_from_etl_db(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            db = tmp / "etl.sqlite3"
+            conn = sqlite3.connect(db)
+            conn.execute("CREATE TABLE watermark (source TEXT PRIMARY KEY, watermark TEXT NOT NULL,"
+                         " task_id TEXT NOT NULL, version_id INTEGER, updated_at REAL NOT NULL)")
+            conn.execute("INSERT INTO watermark VALUES ('crossref','2026-12-20T10:00:00Z','T1',1,1.0)")
+            conn.commit()
+            conn.close()
+            out = tmp / "out"
+            code, _, err = self.run_main(
+                ["--out", str(out), "--count", "100", "--mailto", "a@b.c", "--db", str(db),
+                 "--until", "2026-12-28T00:00:00Z", "--overlap-days", "3"], FakeApi(three_pages()))
+            self.assertEqual(code, 0, err)
+            manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["sources"][0]["incremental"]["watermark"], "2026-12-20T10:00:00Z")
+            self.assertEqual(manifest["sources"][0]["incremental"]["since"], "2026-12-17")
+            self.assertEqual(manifest["sources"][0]["acquired_at"], "2026-12-28T00:00:00Z")
+
+    def test_main_incremental_without_watermark_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            db = tmp / "etl.sqlite3"
+            conn = sqlite3.connect(db)
+            conn.execute("CREATE TABLE watermark (source TEXT PRIMARY KEY, watermark TEXT NOT NULL,"
+                         " task_id TEXT NOT NULL, version_id INTEGER, updated_at REAL NOT NULL)")
+            conn.commit()
+            conn.close()
+            api = FakeApi(three_pages())
+            code, _, err = self.run_main(["--out", str(tmp / "out"), "--count", "100", "--mailto", "a@b.c",
+                                          "--db", str(db), "--until", "2026-12-28T00:00:00Z"], api)
+            self.assertEqual(code, 1)
+            self.assertIn("INCREMENTAL_WATERMARK_MISSING", err)
+            self.assertEqual(api.calls, [])
+
+    def test_incremental_and_balanced_are_mutually_exclusive(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(io.StringIO()), \
+                self.assertRaises(SystemExit) as ctx:
+            fc.main(["--out", tmp, "--mailto", "a@b.c", "--balanced", "--incremental",
+                     "--since", "2026-12-20T10:00:00Z"])
+        self.assertEqual(ctx.exception.code, 2)
+
+    def test_incremental_resume_reuses_window_and_refuses_changed_window(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            base = ["--out", str(tmp), "--mailto", "a@b.c", "--incremental",
+                    "--since", "2026-12-20T10:00:00Z", "--until", "2026-12-28T00:00:00Z"]
+            code, _, err = self.run_main(base + ["--count", "2"], FakeApi(three_pages()))
+            self.assertEqual(code, 0, err)
+            self.assertEqual(len((tmp / "papers.jsonl").read_text(encoding="utf-8").splitlines()), 2)
+            # 续抓：同窗口、更大 count，从游标 c1 继续，窗口与 acquired_at 不变
+            code, _, err = self.run_main(base + ["--count", "100"], FakeApi(three_pages()))
+            self.assertEqual(code, 0, err)
+            self.assertEqual(len((tmp / "papers.jsonl").read_text(encoding="utf-8").splitlines()), 6)
+            manifest = json.loads((tmp / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["sources"][0]["acquired_at"], "2026-12-28T00:00:00Z")
+            # 不同 --until 续抓同一目录被拒绝，且不发请求
+            api = FakeApi(three_pages())
+            code, _, err = self.run_main(["--out", str(tmp), "--mailto", "a@b.c", "--incremental",
+                                          "--since", "2026-12-20T10:00:00Z", "--until", "2026-12-29T00:00:00Z",
+                                          "--count", "100"], api)
+            self.assertEqual(code, 1)
+            self.assertIn("FETCH_STATE_MISMATCH", err)
+            self.assertEqual(api.calls, [])
+
+    def test_progress_file_never_contains_the_mailto_in_incremental_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            code, _, err = self.run_main(["--out", str(tmp), "--count", "100", "--mailto", "secret@example.com",
+                                          "--incremental", "--since", "2026-12-20T10:00:00Z",
+                                          "--until", "2026-12-28T00:00:00Z"], FakeApi(three_pages()))
+            self.assertEqual(code, 0, err)
+            for p in tmp.iterdir():
+                self.assertNotIn(b"secret@example.com", p.read_bytes())
+
+
+
+class IncrementalLoopTests(EtlTestCase):
+    """水位驱动增量抓取闭环：发布推进水位 -> 下一次增量从 ETL 水位读取 -> 发布再推进。"""
+
+    def fetch_run(self, out, args, api, captured=None):
+        def factory(params, pause=0):
+            if captured is not None:
+                captured.append(dict(params))
+            return api
+        with mock.patch.object(fc, "http_fetch_factory", side_effect=factory), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            code = fc.main(["--out", str(out), "--mailto", "a@b.c"] + args)
+        self.assertEqual(code, 0)
+
+    def test_published_watermark_drives_next_incremental_fetch(self):
+        out1, out2 = self.dir / "run1", self.dir / "run2"
+        self.fetch_run(out1, ["--count", "100", "--incremental", "--since", "2026-12-01T00:00:00Z",
+                              "--until", "2026-12-20T00:00:00Z", "--approve"],
+                       FakeApi({"*": page([work(1), work(2)], None)}))
+        _, result = self.run_all(out1 / "manifest.json", key="k1")
+        self.assertEqual(result, "SUCCEEDED")
+        self.assertEqual(self.sched.watermarks()["crossref"]["watermark"], "2026-12-20T00:00:00Z")
+        captured = []
+        self.fetch_run(out2, ["--count", "100", "--db", self.db, "--until", "2026-12-28T00:00:00Z",
+                              "--overlap-days", "3", "--approve"],
+                       FakeApi({"*": page([work(3)], None)}), captured)
+        self.assertEqual(captured[0]["filter"], "type:journal-article,from-deposited-date:2026-12-17,"
+                                                "until-deposited-date:2026-12-28")
+        manifest = json.loads((out2 / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["sources"][0]["incremental"]["watermark"], "2026-12-20T00:00:00Z")
+        _, result = self.run_all(out2 / "manifest.json", key="k2")
+        self.assertEqual(result, "SUCCEEDED")
+        self.assertEqual(self.sched.watermarks()["crossref"]["watermark"], "2026-12-28T00:00:00Z")
 
 
 if __name__ == "__main__":
