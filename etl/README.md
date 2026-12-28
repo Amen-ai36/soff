@@ -1,5 +1,7 @@
 # A 组数据采集与 ETL 本地实现
 
+[最终答辩数据链路实测及恢复步骤](../docs/contributions/member-02/deployment/cloud-defense.md)
+
 [百万真实论文验收、复现与本地演示](../docs/contributions/member-02/deployment/real-million.md)
 
 [A 组云部署与联调记录](../docs/contributions/member-02/deployment/README.md) · [开发环境变量示例](development-a.env.example)

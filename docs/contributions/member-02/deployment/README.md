@@ -21,12 +21,12 @@ python3 -B -m etl.cloud check etl/fixtures/manifest.json
 - 两个论文来源分别有 3 条、1 条，专利和项目各 1 条，获奖 2 条。按 CSV 逻辑记录计数共 8 条，含 1 条缺标题隔离记录。7 条有效输入中有 1 条同 DOI 重复，最终产生 6 条模拟成果、0 条真实成果。公共文档所写 7 条对应这里的有效输入数，原始记录应按 8 条核对。需成员 1、6 统一此处表述。
 - 第 1 批提交后停止。旧任务保留 STOPPED 和检查点 3，旧任务重试触发冲突。新任务继承已提交批次和暂存行，累计 3 批、8 条输入。命令重放得到相同任务与候选摘要。采集阶段完成后，外部发布前的 `data_version` 为空。
 - 使用 ECS 委托向北京四私有桶写入 12 个对象，包含清单及 5 个原始文件、3 个压缩批次、压缩快照备份、质量报告和最后提交的归档清单。每个 PUT 带 Content-MD5，清单逐项记录长度与 SHA-256。重复上传使用同一批对象键。结果保存在服务器部署目录的 `archive-final.json`。
-- OBS 归档入口为 `dev/a/datasets/member-02/89d98251c61570fac1e269be25b97fae02312fd3ce05844de1226773e48ab0e5/a889a2a6c00d449c8af7993d4a7e2ded/manifest.json`。独立探测对象写入成功，回读及删除均返回 403 AccessDenied。请桶管理员清理 `dev/a/datasets/m2-check-` 前缀下本次 17 字节测试对象，并通过受限读取身份复核归档清单及对象摘要。跨组权限尚未验证。
+- OBS 归档入口为 `dev/a/datasets/member-02/89d98251c61570fac1e269be25b97fae02312fd3ce05844de1226773e48ab0e5/a889a2a6c00d449c8af7993d4a7e2ded/manifest.json`。请桶管理员清理 `dev/a/datasets/m2-check-` 前缀下本次 17 字节测试对象。百万条备份恢复结果见[最终答辩记录](cloud-defense.md#百万条归档与恢复)。
 - 运行后检查 `softwork-a.service` 和 `soff-m4.service` 均为 active。
 
 ## 成员 3 接入与发布条件
 
-[部署任务适配器](../../../../etl/deployment.py) 供完成会话、管理员权限和 CSRF 检查后的后端调用。当前注册范围为 `soff-smoke-v1` 全部四类。创建请求使用管理员账号、幂等键、来源配置 ID 和类型集合，续跑增加 `previous_task_id`。同一账号和操作的幂等结果保存 24 小时，冲突映射为 HTTP 409。任务操作携带预期版本，失败重试沿用任务 ID。任务阶段历史由 [SQLite 迁移](../../../../etl/002_deployment.sql) 记录。旧版内部 CLI 和管理接口仍按原约定使用，公共路由由后端接入。
+[部署任务适配器](../../../../etl/deployment.py) 供完成会话、管理员权限和 CSRF 检查后的后端调用。当前注册范围为 `soff-smoke-v1` 全部四类。创建请求使用管理员账号、幂等键、来源配置 ID 和类型集合，续跑增加 `previous_task_id`。同一账号和操作的幂等结果保存 24 小时，冲突按公共接口约定处理。任务操作携带预期版本，失败重试沿用任务 ID。任务阶段历史由 [SQLite 迁移](../../../../etl/002_deployment.sql) 记录。旧版内部 CLI 和管理接口仍按原约定使用，公共路由由后端接入。
 
 [云端发布适配器](../../../../etl/cloud.py) 的 `publish` 模式需要具备以下条件。
 

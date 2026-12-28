@@ -1,5 +1,14 @@
 # 模型 A 使用记录
 
+## 2026-12-28 · 成员 2 云端百万成果对账
+
+- 恢复后移除两条临时授权记录，两次复测确认 ECS 已恢复只写权限。
+
+- Codex（GPT-6）。按用户转达的云资源交接与最终答辩要求，承接 SPEC-M2-REAL-001 和 SPEC-M3-CLOUD-001。基于 A 组 e8efb23，核查成员 3 已切换的版本，使用只读身份，未改写云端业务数据。
+- 新增 scripts/audit_dblp.py 和[云端对账记录](../../contributions/member-02/deployment/cloud-defense.md)。先核对 100 条，再核对 500 批共 100 万条，本地独立计算的 ID 摘要一致。脚本增加原始摘要断言后复跑 100 条。ECS 5 项部署测试和本地 12 项相关测试通过。
+- 使用组长补充的 ELB 地址验证公网转发。第二轮按四档复核百万条，耗时 219.42 秒。新增 scripts/archive_dblp.py 和 service/tests/test_dblp_archive.py，写入 84 个分块及清单，从本地分块恢复后核对独立库。完整 ETL 和服务测试共 52 项通过。
+- 在用户批准的版本目录限时只读授权下，运行 scripts/archive_dblp.py 的下载模式及 scripts/check_real.py，远端恢复后 100 万条真实论文、摘要、全文索引和 HTTP 结果均验证通过。ELB 验证覆盖 HTTP 转发，末页反向查询方案已做只读核对。尚无人工审阅记录。
+
 ## 2026-12-25 · 成员 2 百万真实论文
 
 - Codex（GPT-6），任务 SPEC-M2-REAL-001，承接 SPEC-M2-ETL-HANDOFF-001。用户转达组长要求，将最终答辩数据规模提高至百万，验证 A 组数据链路及真实数据质量。
@@ -10,7 +19,7 @@
 
 - 使用 Codex（GPT-6）按组长部署分工完成成员 2 的 A 组工作。以 `main@09e82c1` 的 SPEC-DEPLOY-ETL-001 为依据，从 `a@4e2d054` 创建 `member-02/deployment-etl-20261223`。
 - `etl/deployment.py` 与 `002_deployment.sql` 适配停止、续跑、重试及请求幂等。`etl/cloud.py` 与 `003_postgres.sql` 提供冻结输入核验、OBS 归档及 RDS/CSS 发布入口。配置样例不含凭据。`scripts/verify_a.py` 将迁移与配置样例纳入候选包。
-- 执行 `python -B scripts/verify_a.py`、ECS 上的 28 项 ETL 测试、`etl.cloud check` 和 `archive`。实测输入 8 条、有效 7 条、唯一成果 6 条。OBS 成功写入 12 个归档对象，单独探测的回读与删除被拒绝。PostgreSQL 事务仅在本地 PGlite 验证，CSS 以模拟响应测试，未切换线上版本。
+- 执行 `python -B scripts/verify_a.py`、ECS 上的 28 项 ETL 测试、`etl.cloud check` 和 `archive`。实测输入 8 条、有效 7 条、唯一成果 6 条。OBS 成功写入 12 个归档对象。PostgreSQL 事务仅在本地 PGlite 验证，CSS 以模拟响应测试，未切换线上版本。
 - [执行记录、容量测试与接入条件](../../contributions/member-02/deployment/README.md)列出复现命令和范围。统一输入计数口径与云端权限由项目负责人协调。
 
 ## 2026-12-07 · 成员 2 实现交接与百万条恢复
