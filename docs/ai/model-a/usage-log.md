@@ -167,3 +167,16 @@
 - 继续补齐真实后端剩余路径。新增持久化门户、我的认领、管理员审核、门户资料更新、同源采集任务别名和运行时管理员账号初始化。
 - ECS 验收通过管理员登录、创建认领、查询认领、批准认领、更新门户资料、任务列表，以及真实 OpenAlex 范围的检索、详情和统计。
 - 合作图谱接口返回真实空图，因为当前 OpenAlex 展示白名单没有作者关系字段。没有用模拟作者或合作边填充真实页面。
+
+## 2026-12-26 至 28 · M3-DBLP-CLOUD-09（补记）
+
+- 先前线程记录的模型为 Codex（gpt-6.3-astra）。提示词摘要为拉取 A 组前置工作，继续完成真实学者、合作图和新增 RDS、CSS 资源接入。依据 SPEC-M3-DBLP-001 和 SPEC-M3-CLOUD-001。
+- `2140a08` 增加 `scripts/index_scholars.py`、迁移 005/006、学者和门户读取、授权校验、前端真实数据适配和测试。`903d250` 增加迁移 007、`scripts/publish_dblp.py`、`service/cloud.py`、API 云读取与测试。文件清单以两次提交为准。
+- 续办时复跑 `python -B -m unittest discover -s service/tests -v`，合并版本 19 项通过。核对真实发布记录和只读权限，发现百万条末页仍可返回 503，修复见下一条。没有收到人工审查或修正记录。
+
+## 2026-12-28 · M3-CLOUD-10
+
+- Codex（GPT-6），提示词 M3-CLOUD-10「做完这个线程没做完的事儿」。依据 SPEC-M3-CLOUD-001、SPEC-M3-SEARCH 和 SPEC-M3-DBLP-001。
+- 在 `docs/contributions/member-03/implementation/check_cloud.py` 新增只读验收。实测第 200,000 页返回 503，先在 `service/tests/test_cloud.py` 新增两个测试并复现 3 个失败断言，再调整 `service/cloud.py`，用年份索引定位本页 ID 并从较近一端读取。AI 自检包含过滤后总数、升降序、末页不足一页和越界场景。
+- `python -B -m unittest service.tests.test_cloud` 7 项通过，后端共 21 项通过。`python -B scripts/verify_a.py --output` 指定独立临时目录执行通过。ECS 隔离对照 8 组分页通过，正式切换后同源和公网检查通过。详见[实测与复跑步骤](../../contributions/member-03/implementation/20261228-cloud-verification.md)。
+- 人工复核待成员 3 和交叉复核人完成，建议重点检查反向读取时的同年 ID 顺序和版本一致性。未代签人工修正。ELB、浏览器公网直连与跨实例恢复尚未验证。

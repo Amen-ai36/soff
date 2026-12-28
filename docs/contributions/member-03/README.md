@@ -14,14 +14,14 @@
 
 ## 统一核验结果
 
-真实后端部署和公开来源导入证据见[真实后端联调证据](implementation/real-backend-integration-evidence.md)。
+2026-12-28，A 组已上线 100 万条 DBLP 论文的 RDS/CSS 读取服务。见[正式版本、分页修复和回退实测](implementation/20261228-cloud-verification.md)、[首次切换](implementation/20261227-cloud-cutover.md)和[早期 OpenAlex 样本联调](implementation/real-backend-integration-evidence.md)。
 
 2026-11-17 复核本入口时：需求建模活动图脚本可执行；需求分析静态校验通过（16条需求、24项验收、5张SVG图）；构件设计静态与 SQLite 设计试验通过（25个试验、18个候选API操作、12项固定Git来源）。详细数字以各阶段报告为准。
 
 ## 仍需他人完成的事项
 
 - 成员 3 本人、成员 8 交叉复核，以及成员 1/6 对公共契约、字段、状态和范围的共同确认。
-- 成员 5/10 的真实 HTTP、数据库并发、ES、部署、百万规模和性能验证。
+- 成员 4/9 核对 ELB 与 HTTPS，成员 5/10 组织同环境并发、性能及跨实例恢复验证。
 - CodeArts 原生图工程、统一 PPT 汇编和课程平台提交。
 
 这些是协作审批或系统实现事项，不把已有个人文档标成未完成；本入口也不代签或虚构运行结果。

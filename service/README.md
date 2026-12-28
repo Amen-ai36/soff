@@ -1,6 +1,6 @@
 # A组成员三后端候选
 
-这是基于 `etl` SQLite 发布快照的标准库后端候选，覆盖成员三职责中的公开检索、分页排序、基础统计、会话认证、认领申请和管理员审核。
+本地默认读取 `etl` SQLite 发布快照。A 组 ECS 已开启 `SOFF_DBLP_CLOUD=1`，在 `scope=dblp-real&simulated=false` 下通过 CSS 检索、RDS 回查详情和统计。学者及合作关系仍使用同批次的独立索引。配置、驱动、服务 CA 和只读身份由部署环境提供。见[云端验收和回退记录](../docs/contributions/member-03/implementation/20261228-cloud-verification.md)。
 
 验证：
 
@@ -8,7 +8,7 @@
 python -m unittest discover -s service/tests -v
 ```
 
-启动：`python -m service.api --db <etl数据库路径> --port 8080`。接口路径、字段和错误语义仍按公共契约评审；本实现不宣称已完成真实 ES、生产数据库并发或百万数据验收。
+本地启动可用 `python -m service.api --db <etl数据库路径> --port 8080`。该命令只启动本地快照模式。云端百万条只读查询已实测，生产并发与全量公共契约仍需联合验收。
 
 当前候选还提供 `GET /api/v1/works/{work_id}?simulated=true` 读取当前已发布快照中的单项成果，以及 `POST /api/v1/sessions/logout` 撤销 Bearer 会话。详情读取沿用公开投影字段，找不到成果返回 404。
 
