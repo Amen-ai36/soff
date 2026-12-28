@@ -10,7 +10,7 @@
 - 按整页写入，所以实际条数是 --count 向上取整到每页 1000 条的倍数（count=1000000 时正好 1000000）。
 - 请求带 Accept-Encoding: gzip，响应按 Content-Encoding 解压；页 1000 条/页。
 - 输出 papers.jsonl + manifest.json（含 SHA-256）。manifest 的 approved 默认 False，需人工确认许可后用 --approve。
-- 增量模式（--incremental，或提供 --since / --db）：按上一成功水位 W 与重叠天数取 [W-overlap, U]，过滤条件用 deposited-date，U 写入清单 acquired_at（见 SPEC-M7-INGEST §5.2）。
+- 增量模式（--incremental，或提供 --since / --db）：按上一成功水位 W 与重叠天数取 [W-overlap, U]，过滤条件用 deposit-date，U 写入清单 acquired_at（见 SPEC-M7-INGEST §5.2）。
 """
 import argparse
 import gzip
@@ -341,9 +341,12 @@ def fetch_balanced(make_fetch, out_dir, *, plan, fingerprint, sleep=time.sleep, 
 
 
 def incremental_params(window, mailto=None, rows=PER_PAGE):
-    """增量窗口的固定查询参数：deposited-date 覆盖新增与更新，按 UTC 日期过滤。"""
-    params = {"filter": f"type:journal-article,from-deposited-date:{window['since']},"
-                        f"until-deposited-date:{window['until']}",
+    """增量窗口的固定查询参数：deposit-date（最近一次存入/更新日期）覆盖新增与更新，按 UTC 日期过滤。
+
+    2026-12-28 实测：Crossref 没有 from-deposited-date 过滤字段，正确字段是 from-deposit-date/until-deposit-date。
+    """
+    params = {"filter": f"type:journal-article,from-deposit-date:{window['since']},"
+                        f"until-deposit-date:{window['until']}",
               "rows": rows, "select": SELECT}
     if mailto is not None:
         params["mailto"] = mailto

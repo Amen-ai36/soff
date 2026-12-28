@@ -11,7 +11,7 @@
 - 不把 Crossref 写成已批准的公共来源；清单 `approved` 默认 `false`，许可确认由成员 7 或组长人工完成（与 `fetch_openalex.py` 一致）。
 - 不处理非期刊论文类型（会议论文、预印本、书籍章节、数据集等）；只取 `type:journal-article`。
 - 不抓取摘要全文（Crossref 摘要为 JATS XML 片段，许可状态参差，不在本期字段范围）。
-- 增量水位：2026-12-28 起支持 `--incremental` 按 ETL 水位做增量抓取（`from-deposited-date`/`until-deposited-date`，默认重叠 7 天，见 `SPEC-M7-INGEST` §5.2 与本文 §5.1）；默认仍为全量抓取，`--balanced` 仍为推荐的全量模式。
+- 增量水位：2026-12-28 起支持 `--incremental` 按 ETL 水位做增量抓取（`from-deposit-date`/`until-deposit-date`，默认重叠 7 天，见 `SPEC-M7-INGEST` §5.2 与本文 §5.1）；默认仍为全量抓取，`--balanced` 仍为推荐的全量模式。
 
 ## 2 为什么选 Crossref
 
@@ -74,7 +74,9 @@ Crossref `message.items[]` → B 组来源行（`pipeline._raw_record` 会补 `t
 ### 5.1 增量抓取（2026-12-28 补充）
 
 - 触发：`--incremental`，或提供 `--since <UTC>`，或提供 `--db <ETL sqlite>`（只读读取 `watermark` 表中 `--source`，默认 `crossref` 的水位）。与 `--balanced` 互斥。
-- 窗口：`[W − overlap, U]`；`--overlap-days` 默认 7；`U` 取 `--until`，其次 `--acquired-at`，否则启动时刻。过滤条件 `type:journal-article,from-deposited-date:<since>,until-deposited-date:<until>`（UTC 日期）。
+- 窗口：`[W − overlap, U]`；`--overlap-days` 默认 7；`U` 取 `--until`，其次 `--acquired-at`，否则启动时刻。过滤条件 `type:journal-article,from-deposit-date:<since>,until-deposit-date:<until>`（UTC 日期）。
+- 2026-12-28 实测：`from-deposited-date` 返回 400 `filter-not-available`；`from-deposit-date`/`until-deposit-date` 有效（2026-12-20～28 共 609,536 条）；`from-created-date`（194,566 条）只含新 DOI，不含更新，故不用；`from-index-date` 8 天约 349 万条，量过大。
+- 实测冒烟：`--incremental --since 2026-12-20T00:00:00Z --until 2026-12-28T00:00:00Z --count 1000` 返回 1000 行，清单与进度文件窗口字段正确，文件中无邮箱。
 - 清单：`acquired_at = U`（`YYYY-MM-DDTHH:MM:SSZ`），`sources[0].incremental = {mode, watermark, since, until, until_at, overlap_days}`。
 - 续抓：窗口写入 `fetch_state.json` 的 `window` 字段并在续抓时复用；`--since`/`--until` 与已存窗口不一致报 `FETCH_STATE_MISMATCH`。
 - 错误：`INCREMENTAL_WINDOW_INVALID`、`INCREMENTAL_WATERMARK_MISSING`（无水位）、`FETCH_STATE_MISMATCH`。

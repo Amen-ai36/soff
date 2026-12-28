@@ -46,7 +46,20 @@
 
 候选表由 `python -B -m etl_b.aliases --ror <json> --out <out>` 生成：记录 153,858 条 → 227,251 个名称比较键，丢弃歧义键 1,703 个、非活跃记录 3,955 条；值为 `https://ror.org/...`。抽查 "harvard university"→`03vek6s52`、"tsinghua university"→`03cve4549`、"peking university"→`02v51f717`、"university of oxford"→`052gg0110`、"massachusetts institute of technology"→`042nb2s44`、"stanford university"→`00f54p054`。候选表**尚未人工批准**写入正式清单（`approved` 不由 AI 代填）。
 
-## 4. 复现命令
+## 4. 增量抓取真实冒烟（2026-12-28，Crossref）
+
+- 位置：`C:\Users\Helium\Desktop\soff-data-archive\incremental-smoke-20261228\crossref\`（不进 git 仓库）
+- 命令：`fetch_crossref --incremental --since 2026-12-20T00:00:00Z --until 2026-12-28T00:00:00Z --count 1000`（过滤字段 `from-deposit-date`/`until-deposit-date`）
+
+| 文件 | 字节 | SHA-256 |
+| --- | ---: | --- |
+| `papers.jsonl` | 423,159 | `aa4061ddb6dd37c9f9d04217f6984b9666f99bf367b732949dbd4e83a727c33b` |
+| `manifest.json` | 1,107 | `c13f1cf28b5fe64eaf5ad7fa5a1511038ed7881ae1041a96eda111beba9d5668` |
+| `fetch_state.json` | 386 | `0c75a3b54c3121c06723cd09443e256fedcdd5ef50eb5c7d681fe2455cda6303` |
+
+结果：1000 行，`approved=false`，`acquired_at=2026-12-28T00:00:00Z`，`incremental={watermark: 2026-12-20T00:00:00Z, since: 2026-12-13, until: 2026-12-28, until_at: 2026-12-28T00:00:00Z, overlap_days: 7}`；首条为 1998 年论文（`deposit-date` 覆盖重新存入/更新的旧记录）。文件中无邮箱。
+
+## 5. 复现命令
 
 ```bash
 export CROSSREF_MAILTO=<真实联系邮箱>

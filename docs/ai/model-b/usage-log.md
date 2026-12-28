@@ -246,3 +246,20 @@
 | 过程记录 | 先改 SPEC、先写测试并确认失败（`etl_b.incremental` 不存在、CLI 无增量参数），再实现。`fetch_to_jsonl` 新增可选 `state_extra` 用于把窗口写入进度文件；两个抓取器的 `_load_state` 原样接受额外字段，未放宽校验。 |
 | 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
 | 遗留问题 | 未连接真实 Crossref / OpenAlex API 验证 `deposited-date`/`updated_date` 过滤（离线测试只验证请求构造与流程）；抓取器不做删除检测，增量不替代定期全量对账；重叠天数默认 7 天、日期粒度过滤为成员 7 决定的候选口径，若成员 1/6 对公共契约有不同要求可调。 |
+
+## B-M7-014 增量抓取真实 API 探测修正（Crossref deposit-date、OpenAlex 免费层限制）与 ROR 真实表管线验证
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-28 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 用真实 API 验证 B-M7-013 的增量过滤并修正；验证 ROR v2.17 真实候选表在管线中的机构解析 |
+| 对应 SPEC | SPEC-M7-INGEST §5.2（修正过滤字段、记录 OpenAlex 限制与实测）；SPEC-M7-CROSSREF §5.1（实测结论）；SPEC-M7-RESOLVE §5.1（真实表验证）；未修改公共 API、实体与验收标准 |
+| 提示词 | [prompts/B-M7-014.md](prompts/B-M7-014.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 改 `etl_b/fetch_crossref.py`（`incremental_params` 过滤字段 `from-deposited-date` → `from-deposit-date`）；改 `etl_b/fetch_openalex.py`（撤回 B-M7-013 加入的增量模式：`incremental_params`、CLI 参数、`state_extra`、`incremental` 清单字段）；改 `etl_b/tests/test_fetch_crossref.py`（过滤字段断言）、`etl_b/tests/test_fetch_openalex.py`（删除 `IncrementalTests` 6 项）；改 `etl_b/README.md`、`docs/contributions/member-07/etl-implementation-b.md` §9、`docs/contributions/member-07/data-archive.md` §4、`SPEC-M7-INGEST.md`、`SPEC-M7-CROSSREF.md`、`SPEC-M7-RESOLVE.md`、本记录 |
+| 测试命令 | `python -B -m unittest discover -s etl_b/tests -t . -q`；真实冒烟 `fetch_crossref --incremental --since 2026-12-20T00:00:00Z --until 2026-12-28T00:00:00Z --count 1000`（`CROSSREF_MAILTO` 取本机 git 邮箱，仅环境变量传入，不写入文件）；ROR 管线验证脚本（临时目录） |
+| 测试结果 | 247 项全部通过（253 − 6 项 OpenAlex 增量测试）。真实探测：Crossref `from-deposited-date`/`until-deposited-date` 返回 400 `filter-not-available`；`from-deposit-date`/`until-deposit-date` 有效（2026-12-20～28 共 609,536 条）；`from-created-date` 194,566 条（仅新 DOI）；`from-index-date` 3,487,804 条（量过大）；OpenAlex 免费层对 `from_updated_date`/`from_created_date` 返回 403 `Plan upgrade required`。Crossref 真实增量冒烟返回 1000 行（`papers.jsonl` SHA-256 `aa4061dd…`），清单 `acquired_at=2026-12-28T00:00:00Z`、`incremental` 与进度文件 `window` 正确，文件中无邮箱；归档见 `data-archive.md` §4。ROR 真实候选表（227,251 键）作为清单 `organization_aliases` 跑管线：Harvard University→`https://ror.org/03vek6s52`、Tsinghua University→`https://ror.org/03cve4549`、University of Oxford→`https://ror.org/052gg0110`，未知机构 `resolved=false`。 |
+| 过程记录 | 首次真实冒烟即暴露过滤字段名错误（HTTP_400），经逐项探测确认字段名；OpenAlex 探测发现免费层不支持更新时间过滤，按 SPEC-M7-INGEST §5 "没有可靠时间不能伪称精确增量" 撤回其增量模式。冒烟输出目录在仓库外 `soff-data-archive\incremental-smoke-20261228\crossref\`，`approved=false`。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | OpenAlex 增量需 Member+/Partner 付费计划，当前仍为全量快照导入；Crossref `deposit-date` 窗口含重新存入的旧论文（更新语义），首次增量发布后 `updated` 计数会高于纯新增；ROR 候选表仍待人工批准写入正式清单；OBS 真实上传仍缺 AK/SK。 |

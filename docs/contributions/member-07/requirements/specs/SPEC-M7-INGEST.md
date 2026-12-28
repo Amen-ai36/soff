@@ -54,13 +54,14 @@ RUNNING覆盖获取、处理、入库及等待索引确认等阶段，通过stag
 - **窗口**：`[W − overlap, U]`。`W` 为上一成功水位（ETL `watermark` 表中该来源的值，或显式 `--since`）；`U` 为本次固定上界（默认启动时刻，可用 `--until` 固定，UTC 秒级 `YYYY-MM-DDTHH:MM:SSZ`）；`overlap` 为重叠天数，默认 7 天（`--overlap-days`，可为 0）。要求 `U > W`。
 - **日期粒度**：过滤条件用 UTC 日期 `YYYY-MM-DD`（`since = (W − overlap).date`，`until = U.date`），日期粒度带来的边界重复由入库幂等（同一 `(source, source_record_id)` 更新为 updated，不产生重复成果）和重叠窗口吸收；抓取器不做删除检测，增量不替代定期全量对账。
 - **来源字段**：
-  - Crossref：`type:journal-article,from-deposited-date:<since>,until-deposited-date:<until>`；`deposited-date` 为最近一次存入/更新日期，覆盖新增与更新。
-  - OpenAlex：`type:article,has_doi:true,from_updated_date:<since>,to_updated_date:<until>`。
+  - Crossref：`type:journal-article,from-deposit-date:<since>,until-deposit-date:<until>`（2026-12-28 实测：`from-deposited-date` 不是有效过滤字段，正确字段为 `from-deposit-date`/`until-deposit-date`；`deposit-date` 为最近一次存入/更新日期，覆盖新增与更新；8 天窗口 `type:journal-article` 约 61 万条，7 天重叠约 53 万条，仍在 100 万条预算内）。
+  - OpenAlex：**不做增量**。2026-12-28 实测免费层对 `from_updated_date`/`from_created_date` 过滤返回 403 `Plan upgrade required`（daily sync 属 Member+/Partner 计划）；按 §5 "没有可靠时间不能伪称精确增量"，OpenAlex 仍为全量快照导入。
 - **水位读取**：抓取器 `--db <ETL sqlite 路径> [--source <来源 id>]` 以只读方式读取 `watermark` 表；或 `--since <UTC 时间>` 显式给 `W`。两者都未提供、或库中无该来源水位 → `INCREMENTAL_WATERMARK_MISSING`（先做一次全量抓取并成功发布）。`--incremental` 可显式开启增量模式，`--since`/`--db` 任一提供也视为增量模式；与 `--balanced` 互斥。
 - **续抓**：窗口在首次启动时确定并写入 `fetch_state.json` 的 `window` 字段；重跑同一命令复用该窗口（`U` 与清单 `acquired_at` 不变），不重新计算；`--since`/`--until` 与进度文件中的窗口不一致 → `FETCH_STATE_MISMATCH`。
 - **清单**：增量清单的 `sources[0].acquired_at = U`（发布成功后成为新水位），`sources[0].incremental = {mode: "incremental", watermark, since, until, until_at, overlap_days}`；`approved` 仍默认 `false`。
 - **错误码**：`INCREMENTAL_WINDOW_INVALID`（时间格式非法、`overlap-days` 非法、`U ≤ W`）、`INCREMENTAL_WATERMARK_MISSING`（无水位可读）、`FETCH_STATE_MISMATCH`（续抓窗口不一致）。
-- **共用实现**：`etl_b/incremental.py`（时间解析、水位只读、窗口计算与续抓复用）；抓取器各自的过滤参数与指纹仍由 `fetch_crossref.py` / `fetch_openalex.py` 生成。
+- **共用实现**：`etl_b/incremental.py`（时间解析、水位只读、窗口计算与续抓复用）；Crossref 的过滤参数与指纹由 `fetch_crossref.py` 生成（`incremental_params`）。
+- **实测（2026-12-28）**：Crossref `--incremental --since 2026-12-20T00:00:00Z --until 2026-12-28T00:00:00Z --count 1000` 成功返回 1000 行（`deposit-date` 窗口含 1998 年旧论文的重新存入，符合"覆盖更新"语义）；清单 `acquired_at=2026-12-28T00:00:00Z`、`sources[0].incremental` 与 `fetch_state.json` 的 `window` 正确，文件中无邮箱。
 
 ## 6 计数和故障账目
 

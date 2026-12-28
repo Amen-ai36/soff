@@ -425,8 +425,8 @@ class IncrementalTests(unittest.TestCase):
         window = {"mode": "incremental", "watermark": "2026-12-20T10:00:00Z", "since": "2026-12-13",
                   "until": "2026-12-28", "until_at": "2026-12-28T00:00:00Z", "overlap_days": 7}
         params = fc.incremental_params(window)
-        self.assertEqual(params["filter"], "type:journal-article,from-deposited-date:2026-12-13,"
-                                           "until-deposited-date:2026-12-28")
+        self.assertEqual(params["filter"], "type:journal-article,from-deposit-date:2026-12-13,"
+                                           "until-deposit-date:2026-12-28")
         self.assertEqual(params["rows"], fc.PER_PAGE)
         self.assertNotIn("mailto", params)
         self.assertEqual(fc.incremental_params(window, mailto="a@b.c")["mailto"], "a@b.c")
@@ -567,8 +567,8 @@ class IncrementalLoopTests(EtlTestCase):
         self.fetch_run(out2, ["--count", "100", "--db", self.db, "--until", "2026-12-28T00:00:00Z",
                               "--overlap-days", "3", "--approve"],
                        FakeApi({"*": page([work(3)], None)}), captured)
-        self.assertEqual(captured[0]["filter"], "type:journal-article,from-deposited-date:2026-12-17,"
-                                                "until-deposited-date:2026-12-28")
+        self.assertEqual(captured[0]["filter"], "type:journal-article,from-deposit-date:2026-12-17,"
+                                                "until-deposit-date:2026-12-28")
         manifest = json.loads((out2 / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["sources"][0]["incremental"]["watermark"], "2026-12-20T00:00:00Z")
         _, result = self.run_all(out2 / "manifest.json", key="k2")

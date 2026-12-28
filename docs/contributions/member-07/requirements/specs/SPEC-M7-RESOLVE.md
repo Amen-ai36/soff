@@ -74,7 +74,7 @@ B 组管线在写入每条记录前按以下口径执行 §2 的簇级检查（`
 - **生效顺序**：作者机构自带合法 ROR 时直接作为 `institution_id`；否则用别名表做比较键全等匹配；否则保留名称、`resolved=false`。
 - **批准与版本**：别名表属于"已批准、带版本的映射"。工具输出只是候选表，须人工批准后才能写入清单；写入后清单指纹改变，应按新版本清单重新创建任务。
 - **真实数据现状**：Crossref 适配器的 `authors[].institutions` 恒为空数组（`SPEC-M7-CROSSREF` §4），真实 Crossref 样本中机构条目数为 0，机构解析率不适用；OpenAlex 适配器按名称给出机构（可携带 `ror`），未做真实百万级采集。
-- **真实转储结果（2026-12-28）**：从官方 `ror-community/ror-data` 仓库取得 `v2.17-2026-12-14-ror-data.zip`（SHA-256 `7811484f…`），运行 `etl_b.aliases`：153,858 条记录 → 227,251 个名称比较键，丢弃歧义键 1,703 个、非活跃记录 3,955 条；候选表 15,550,600 字节，SHA-256 `2c0efefa…`，归档在仓库外 `C:\Users\Helium\Desktop\soff-data-archive\ror-data-v2.17-20261214\`。候选表**尚未人工批准**写入正式清单。
+- **真实转储结果（2026-12-28）**：从官方 `ror-community/ror-data` 仓库取得 `v2.17-2026-12-14-ror-data.zip`（SHA-256 `7811484f…`），运行 `etl_b.aliases`：153,858 条记录 → 227,251 个名称比较键，丢弃歧义键 1,703 个、非活跃记录 3,955 条；候选表 15,550,600 字节，SHA-256 `2c0efefa…`，归档在仓库外 `C:\Users\Helium\Desktop\soff-data-archive\ror-data-v2.17-20261214\`。候选表**尚未人工批准**写入正式清单。2026-12-28 用真实候选表作为清单 `organization_aliases` 在管线中验证：`Harvard University`→`https://ror.org/03vek6s52`、`Tsinghua University`→`https://ror.org/03cve4549`、`University of Oxford`→`https://ror.org/052gg0110`，未知机构 `institution_id` 为空、`resolved=false`。
 
 ## 6 质量指标与验收
 
