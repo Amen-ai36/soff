@@ -8,7 +8,7 @@ import json
 
 from .clean import _source_record_id, clean_record, text_key
 from .gate import APPROVED, apply_gate
-from .resolve import resolve_institution
+from .resolve import cluster_records, resolve_institution
 from .sources import digest
 from .store import dumps, meta_get, meta_set
 
@@ -78,15 +78,15 @@ def _put_obs(conn, ctx, source, rid, *, chash, disposition, work_id, payload, re
              withdrawn=0):
     conn.execute(
         "INSERT INTO observation (source,source_record_id,work_type,content_hash,disposition,work_id,"
-        "simulated,withdrawn,payload,reasons,task_id,rule_version,title_key,year) "
-        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+        "simulated,withdrawn,payload,reasons,task_id,rule_version,title_key,year,acquired_at) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
         "ON CONFLICT(source,source_record_id) DO UPDATE SET content_hash=excluded.content_hash,"
         "disposition=excluded.disposition,work_id=excluded.work_id,simulated=excluded.simulated,"
         "withdrawn=excluded.withdrawn,payload=excluded.payload,reasons=excluded.reasons,"
         "task_id=excluded.task_id,rule_version=excluded.rule_version,title_key=excluded.title_key,"
-        "year=excluded.year",
+        "year=excluded.year,acquired_at=excluded.acquired_at",
         (source.id, rid, source.work_type, chash, disposition, work_id, int(source.is_simulated), withdrawn,
-         dumps(payload), dumps(reasons), ctx.task_id, ctx.rule_version, title_key, year))
+         dumps(payload), dumps(reasons), ctx.task_id, ctx.rule_version, title_key, year, source.acquired_at))
 
 
 def _review(conn, ctx, kind, source_id, rid, work_ids, detail):
@@ -100,32 +100,78 @@ def _alloc_work_id(conn):
     return f"W{number:08d}"
 
 
+def _registered_ids(conn, wid):
+    """成果已登记的强标识，按命名空间分组；``src:`` 命名空间不参与跨记录匹配。"""
+    ids = {}
+    for row in conn.execute("SELECT ns,value FROM id_registry WHERE work_id=? ORDER BY ns,value", (wid,)):
+        if not row["ns"].startswith("src:"):
+            ids.setdefault(row["ns"], []).append(row["value"])
+    return ids
+
+
+def _cluster_works(conn, strong, work_type):
+    """从入站强标识出发沿共享强标识做传递闭包，返回同类型受影响成果的 work_id 列表。"""
+    def owners(ns, value):
+        return [r["work_id"] for r in conn.execute(
+            "SELECT r.work_id FROM id_registry r JOIN work w ON w.work_id=r.work_id "
+            "WHERE r.ns=? AND r.value=? AND w.work_type=?", (ns, value, work_type))]
+
+    seen, frontier = set(), set()
+    for ns, value in strong.items():
+        frontier.update(owners(ns, value))
+    while frontier:
+        wid = frontier.pop()
+        if wid in seen:
+            continue
+        seen.add(wid)
+        for row in conn.execute("SELECT ns,value FROM id_registry WHERE work_id=?", (wid,)):
+            if not row["ns"].startswith("src:"):
+                frontier.update(w for w in owners(row["ns"], row["value"]) if w not in seen)
+    return sorted(seen)
+
+
+def _cluster_conflicts(strong, registered):
+    """把入站记录与簇内既有成果的已登记强标识交给 cluster_records 做整簇检查。
+
+    返回 (conflicts, members)：conflicts 为 {命名空间: [互斥值...]}，members 为簇内成果 work_id。
+    """
+    records, owners = [{"ids": dict(strong)}], [None]
+    for wid in sorted(registered):
+        records.append({"ids": {ns: values[0] for ns, values in registered[wid].items()}})
+        owners.append(wid)
+    cluster = next(c for c in cluster_records(records) if 0 in c["members"])
+    conflicts = dict(cluster["conflicts"])
+    for i in cluster["members"]:
+        if i:                                    # 防御：同一成果同一命名空间多个值（正常写入不会产生）
+            for ns, values in registered[owners[i]].items():
+                if len(values) > 1 and ns not in conflicts:
+                    conflicts[ns] = sorted(values)
+    return conflicts, sorted({owners[i] for i in cluster["members"] if i})
+
+
 def _resolve(conn, source, rid, strong, title_key):
-    """返回 ('new',) / ('merge', wid) / ('review', [wid...], 原因)。"""
+    """返回 ('new',) / ('merge', wid) / ('review', [wid...], 原因, 明细)。
+
+    候选簇 = 入站记录 + 沿共享强标识可达的同类型既有成果；整簇交给 cluster_records 检查。
+    任一命名空间出现多个互斥值（含传递冲突）时整簇复核；簇内多于一个成果时即使没有显式矛盾
+    也不自动做传递合并（SPEC-M7-RESOLVE §2.1）。
+    """
     strong = {ns: v for ns, v in strong.items() if not ns.startswith("src:")}
-    candidates = set()
-    for ns, value in strong.items():
-        row = conn.execute("SELECT r.work_id FROM id_registry r JOIN work w ON w.work_id=r.work_id "
-                           "WHERE r.ns=? AND r.value=? AND w.work_type=?",
-                           (ns, value, source.work_type)).fetchone()
-        if row:
-            candidates.add(row["work_id"])
-    if not candidates:
+    works = _cluster_works(conn, strong, source.work_type)
+    if not works:
         return ("new",)
-    if len(candidates) > 1:
-        return ("review", sorted(candidates), "CLUSTER_CONFLICT")
-    wid = next(iter(candidates))
-    registered = {}
-    for row in conn.execute("SELECT ns,value FROM id_registry WHERE work_id=?", (wid,)):
-        registered.setdefault(row["ns"], set()).add(row["value"])
-    for ns, value in strong.items():
-        if ns in registered and value not in registered[ns]:
-            return ("review", [wid], "STRONG_ID_CONFLICT")
+    conflicts, members = _cluster_conflicts(strong, {wid: _registered_ids(conn, wid) for wid in works})
+    if conflicts:
+        reason = "STRONG_ID_CONFLICT" if len(members) == 1 else "CLUSTER_CONFLICT"
+        return ("review", members, reason, {"conflicts": conflicts})
+    if len(members) > 1:
+        return ("review", members, "CLUSTER_CONFLICT", {"conflicts": {}})
+    wid = members[0]
     others = conn.execute(
         "SELECT DISTINCT title_key FROM observation WHERE work_id=? AND disposition='valid' AND withdrawn=0 "
         "AND NOT (source=? AND source_record_id=?)", (wid, source.id, rid)).fetchall()
     if any(o["title_key"] != title_key for o in others):
-        return ("review", [wid], "TITLE_CONFLICT")
+        return ("review", [wid], "TITLE_CONFLICT", {"conflicts": {}})
     return ("merge", wid)
 
 
@@ -241,7 +287,9 @@ def process_row(conn, ctx, source, local_no, row, counts):
     if outcome[0] == "review":
         _put_obs(conn, ctx, source, rid, chash=chash, disposition="review", work_id=None, payload=payload,
                  reasons=[outcome[2]], title_key=title_key, year=year)
-        _review(conn, ctx, outcome[2].lower(), source.id, rid, outcome[1], {"strong": strong})
+        detail = {"strong": strong, "cluster": outcome[1]}
+        detail.update(outcome[3])
+        _review(conn, ctx, outcome[2].lower(), source.id, rid, outcome[1], detail)
         counts["review"] += 1
         if old_work:
             rebuild_work(conn, old_work, ctx.task_id)
@@ -278,13 +326,21 @@ def approve_title(conn, work_id, title, operator, reason):
     rebuild_work(conn, work_id, "manual")
 
 
-def public_works(conn, version_id=None):
-    """公开视图。不带版本时读权威表：撤回即时生效，不等待新版本构建。"""
+def public_works(conn, version_id=None, limit=None):
+    """公开视图。不带版本时读权威表：撤回即时生效，不等待新版本构建。
+
+    limit 不为 None 时只按 work_id 顺序取前 limit 条，避免大库上把全量结果读进内存。
+    """
     if version_id is not None:
-        return [json.loads(r["public"]) for r in
-                conn.execute("SELECT public FROM snapshot WHERE version_id=? ORDER BY work_id", (version_id,))]
+        sql, args = "SELECT public FROM snapshot WHERE version_id=? ORDER BY work_id", (version_id,)
+        if limit is not None:
+            sql, args = sql + " LIMIT ?", (version_id, limit)
+        return [json.loads(r["public"]) for r in conn.execute(sql, args)]
     out = []
-    for row in conn.execute("SELECT * FROM work WHERE active=1 ORDER BY work_id"):
+    sql, args = "SELECT * FROM work WHERE active=1 ORDER BY work_id", ()
+    if limit is not None:
+        sql, args = sql + " LIMIT ?", (limit,)
+    for row in conn.execute(sql, args):
         fields = json.loads(row["fields"])
         item = {"work_id": row["work_id"], "type": row["work_type"], "simulated": bool(row["simulated"])}
         item.update({k: fields[k] for k in json.loads(row["public_fields"]) if k in fields})

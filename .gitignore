@@ -1,0 +1,10 @@
+# Local cloud connection files: contain addresses, CA certificates or credentials. Never commit.
+/soff-a.zip
+/soff-b.zip
+/soff-a.env
+/soff-b.env
+/css-ca.pem
+/rds-ca-bundle.pem
+
+# Python bytecode
+__pycache__/

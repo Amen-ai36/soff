@@ -36,7 +36,32 @@ RUNNING覆盖获取、处理、入库及等待索引确认等阶段，通过stag
 
 处理在候选版本中进行。批次检查点可在候选版本持久化，不能让失败或停止的部分版本自动成为正式公开版本。完成入库、去重计数、许可过滤、索引确认及版本对账后原子切换active data_version，再推进水位。索引未确认保持RUNNING的等待发布阶段，超时可FAILED；水位不提前推进。
 
+发布对账、快照写入与 outbox 写入必须按 work_id 分块流式读写，峰值内存不随成果总数增长（7.5 GB 内存、无 swap 的单机也须能发布百万级版本）；流式实现不得改变 snapshot_hash 的取值，须与对完整列表一次性计算摘要的结果逐字节一致。
+
 权限撤销、删除和隐藏优先于任何旧索引：立刻在权威公开响应层阻止返回，并安排索引/统计同步，不能等待新版本构建再阻止泄露。来源一页缺失不当作删除；仅来源明确撤回标记或完整快照核对规则才能发起删除。
+
+### 5.1 管线中的成功水位（2026-12-28 补充，B 组实现口径）
+
+- **存储**：本地候选库 `watermark` 表按来源记录 `source`、`watermark`、`task_id`、`version_id`、`updated_at`。
+- **上界**：文件来源没有可靠更新时间，清单是受控的冻结输入，故以清单各来源声明的 `acquired_at` 作为"本次固定上界 U"；水位表示已成功发布的来源上界，不冒充精确增量时间。
+- **推进时机**：只在 `_publish` 发布事务内、候选快照与权威成果对账通过并切换 `active` 版本、写入 outbox 之后推进，与版本切换同一事务提交；失败或回滚时水位不变。批次提交、检查点保存、停止、退避等待、发布对账失败均不推进水位（AC07-22）。
+- **单调性**：新上界早于已记录水位时不回退；相同上界时刷新 `task_id`/`version_id`。各来源独立推进。
+- **读取**：`Scheduler.watermarks()` 返回 `{source: {watermark, task_id, version_id, updated_at}}`；`etl_b report` 输出 `watermarks`。
+- **抓取侧接入**：2026-12-28 起 Crossref / OpenAlex 抓取器支持按水位做增量过滤，见 §5.2（成员 7 决定实现口径；重叠天数等参数可由运维调整，公共契约如需变更仍待成员 1/6 确认）。
+
+### 5.2 水位驱动的增量抓取（2026-12-28 补充，B 组实现口径）
+
+- **窗口**：`[W − overlap, U]`。`W` 为上一成功水位（ETL `watermark` 表中该来源的值，或显式 `--since`）；`U` 为本次固定上界（默认启动时刻，可用 `--until` 固定，UTC 秒级 `YYYY-MM-DDTHH:MM:SSZ`）；`overlap` 为重叠天数，默认 7 天（`--overlap-days`，可为 0）。要求 `U > W`。
+- **日期粒度**：过滤条件用 UTC 日期 `YYYY-MM-DD`（`since = (W − overlap).date`，`until = U.date`），日期粒度带来的边界重复由入库幂等（同一 `(source, source_record_id)` 更新为 updated，不产生重复成果）和重叠窗口吸收；抓取器不做删除检测，增量不替代定期全量对账。
+- **来源字段**：
+  - Crossref：`type:journal-article,from-deposit-date:<since>,until-deposit-date:<until>`（2026-12-28 实测：`from-deposited-date` 不是有效过滤字段，正确字段为 `from-deposit-date`/`until-deposit-date`；`deposit-date` 为最近一次存入/更新日期，覆盖新增与更新；8 天窗口 `type:journal-article` 约 61 万条，7 天重叠约 53 万条，仍在 100 万条预算内）。
+  - OpenAlex：**不做增量**。2026-12-28 实测免费层对 `from_updated_date`/`from_created_date` 过滤返回 403 `Plan upgrade required`（daily sync 属 Member+/Partner 计划）；按 §5 "没有可靠时间不能伪称精确增量"，OpenAlex 仍为全量快照导入。
+- **水位读取**：抓取器 `--db <ETL sqlite 路径> [--source <来源 id>]` 以只读方式读取 `watermark` 表；或 `--since <UTC 时间>` 显式给 `W`。两者都未提供、或库中无该来源水位 → `INCREMENTAL_WATERMARK_MISSING`（先做一次全量抓取并成功发布）。`--incremental` 可显式开启增量模式，`--since`/`--db` 任一提供也视为增量模式；与 `--balanced` 互斥。
+- **续抓**：窗口在首次启动时确定并写入 `fetch_state.json` 的 `window` 字段；重跑同一命令复用该窗口（`U` 与清单 `acquired_at` 不变），不重新计算；`--since`/`--until` 与进度文件中的窗口不一致 → `FETCH_STATE_MISMATCH`。
+- **清单**：增量清单的 `sources[0].acquired_at = U`（发布成功后成为新水位），`sources[0].incremental = {mode: "incremental", watermark, since, until, until_at, overlap_days}`；`approved` 仍默认 `false`。
+- **错误码**：`INCREMENTAL_WINDOW_INVALID`（时间格式非法、`overlap-days` 非法、`U ≤ W`）、`INCREMENTAL_WATERMARK_MISSING`（无水位可读）、`FETCH_STATE_MISMATCH`（续抓窗口不一致）。
+- **共用实现**：`etl_b/incremental.py`（时间解析、水位只读、窗口计算与续抓复用）；Crossref 的过滤参数与指纹由 `fetch_crossref.py` 生成（`incremental_params`）。
+- **实测（2026-12-28）**：Crossref `--incremental --since 2026-12-20T00:00:00Z --until 2026-12-28T00:00:00Z --count 1000` 成功返回 1000 行（`deposit-date` 窗口含 1998 年旧论文的重新存入，符合"覆盖更新"语义）；清单 `acquired_at=2026-12-28T00:00:00Z`、`sources[0].incremental` 与 `fetch_state.json` 的 `window` 正确，文件中无邮箱。
 
 ## 6 计数和故障账目
 
@@ -48,4 +73,4 @@ RUNNING覆盖获取、处理、入库及等待索引确认等阶段，通过stag
 
 ## 7 验收与依赖
 
-AC07-17至24覆盖状态、限流、停止、受控重试、水位、幂等及版本发布。需成员8共同确认入库到索引的确认接口、公开权限闸门及并发错误语义，成员9确认页面状态展示，成员10执行故障注入。当前没有生产任务运行或一万条导入证据。
+AC07-17至24覆盖状态、限流、停止、受控重试、水位、幂等及版本发布。需成员8共同确认入库到索引的确认接口、公开权限闸门及并发错误语义，成员9确认页面状态展示，成员10执行故障注入。当前没有生产任务运行或百万级（1,000,000 条）数据导入证据；规模口径按用户 2026-12-24 要求改为百万级，以成员 1/6 最终确认为准。

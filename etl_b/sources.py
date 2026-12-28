@@ -61,6 +61,9 @@ class Manifest:
     organization_aliases: dict
     domain_map: dict
     path: Path
+    dataset_version: str = ""
+    converted_from_manifest_sha256: str = ""
+    converted_files: tuple = ()
 
 
 _ID = re.compile(r"[\w.-]{1,80}")
@@ -86,6 +89,18 @@ def load_manifest(path):
             raise ValueError
         if not isinstance(domain_map, dict) or not all(isinstance(v, str) for v in domain_map.values()):
             raise ValueError
+        dataset_version = raw.get("dataset_version", "")
+        if not isinstance(dataset_version, str) or (dataset_version and not _ID.fullmatch(dataset_version)):
+            raise ValueError
+        converted_from = raw.get("converted_from_manifest_sha256", "")
+        if not isinstance(converted_from, str) or (converted_from and not re.fullmatch("[0-9a-f]{64}", converted_from)):
+            raise ValueError
+        converted_files = raw.get("converted_files", [])
+        if not isinstance(converted_files, list) or not all(
+                isinstance(item, dict) and isinstance(item.get("path"), str)
+                and isinstance(item.get("sha256"), str) and re.fullmatch("[0-9a-f]{64}", item["sha256"])
+                for item in converted_files):
+            raise ValueError
         sources = tuple(_parse_source(path, entry) for entry in raw["sources"])
         if len({s.id for s in sources}) != len(sources):
             raise ValueError
@@ -94,7 +109,8 @@ def load_manifest(path):
     except (ValueError, KeyError, TypeError) as exc:
         raise SourceError("SOURCE_CONTRACT_MISMATCH", "清单格式、范围或版本无效") from exc
     return Manifest(raw["scope"], version, digest(raw), sources,
-                    {text_key(k): v for k, v in aliases.items()}, domain_map, path)
+                    {text_key(k): v for k, v in aliases.items()}, domain_map, path, dataset_version,
+                    converted_from, tuple(converted_files))
 
 
 def _parse_source(manifest_path, entry):
@@ -142,6 +158,19 @@ def _reject_constant(name):
     raise ValueError(name)
 
 
+class _SpooledTemp(SpooledTemporaryFile):
+    """Python 3.11 起 SpooledTemporaryFile 才实现 readable/writable/seekable；3.10 补上。"""
+
+    def readable(self):
+        return True
+
+    def writable(self):
+        return True
+
+    def seekable(self):
+        return True
+
+
 _INT_COLUMNS = ("year", "citation_count", "award_year")
 MAX_LINE_CHARS = 1024 * 1024          # 单行上限（候选值）；超过的行按坏行隔离，不解析
 
@@ -168,7 +197,7 @@ def source_rows(source):
     先把文件复制到临时副本并校验 SHA-256，再从副本解析，避免原文件在校验后被改动。
     """
     try:
-        with SpooledTemporaryFile(max_size=64 * 1024 * 1024) as frozen, source.path.open("rb") as original:
+        with _SpooledTemp(max_size=64 * 1024 * 1024) as frozen, source.path.open("rb") as original:
             hasher = hashlib.sha256()
             while chunk := original.read(1024 * 1024):
                 hasher.update(chunk)
