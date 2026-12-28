@@ -2,10 +2,10 @@
   "mappings": {
     "dynamic": "strict",
     "_meta": {
-      "status": "B-group review proposal; not installed",
+      "status": "B-group CSS 7.10.2; normalized fields split with overlap",
       "owner": "member-08",
       "normalization": "Application NFKC, whitespace collapse, Latin case normalization; same at ingest and query",
-      "title_exact_rule": "Validate q/name length <= 200 both before and after normalization as a B candidate refinement; set title_exact only for normalized titles <= 200 characters.",
+      "title_exact_rule": "Validate q/name length <= 200 after normalization; set title_exact only for normalized titles <= 200 characters.",
       "privacy": "Only public projection; no account, evidence or session fields"
     },
     "properties": {
@@ -23,13 +23,13 @@
         "type": "keyword"
       },
       "title_norm": {
-        "type": "wildcard"
+        "type": "keyword"
       },
       "keywords_norm": {
-        "type": "wildcard"
+        "type": "keyword"
       },
       "abstract_norm": {
-        "type": "wildcard"
+        "type": "keyword"
       },
       "year": {
         "type": "integer"

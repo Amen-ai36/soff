@@ -59,7 +59,7 @@ class BackendTests(unittest.TestCase):
         self.db_path = self.path / "test.sqlite3"
         with open_db(self.dsn) as db:
             db.execute("TRUNCATE audit, governance, display_selection, portal, claim_evidence, claim, evidence, "
-                       "scholar, work, release, idempotency, rate_bucket, session")
+                       "b_search_job, scholar, work, release, idempotency, rate_bucket, session")
         self.seed()
 
     def seed(self, mutate=lambda works: None):
@@ -206,6 +206,7 @@ class BackendTests(unittest.TestCase):
         self.addCleanup(sched.close)
         app = create_app(self.dsn, ORIGIN, demo=True, etl_path=self.db_path, sources_path=source_configuration)
         app.testing = True
+        self.addCleanup(app.extensions["source_guard"].close)
         c = app.test_client()
         csrf = self.login(c, "admin")
         data = {"source_configuration_id": "test", "work_types": ["paper"], "request_key": "create"}

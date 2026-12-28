@@ -1,6 +1,6 @@
 import json
-from collections import defaultdict
-from contextlib import closing
+from contextlib import closing, contextmanager
+from itertools import groupby
 from datetime import datetime
 
 from etl_b.sources import SourceError, load_manifest
@@ -10,35 +10,51 @@ from .db import stamp
 
 
 def load(path):
+    """Small-sample compatibility API used by member 7. Large imports use stream()."""
+    with stream(path) as (items, updated, token):
+        return list(items), updated, token
+
+
+@contextmanager
+def stream(path):
     with closing(upstream_db(path)) as db:
         db.execute("BEGIN")
         release, token = upstream_release(db)
         if not release:
             raise ValueError("No active release in the ETL database.")
-        snapshot = db.execute(
-            "SELECT s.public,w.work_type,w.active FROM snapshot s JOIN work w ON w.work_id=s.work_id "
-            "WHERE s.version_id=? ORDER BY s.work_id", (release["id"],)
-        ).fetchall()
-        active = db.execute("SELECT work_id,public_fields,fields,simulated FROM work WHERE active=1").fetchall()
-        allowed = {row["work_id"]: row for row in active}
-        if len(snapshot) != release["canonical_real"] + release["canonical_simulated"]:
-            raise ValueError("The ETL release row count does not match its publication metadata.")
-        provenance = source_references(db, release["created_at"])
-        items = []
-        for row in snapshot:
-            original = json.loads(row["public"])
-            current = allowed.get(original["work_id"])
-            if not current:
-                continue
-            fields, live = set(json.loads(current["public_fields"])), json.loads(current["fields"])
-            # If a previously public field was withdrawn or replaced, wait for a new published value.
-            shared = {key: value for key, value in original.items() if key in fields and live.get(key) == value}
-            if not shared.get("title"):
-                continue
-            items.append(convert({**shared, "work_id": original["work_id"],
-                                  "simulated": bool(current["simulated"])}, row["work_type"],
-                                 provenance[original["work_id"]]))
-    return items, to_stamp(release["created_at"]), token
+        yield iter_works(db, release), to_stamp(release["created_at"]), token
+
+
+def iter_works(db, release):
+    snapshot = db.execute(
+        "SELECT s.work_id,s.public,w.work_type,w.active,w.public_fields,w.fields,w.simulated "
+        "FROM snapshot s LEFT JOIN work w ON w.work_id=s.work_id "
+        "WHERE s.version_id=? ORDER BY s.work_id", (release["id"],)
+    )
+    refs = source_references(db, release["created_at"])
+    current = next(refs, None)
+    count = 0
+    for row in snapshot:
+        count += 1
+        if not row["active"]:
+            continue
+        wid = row["work_id"]
+        original = json.loads(row["public"])
+        if original["work_id"] != wid:
+            raise ValueError("Invalid work identity in ETL snapshot.")
+        fields, live = set(json.loads(row["public_fields"])), json.loads(row["fields"])
+        shared = {key: value for key, value in original.items() if key in fields and live.get(key) == value}
+        if not shared.get("title"):
+            continue
+        while current and current[0] < wid:
+            current = next(refs, None)
+        provenance = current[1] if current and current[0] == wid else []
+        if not provenance:
+            raise ValueError("Missing active provenance for a public work.")
+        yield convert({**shared, "work_id": wid, "simulated": bool(row["simulated"])},
+                      row["work_type"], provenance)
+    if count != release["canonical_real"] + release["canonical_simulated"]:
+        raise ValueError("The ETL release row count does not match its publication metadata.")
 
 
 def source_references(db, release_time):
@@ -47,32 +63,30 @@ def source_references(db, release_time):
         "FROM observation o JOIN task t ON t.id=o.task_id "
         "WHERE o.disposition='valid' AND o.withdrawn=0 AND o.work_id IS NOT NULL ORDER BY o.work_id,o.source"
     )
-    refs = defaultdict(list)
     catalogs = {}
-    for row in rows:
-        path, expected = row["manifest_path"], row["manifest_hash"]
-        key = (path, expected)
-        if key not in catalogs:
-            try:
-                manifest = load_manifest(path)
-            except SourceError:
-                catalogs[key] = {}
-            else:
-                catalogs[key] = {source.id: source for source in manifest.sources if source.approved
-                                 and manifest.fingerprint == expected}
-        source = catalogs[key].get(row["source"])
-        refs[row["work_id"]].append({
-            "source_id": row["source"], "source_url": source.url if source else None,
-            "observed_at": observation_time(source, release_time),
-            "simulation": bool(row["simulated"]),
-        })
-    return refs
+    for wid, group in groupby(rows, key=lambda r: r["work_id"]):
+        refs = []
+        for row in group:
+            key = row["manifest_path"], row["manifest_hash"]
+            if key not in catalogs:
+                try:
+                    manifest = load_manifest(key[0])
+                except SourceError:
+                    catalogs[key] = {}
+                else:
+                    catalogs[key] = {source.id: source for source in manifest.sources if source.approved
+                                     and manifest.fingerprint == key[1]}
+            source = catalogs[key].get(row["source"])
+            refs.append({"source_id": row["source"], "source_url": source.url if source else None,
+                         "observed_at": observation_time(source, release_time),
+                         "simulation": bool(row["simulated"])})
+        yield wid, refs
 
 
 def observation_time(source, fallback):
     if source:
         try:
-            value = datetime.fromisoformat(source.acquired_at)
+            value = datetime.fromisoformat(source.acquired_at.replace("Z", "+00:00"))
             if value.tzinfo is not None:
                 return stamp(value)
         except ValueError:
@@ -91,7 +105,7 @@ def convert(item, work_type, provenance):
         authors.append({"id": author["scholar_id"], "name": author["name"], "institutions": organization})
     field = (item.get("domain") or {}).get("public")
     return {"id": item["work_id"], "type": work_type, "title": item["title"], "year": item.get("year"),
-            "doi": item.get("doi"), "venue": item.get("venue"), "abstract": item.get("abstract"), "keywords": [],
+            "doi": item.get("doi"), "venue": item.get("venue"), "abstract": item.get("abstract"), "keywords": item.get("keywords") or [],
             "authors": references(authors), "institutions": references(institutions), "sources": provenance,
             "source": {"name": provenance[0]["source_id"] if provenance else None,
                        "url": provenance[0]["source_url"] if provenance else None, "link_status": "unknown"},

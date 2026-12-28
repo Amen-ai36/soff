@@ -1,6 +1,7 @@
 import hashlib
 import json
-from datetime import UTC, datetime
+import time
+from datetime import timezone, datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -28,11 +29,19 @@ def conflict(message, code="CONFLICT"):
 
 
 def open_db(dsn):
-    return psycopg.connect(dsn, connect_timeout=4, row_factory=dict_row)
+    # Retry connection establishment only. Never replay a transaction.
+    timeout = psycopg.conninfo.conninfo_to_dict(dsn).get("connect_timeout", 4)
+    for attempt in range(2):
+        try:
+            return psycopg.connect(dsn, row_factory=dict_row, connect_timeout=timeout)
+        except psycopg.OperationalError as exc:
+            if attempt or exc.sqlstate:
+                raise
+            time.sleep(0.15)
 
 
 def stamp(value=None):
-    return (value or datetime.now(UTC)).astimezone(UTC).isoformat().replace("+00:00", "Z")
+    return (value or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 def identifier(prefix):
@@ -83,15 +92,26 @@ def idem(db, actor, operation, data, action):
     return result
 
 
-def migrate(dsn, down=False):
-    name = "001_down.sql" if down else "001_up.sql"
+def migrate(dsn, down=False, *, cloud_only=False):
+    root = Path(__file__).with_name("migrations")
     with open_db(dsn) as db:
         db.execute("SELECT pg_advisory_xact_lock(8201)")
         db.execute("CREATE TABLE IF NOT EXISTS b_schema_migration(version integer PRIMARY KEY)")
-        applied = db.execute("SELECT 1 FROM b_schema_migration WHERE version=1").fetchone()
-        if down and applied or not down and not applied:
-            db.execute(Path(__file__).with_name("migrations").joinpath(name).read_text(encoding="utf-8"))
+        applied = {r["version"] for r in db.execute("SELECT version FROM b_schema_migration")}
+        for version in ((2, 1) if down else (1, 2)):
+            if (cloud_only and version != 2) or (version in applied) != down:
+                continue
+            name = f"{version:03}_{'down' if down else 'up'}.sql"
+            db.execute((root / name).read_text(encoding="utf-8"))
+            if version == 2 and not down:
+                from .catalog import normalized, batches
+                with db.cursor(name="b_backfill") as rows:
+                    rows.execute("SELECT release_id,id,payload->>'name' AS name FROM scholar WHERE name_norm IS NULL")
+                    for batch in batches(rows):
+                        with db.cursor() as cur:
+                            cur.executemany("UPDATE scholar SET name_norm=%s WHERE release_id=%s AND id=%s",
+                                            [(normalized(r["name"]), r["release_id"], r["id"]) for r in batch])
             if down:
-                db.execute("DELETE FROM b_schema_migration WHERE version=1")
+                db.execute("DELETE FROM b_schema_migration WHERE version=%s", (version,))
             else:
-                db.execute("INSERT INTO b_schema_migration VALUES (1)")
+                db.execute("INSERT INTO b_schema_migration VALUES (%s)", (version,))

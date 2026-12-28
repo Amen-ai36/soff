@@ -1,5 +1,5 @@
 import secrets
-from datetime import UTC, datetime, timedelta
+from datetime import timezone, datetime, timedelta
 
 from flask import g, request
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -48,7 +48,7 @@ def rate_limit(dsn):
     write = request.method not in ("GET", "HEAD")
     category = "write" if write else "read"
     limit = 30 if write else 120 if aid else 60
-    now = datetime.now(UTC)
+    now = datetime.now(timezone.utc)
     minute = int(now.timestamp()) // 60
     subject = "account:" + aid if aid else "ip:" + (request.remote_addr or "unknown")
     with open_db(dsn) as db:
@@ -95,7 +95,7 @@ def login(db, data):
 
 
 def refresh_session(db):
-    if g.session and g.session["seen_at"] < datetime.now(UTC) - timedelta(minutes=1):
+    if g.session and g.session["seen_at"] < datetime.now(timezone.utc) - timedelta(minutes=1):
         db.execute("UPDATE session SET seen_at=now() WHERE secret_hash=%s", (fingerprint(g.session_token),))
 
 

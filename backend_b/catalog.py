@@ -1,11 +1,13 @@
+import hashlib
+import json
 import re
 import sqlite3
 import unicodedata
 from collections import Counter, defaultdict
-from contextlib import closing
-from datetime import UTC, datetime
-from itertools import combinations
+from datetime import timezone, datetime
+from itertools import groupby, islice
 from pathlib import Path
+from threading import Lock
 
 from psycopg.types.json import Jsonb
 
@@ -21,9 +23,10 @@ def normalized(value):
 
 
 def query_text(value, field):
-    if len(value) > 200 or len(unicodedata.normalize("NFKC", value).casefold()) > 200:
+    value = normalized(value)
+    if "\x00" in value or len(value) > 200:
         raise invalid(field, "Use at most 200 characters.")
-    return normalized(value)
+    return value
 
 
 def references(values):
@@ -31,11 +34,15 @@ def references(values):
 
 
 def public_work(item, updated):
+    sources = item["sources"]
+    if not sources and item["simulated"]:
+        sources = [{"source_id": "member08-fixture", "source_url": None,
+                    "observed_at": updated, "simulation": True}]
     return {
         "work_id": item["id"], "type": item["type"], "title": item["title"], "year": item.get("year"),
         "doi": item.get("doi"), "scholar_ids": [a["id"] for a in item["authors"]],
         "institution_ids": [i["id"] for i in item["institutions"]], "field_ids": [f["id"] for f in item["fields"]],
-        "sources": item["sources"], "simulation": item["simulated"], "version": item["version"], "updated_at": updated,
+        "sources": sources, "simulation": item["simulated"], "version": item["version"], "updated_at": updated,
     }
 
 
@@ -47,88 +54,147 @@ def public_scholar(item):
 
 def upstream_db(path):
     uri = Path(path).resolve().as_uri() + "?mode=ro"
-    db = sqlite3.connect(uri, uri=True, timeout=3)
+    db = sqlite3.connect(uri, uri=True, timeout=3, check_same_thread=False)
     db.row_factory = sqlite3.Row
     return db
 
 
 def upstream_release(db):
-    releases = db.execute("SELECT * FROM data_version WHERE status='active'").fetchall()
+    releases = db.execute("SELECT * FROM data_version WHERE status='active'").fetchmany(2)
     if len(releases) != 1:
         return None, None
     release = releases[0]
-    changes = db.execute("SELECT work_id,active,simulated,public_fields FROM work ORDER BY work_id")
-    observations = db.execute("SELECT source,source_record_id,task_id,withdrawn,disposition FROM observation "
-                              "WHERE work_id IS NOT NULL ORDER BY source,source_record_id")
-    return release, fingerprint([list(release), [list(row) for row in changes], [list(row) for row in observations]])
+    # A streaming encoding avoids building two million Python rows for every fingerprint.
+    digest = hashlib.sha256()
+    digest.update(json.dumps(list(release), separators=(",", ":")).encode())
+    for query in (
+        "SELECT work_id,active,simulated,public_fields,fields,work_type FROM work ORDER BY work_id",
+        "SELECT source,source_record_id,task_id,withdrawn,disposition,work_id FROM observation "
+        "WHERE work_id IS NOT NULL ORDER BY source,source_record_id",
+    ):
+        digest.update(b"[")
+        for row in db.execute(query):
+            digest.update(json.dumps(list(row), ensure_ascii=False, separators=(",", ":")).encode())
+        digest.update(b"]")
+    return release, "v2:" + digest.hexdigest()
 
 
-def check_source(path, token):
-    if not path:
-        raise Problem(503, "DEPENDENCY_UNAVAILABLE", "The release source is not configured.")
-    try:
-        with closing(upstream_db(path)) as upstream:
-            upstream.execute("BEGIN")
-            _, current = upstream_release(upstream)
-    except sqlite3.Error as exc:
-        raise Problem(503, "DEPENDENCY_UNAVAILABLE", "The release source is unavailable.") from exc
-    if current != token.removeprefix("real:"):
-        raise Problem(503, "DEPENDENCY_UNAVAILABLE", "Waiting for the current source version to be published.")
+class SourceGuard:
+    """PRAGMA data_version is comparable only on the same connection, across transactions."""
+    def __init__(self, path):
+        self.path = Path(path) if path else None
+        self.lock = Lock()
+        self.db = self.identity = self.revision = self.token = None
+
+    def close(self):
+        if self.db:
+            self.db.close()
+        self.db = self.identity = self.revision = self.token = None
+
+    def check(self, token):
+        if not self.path:
+            raise Problem(503, "DEPENDENCY_UNAVAILABLE", "The release source is not configured.")
+        with self.lock:
+            try:
+                st = self.path.stat()
+                identity = (st.st_dev, st.st_ino)
+                if self.identity != identity:
+                    self.close()
+                    self.db = upstream_db(self.path)
+                    self.identity = identity
+                revision = self.db.execute("PRAGMA data_version").fetchone()[0]
+                if self.revision != revision:
+                    with self.db:
+                        self.db.execute("BEGIN")
+                        _, value = upstream_release(self.db)
+                    if self.db.execute("PRAGMA data_version").fetchone()[0] != revision:
+                        raise Problem(503, "DEPENDENCY_UNAVAILABLE", "The source is changing.")
+                    self.token, self.revision = value, revision
+            except (OSError, sqlite3.Error) as exc:
+                self.close()
+                raise Problem(503, "DEPENDENCY_UNAVAILABLE", "The release source is unavailable.") from exc
+            if self.token != token.removeprefix("real:"):
+                raise Problem(503, "DEPENDENCY_UNAVAILABLE", "Waiting for the current source to be published.")
 
 
-def build_release(items, scholar_names=None):
-    scholars = {}
-    for work in items:
-        for author in work["authors"]:
-            sid = author["id"]
-            ss = scholars.setdefault(sid, {"id": sid, "name": author["name"], "institutions": [], "fields": [],
-                                           "representative_work": {"id": work["id"], "title": work["title"]},
-                                           "work_count": 0})
-            ss["institutions"] = references(ss["institutions"] + author.get("institutions", work["institutions"]))
-            ss["fields"] = references(ss["fields"] + work["fields"])
-            ss["work_count"] += 1
-    for sid, name in (scholar_names or {}).items():
-        if sid in scholars:
-            scholars[sid]["name"] = name
-    return scholars
+def batches(rows, size=1000):
+    it = iter(rows)
+    while batch := list(islice(it, size)):
+        yield batch
 
 
-def publish(db, items, updated, token=None, scholar_names=None):
-    if any(w["type"] not in TYPES or not w["title"] for w in items):
-        raise ValueError("The release has incomplete public works.")
-    if len({w["id"] for w in items}) != len(items):
-        raise ValueError("Duplicate work IDs in the release.")
-    scholars = build_release(items, scholar_names)
-    real = sum(not item["simulated"] for item in items)
+def release_scholars(db, rid, names):
+    # External sort in PostgreSQL; keep only one scholar's references in the application.
+    with db.cursor(name="b_authors") as cursor:
+        cursor.itersize = 2000
+        cursor.execute("""
+            SELECT a->>'id' AS sid, a->>'name' AS name,
+                   coalesce(a->'institutions', w.payload->'institutions') AS institutions,
+                   w.payload->'fields' AS fields, w.id, w.payload->>'title' AS title
+            FROM work w CROSS JOIN LATERAL jsonb_array_elements(w.payload->'authors') a
+            WHERE w.release_id=%s ORDER BY (a->>'id') COLLATE "C", w.id COLLATE "C"
+        """, (rid,))
+        for sid, group in groupby(cursor, key=lambda r: r["sid"]):
+            institutions, fields = {}, {}
+            count = 0
+            for row in group:
+                if not count:
+                    name = names.get(sid, row["name"])
+                    representative = {"id": row["id"], "title": row["title"]}
+                count += 1
+                institutions.update((r["id"], r) for r in row["institutions"])
+                fields.update((r["id"], r) for r in row["fields"])
+            yield {"id": sid, "name": name, "institutions": list(institutions.values()),
+                   "fields": list(fields.values()), "representative_work": representative, "work_count": count}
+
+
+def publish(db, items, updated, token=None, scholar_names=None, *, batch_size=1000, min_real=0):
+    if not 1 <= batch_size <= 5000:
+        raise ValueError("Batch size must be 1 to 5000.")
     db.execute("SELECT pg_advisory_xact_lock(8202)")
-    previous = db.execute("SELECT id,upstream_token FROM release WHERE active").fetchone()
-    if token and previous and token == previous["upstream_token"]:
-        return previous["id"], real, len(items) - real
-    prior_items = {}
-    if previous:
-        prior_items = {r["id"]: r["payload"] for r in db.execute(
-            "SELECT id,payload FROM work WHERE release_id=%s", (previous["id"],))}
-    snapshot = []
-    for item in items:
-        payload = {**item, "author_ids": [a["id"] for a in item["authors"]]}
-        old = prior_items.get(item["id"], {})
-        version_number = old.get("version", 0)
-        payload["version"] = version_number + (payload != {k: v for k, v in old.items() if k != "version"})
-        snapshot.append(payload)
+    old = db.execute("SELECT * FROM release WHERE active").fetchone()
+    if token and old and token == old["upstream_token"]:
+        if old["real_count"] < min_real or (min_real and old["simulated_count"]):
+            raise ValueError("Existing release does not satisfy real-only publication.")
+        return old["id"], old["real_count"], old["simulated_count"]
     rid = identifier("dv_")
-    db.execute("INSERT INTO release(id,upstream_token,published_at,real_count,simulated_count,active) "
-               "VALUES (%s,%s,%s,%s,%s,false)", (rid, token, updated, real, len(items) - real))
-    with db.cursor() as cur:
-        cur.executemany("INSERT INTO work VALUES (%s,%s,%s)",
-                        [(rid, work["id"], Jsonb(work)) for work in snapshot])
-        cur.executemany("INSERT INTO scholar VALUES (%s,%s,%s)",
-                        [(rid, sid, Jsonb(scholar)) for sid, scholar in scholars.items()])
+    db.execute("INSERT INTO release VALUES (%s,%s,%s,0,0,false)", (rid, token, updated))
+    real = simulated = 0
+    for batch in batches(items, batch_size):
+        previous = {}
+        if old:
+            previous = {row["id"]: row["payload"] for row in db.execute(
+                "SELECT id,payload FROM work WHERE release_id=%s AND id=ANY(%s)",
+                (old["id"], [w["id"] for w in batch]))}
+        with db.cursor().copy("COPY work(release_id,id,payload) FROM STDIN") as copy:
+            for item in batch:
+                if item["type"] not in TYPES or not item["title"]:
+                    raise ValueError("The release has incomplete public works.")
+                if not item["simulated"] and not item["sources"]:
+                    raise ValueError("Real works require source attribution.")
+                payload = {**item, "author_ids": list(dict.fromkeys(a["id"] for a in item["authors"]))}
+                prior = previous.get(item["id"], {})
+                version = prior.pop("version", 0)
+                payload["version"] = version + (payload != prior)
+                copy.write_row((rid, item["id"], Jsonb(payload)))
+                if item["simulated"]:
+                    simulated += 1
+                else:
+                    real += 1
+    if real < min_real or (min_real and simulated):
+        raise ValueError("Insufficient real works or simulated records present.")
+    for batch in batches(release_scholars(db, rid, scholar_names or {}), batch_size):
+        with db.cursor().copy("COPY scholar(release_id,id,payload,name_norm) FROM STDIN") as copy:
+            for scholar in batch:
+                copy.write_row((rid, scholar["id"], Jsonb(scholar), normalized(scholar["name"])))
     check = db.execute("SELECT count(*) n FROM work WHERE release_id=%s", (rid,)).fetchone()
-    if check["n"] != len(items):
+    if check["n"] != real + simulated:
         raise ValueError("Release reconciliation failed.")
+    db.execute("INSERT INTO b_search_job (release_id) VALUES (%s)", (rid,))
     db.execute("UPDATE release SET active=false WHERE active")
-    db.execute("UPDATE release SET active=true WHERE id=%s", (rid,))
-    return rid, real, len(items) - real
+    db.execute("UPDATE release SET active=true,real_count=%s,simulated_count=%s WHERE id=%s",
+               (real, simulated, rid))
+    return rid, real, simulated
 
 
 def fixture_items(fixture):
@@ -139,12 +205,14 @@ def fixture_items(fixture):
             items.append({**work, "authors": references([{"id": s, "name": names[s]} for s in work["scholar_ids"]]),
                           "institutions": references([{"id": i, "name": i} for i in work["institution_ids"]]),
                           "fields": references([{"id": f, "name": f} for f in work["field_ids"]]),
-                          "simulated": True, "sources": [], "source": {"name": "答辩模拟数据", "url": None, "link_status": "unknown"}, "venue": None, "abstract": work.get("abstract")})
+                          "simulated": True,
+                          "sources": [], "source": {"name": "答辩模拟数据", "url": None, "link_status": "unknown"}, "venue": None, "abstract": work.get("abstract")})
     return items, names
 
 
 def available_version(db):
-    version = db.execute("SELECT * FROM release WHERE active FOR SHARE").fetchone()
+    # All readers pin an immutable release by ID. No UPDATE privilege on release is required.
+    version = db.execute("SELECT * FROM release WHERE active").fetchone()
     if not version:
         raise Problem(503, "DEPENDENCY_UNAVAILABLE", "No public data version is available.")
     return version
@@ -174,23 +242,30 @@ def filters(args):
     return result
 
 
-def filtered_works(db, release_id, criteria):
-    sql = "SELECT payload FROM work WHERE release_id=%s"
+def filter_sql(release_id, criteria, *, scholars=False):
+    sql = "release_id=%s"
     values = [release_id]
-    if criteria["type"]:
-        sql += " AND payload->>'type' = ANY(%s)"
-        values.append(criteria["type"])
-    for name, operator in (("year_from", ">="), ("year_to", "<=")):
-        if criteria[name] is not None:
-            sql += f" AND (payload->>'year')::int {operator} %s"
-            values.append(criteria[name])
-    items = [row["payload"] for row in db.execute(sql, values)]
-    return [w for w in items if related(w, criteria)]
+    if not scholars:
+        if criteria["type"]:
+            sql += " AND payload->>'type' = ANY(%s)"
+            values.append(criteria["type"])
+        for name, operator in (("year_from", ">="), ("year_to", "<=")):
+            if criteria[name] is not None:
+                sql += f" AND (payload->>'year')::int {operator} %s"
+                values.append(criteria[name])
+    for key, field in (("institution_ids", "institutions"), ("field_ids", "fields")):
+        if criteria[key]:
+            sql += f" AND EXISTS (SELECT FROM jsonb_array_elements(payload->'{field}') r WHERE r->>'id'=ANY(%s))"
+            values.append(criteria[key])
+    return sql, values
 
 
-def related(item, criteria):
-    return all(not criteria[k] or any(ref["id"] in criteria[k] for ref in item[field])
-               for k, field in (("institution_ids", "institutions"), ("field_ids", "fields")))
+def filtered_works(db, release_id, criteria):
+    condition, values = filter_sql(release_id, criteria)
+    with db.cursor(name="b_filtered") as rows:
+        rows.execute("SELECT payload FROM work WHERE " + condition, values)
+        for row in rows:
+            yield row["payload"]
 
 
 def one(db, table, version, identifier_value):
@@ -223,7 +298,7 @@ def paged(items, args, metadata=None, forced_page=None):
             "page_size": size, "total": len(items)}
 
 
-def search(db, version, args, scholars=False):
+def search(db, version, args, scholars=False, css=None):
     criteria = filters(args)
     q_name = "name" if scholars else "q"
     query = query_text(args.get(q_name, ""), q_name)
@@ -233,14 +308,27 @@ def search(db, version, args, scholars=False):
     metadata = meta(version, args, q_name, criteria, query, order)
     if scholars and order != "relevance":
         raise invalid("sort")
+    page, size = page_args(args)
+    if page > 1 and not args.get("query_context"):
+        raise invalid("query_context")
+    if css and not scholars:
+        ids, total = css.search(version, criteria, query, order, page, size)
+        rows = {r["id"]: r["payload"] for r in db.execute(
+            "SELECT id,payload FROM work WHERE release_id=%s AND id=ANY(%s)", (version["id"], ids))}
+        if len(rows) != len(ids):
+            raise Problem(503, "DEPENDENCY_UNAVAILABLE", "Search results are out of sync.")
+        return {**metadata, "items": [rows[i] for i in ids], "page": page, "page_size": size, "total": total}
     tokens = set(query.split())
     if scholars:
-        rows = db.execute("SELECT payload FROM scholar WHERE release_id=%s", (version["id"],))
-        items = [r["payload"] for r in rows if related(r["payload"], criteria)]
-        names = [(normalized(s["name"]), s) for s in items]
-        names = [(name, s) for name, s in names if all(t in name for t in tokens)]
-        names.sort(key=lambda entry: (entry[0] != query, entry[1]["id"]))
-        items = [s for _, s in names]
+        condition, params = filter_sql(version["id"], criteria, scholars=True)
+        for token in sorted(tokens):
+            condition += " AND strpos(name_norm,%s)>0"
+            params.append(token)
+        total = db.execute("SELECT count(*) n FROM scholar WHERE " + condition, params).fetchone()["n"]
+        rows = db.execute("SELECT payload FROM scholar WHERE " + condition +
+                          ' ORDER BY (name_norm=%s) DESC, id COLLATE "C" LIMIT %s OFFSET %s',
+                          [*params, query, size, (page - 1) * size])
+        return {**metadata, "items": [r["payload"] for r in rows], "page": page, "page_size": size, "total": total}
     else:
         ranked = []
         for item in filtered_works(db, version["id"], criteria):
@@ -264,29 +352,40 @@ def stats(db, version, args, operation, browser=False):
     if operation == "distributions" and dimension not in FIELDS:
         raise invalid("dimension")
     metadata = meta(version, args, operation, criteria, dimension)
-    items = filtered_works(db, version["id"], criteria)
+    condition, params = filter_sql(version["id"], criteria)
     if operation == "cooperations":
-        return cooperations(items, args, metadata, browser)
+        return cooperations(db, condition, params, args, metadata, browser)
     if operation == "hotspots":
-        return hotspots(items, metadata, browser)
-    return distribution(items, dimension, metadata, browser)
+        return hotspots(db, condition, params, metadata, browser)
+    return distribution(db, condition, params, dimension, metadata, browser)
 
 
 def ratio(numerator, denominator):
     return numerator / denominator if denominator else None
 
 
-def distribution(items, dimension, metadata, browser):
+def distribution(db, condition, params, dimension, metadata, browser):
     counts, names, unknown = Counter(), {}, 0
     if dimension == "type":
         counts.update(dict.fromkeys(TYPES, 0))
-    for work in items:
-        refs = ([{"id": work["type"], "name": work["type"]}] if dimension == "type" else work[FIELDS[dimension]])
-        unique = {r["id"]: r["name"] for r in refs}
-        unknown += not unique
-        counts.update(unique.keys())
-        names.update(unique)
-    denominator = len(items)
+        rows = db.execute("SELECT payload->>'type' AS key,count(*) AS n FROM work WHERE " +
+                          condition + " GROUP BY 1", params)
+        counts.update({r["key"]: r["n"] for r in rows})
+        denominator = sum(counts.values())
+    else:
+        field = FIELDS[dimension]
+        denominator = db.execute("SELECT count(*) n FROM work WHERE " + condition, params).fetchone()["n"]
+        rows = db.execute(f"""
+            SELECT r->>'id' AS key, min(r->>'name') AS name, count(DISTINCT w.id) AS n
+            FROM work w LEFT JOIN LATERAL jsonb_array_elements(w.payload->'{field}') r ON true
+            WHERE {condition} GROUP BY 1
+        """, params)
+        for row in rows:
+            if row["key"] is None:
+                unknown = row["n"]
+            else:
+                counts[row["key"]] = row["n"]
+                names[row["key"]] = row["name"]
     groups, previous_count, rank = [], None, 0
     for index, (key, count) in enumerate(sorted(counts.items(), key=lambda entry: (-entry[1], entry[0])), 1):
         if count != previous_count:
@@ -302,21 +401,27 @@ def distribution(items, dimension, metadata, browser):
                                      "count": r["count"], "rank": r["rank"], "share": r["share"]} for r in groups]}
 
 
-def hotspots(items, metadata, browser):
+def hotspots(db, condition, params, metadata, browser):
     counts, names, totals = defaultdict(Counter), {}, Counter()
-    for work in items:
-        year = work.get("year")
-        totals[year] += 1
-        if year is not None:
-            counts[year].update({f["id"] for f in work["fields"]})
-            names.update({f["id"]: f["name"] for f in work["fields"]})
+    rows = db.execute(f"""
+        SELECT (payload->>'year')::int AS year, r->>'id' AS fid, min(r->>'name') AS name,
+               grouping(r->>'id') AS is_total, count(DISTINCT w.id) AS n
+        FROM work w LEFT JOIN LATERAL jsonb_array_elements(w.payload->'fields') r ON true
+        WHERE {condition}
+        GROUP BY (payload->>'year')::int, GROUPING SETS ((r->>'id'), ())
+    """, params)
+    for row in rows:
+        if row["is_total"]:
+            totals[row["year"]] = row["n"]
+        elif row["fid"] is not None:
+            counts[row["year"]][row["fid"]] = row["n"]
+            names[row["fid"]] = row["name"]
     public, browser_years = [], []
     for year in sorted(y for y in totals if y is not None):
         rows = []
         for fid, count in sorted(counts[year].items(), key=lambda row: (-row[1], row[0])):
             share = ratio(count, totals[year])
-            previous = ratio(counts[year - 1][fid], totals[year - 1])
-            delta = None if previous is None else share - previous
+            delta = count - counts[year - 1][fid] if totals[year - 1] else None
             public.append({"year": year, "field_id": fid, "count": count, "denominator": totals[year],
                            "share": share, "delta_previous_year": delta})
             rows.append({"field": {"id": fid, "name": names[fid]}, "count": count, "share": share, "delta": delta})
@@ -324,19 +429,11 @@ def hotspots(items, metadata, browser):
     common = {**metadata, "counting_rule": "Distinct dated works by field and year; undated works excluded."}
     if browser:
         return {**common, "years": browser_years, "unknown_count": totals[None],
-                "denominator": len(items) - totals[None]}
+                "denominator": sum(totals.values()) - totals[None]}
     return {**common, "items": public, "unknown_year_count": totals[None]}
 
 
-def cooperations(items, args, metadata, browser):
-    edges, names, unknown = defaultdict(list), {}, 0
-    for work in items:
-        ids = {a["id"]: a["name"] for a in work["authors"]}
-        unknown += not ids
-        names.update(ids)
-        for edge in combinations(sorted(ids), 2):
-            edges[edge].append(work["id"])
-    ordered = sorted(edges, key=lambda key: (-len(edges[key]), key))
+def cooperations(db, condition, params, args, metadata, browser):
     limit = integer(args, "edge_limit", 100, 1, 200)
     offset = 0
     if "cursor" in args:
@@ -345,22 +442,38 @@ def cooperations(items, args, metadata, browser):
         if not match or match[2] != fingerprint([metadata["query_context"], match[1]]):
             raise conflict("The cooperation cursor is no longer valid.", "QUERY_CONTEXT_EXPIRED")
         offset = int(match[1])
-    selected = ordered[offset:offset + limit]
-    more = offset + limit < len(ordered)
+    rows = db.execute(f"""
+        SELECT a.sid AS a, b.sid AS b, count(*) AS weight,
+               (array_agg(w.id ORDER BY w.id COLLATE "C"))[1:50] AS support
+        FROM work w
+        CROSS JOIN LATERAL jsonb_array_elements_text(w.payload->'author_ids') a(sid)
+        CROSS JOIN LATERAL jsonb_array_elements_text(w.payload->'author_ids') b(sid)
+        WHERE {condition} AND a.sid COLLATE "C" < b.sid COLLATE "C"
+        GROUP BY a.sid,b.sid
+        ORDER BY weight DESC, a.sid COLLATE "C", b.sid COLLATE "C" LIMIT %s OFFSET %s
+    """, [*params, limit + 1, offset]).fetchall()
+    more = len(rows) > limit
+    selected = [(r["a"], r["b"]) for r in rows[:limit]]
+    edges = {(r["a"], r["b"]): r for r in rows[:limit]}
     next_offset = str(offset + limit)
     cursor = next_offset + "." + fingerprint([metadata["query_context"], next_offset]) if more else None
     ids = sorted({sid for pair in selected for sid in pair})
+    names = {r["id"]: r["name"] for r in db.execute(
+        "SELECT id,payload->>'name' AS name FROM scholar WHERE release_id=%s AND id=ANY(%s)",
+        (metadata["data_version"], ids))}
     base = {**metadata, "counting_rule": "An undirected pair counts once per distinct work.",
             "truncated": more, "next_cursor": cursor}
     if browser:
-        return {**base, "denominator": len(items), "unknown_count": unknown,
+        totals = db.execute("SELECT count(*) n, count(*) FILTER (WHERE jsonb_array_length(payload->'author_ids')=0) u "
+                            "FROM work WHERE " + condition, params).fetchone()
+        return {**base, "denominator": totals["n"], "unknown_count": totals["u"],
                 "nodes": [{"id": sid, "name": names[sid]} for sid in ids],
-                "edges": [{"a": a, "b": b, "weight": len(edges[a, b]), "work_ids": sorted(edges[a, b])[:50]}
+                "edges": [{"a": a, "b": b, "weight": edges[a, b]["weight"], "work_ids": edges[a, b]["support"]}
                           for a, b in selected]}
     return {**base, "nodes": [{"scholar_id": sid, "name": names[sid]} for sid in ids],
-            "edges": [{"source_scholar_id": a, "target_scholar_id": b, "weight": len(edges[a, b]),
-                       "supporting_work_ids": sorted(edges[a, b])[:50]} for a, b in selected]}
+            "edges": [{"source_scholar_id": a, "target_scholar_id": b, "weight": edges[a, b]["weight"],
+                       "supporting_work_ids": edges[a, b]["support"]} for a, b in selected]}
 
 
 def to_stamp(seconds):
-    return stamp(datetime.fromtimestamp(seconds, UTC))
+    return stamp(datetime.fromtimestamp(seconds, timezone.utc))

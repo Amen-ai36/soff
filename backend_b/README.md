@@ -2,6 +2,8 @@
 
 本目录提供 PostgreSQL 后端、正向及回退迁移、启动命令和集成测试。遵循 main 中的公共 OpenAPI `0.3.0-joint-baseline`。成员 9 的 Vue 页面通过 `/api/v1/b` 使用同一服务，保留原有模拟模式入口。
 
+云端部署请先读 [B 组部署步骤与权限](CLOUD.md) 和 [成员 8 容量验证记录](../docs/contributions/member-08/implementation/cloud-validation.md)。命令从项目根目录运行，云端配置由部署环境注入。
+
 ## 本机答辩演示
 
 在仓库根目录打开 PowerShell。准备 Python 3.11+、Node 22.12+、npm 和一个空的 PostgreSQL 数据库，例如 `soff_b`。请使用你刚创建的数据库账号和连接地址。
@@ -35,9 +37,9 @@ npm run dev -- --strictPort
 ## 成员 7 数据交接与成员 10 部署
 
 1. 把成员 7 验收后的活动版 SQLite 数据库放到后端实例可读的位置，设置 `SOFF_ETL_DB`。如需网页发起采集任务，另设 `SOFF_ETL_SOURCES` 指向配置文件。格式示例为 `{"approved-papers":"manifests/papers.json"}`，路径相对于配置文件。每个来源配置声明一组成果类型，创建任务时须选完整组。任务实际执行沿用成员 7 的 worker，命令为 `python -m etl_b --db <SQLite路径> run <任务ID>`。网页受理任务后，worker 领取可运行任务。
-2. 执行 `python -m backend_b publish-etl --real-only`。导入对账后原子发布。搜索、详情、门户和统计共用一个版本。上游状态或许可变化时公开读取暂时返回 503，直到重新导入或成员 7 完成发布。部署模式要求至少 10,000 条真实成果且模拟条数为 0。成员 7 提供的校验日志仍是数据质量验收凭据。
-3. 设置 `SOFF_DATABASE_URL` 为独立数据库连接，部署时在连接串中配置 TLS 验证。设置 `SOFF_WEB_ORIGIN` 为用户实际访问的 HTTPS 源，例如 `https://demo.example.edu`。设置 `SOFF_EVIDENCE_SCANNER` 指向已就绪且签名库已更新的 ClamAV 命令。先执行 `migrate`，再以 `python -m backend_b serve` 启动服务，通过同源 HTTPS 反向代理转发 `/api/v1/`。浏览器 Cookie 在 HTTPS 模式会带 `Secure`。生产反向代理需在可信边缘按客户端 IP 落实匿名限流，应用本身按看到的客户端地址计数。前端用 `VITE_API_MODE=http` 构建。在团队部署服务器配置进程守护和日志。
-4. 由成员 10 定期执行 `python -m backend_b cleanup`，清理过期的会话、幂等记录和材料内容。私有材料当前存于 PostgreSQL，通过鉴权下载。正式 OBS 使用、CSS 索引验证、云 RDS 联通及 CodeArts 流水线均需在授权环境继续验证。当前检索在 PostgreSQL 读取后做规则排序，实际验证量见测试记录。
+2. 云库先迁移并核对权限，再由发布角色执行 `python -m backend_b publish-etl --real-only`。索引角色运行 `python -m backend_b sync-css`。最后由 Web 角色执行 `python -m backend_b check-cloud`。仅当真实成果至少 10,000 条、模拟为零且索引与上游一致时接入流量。具体配置和停机窗口见 [部署步骤](CLOUD.md)。
+3. `SOFF_WEB_ORIGIN` 使用前端实际 HTTPS 源，`SOFF_EVIDENCE_SCANNER` 指向具备更新签名库的 ClamAV。通过同源反向代理转发 `/api/v1/`，前端用 `VITE_API_MODE=http` 构建。由成员 10 配置守护、日志、边缘限流并定期执行 `python -m backend_b cleanup`。应用按直接来源地址计数，代理后须实测共享限流影响。
+4. 证明材料保存在 PostgreSQL 内并经鉴权下载。成员 7 负责 OBS 数据交接。云端成果检索使用 CSS，详情、学者与统计使用该发布版的 PostgreSQL 数据。无云环境变量时保留本机演示检索。
 
 材料上限 10 MiB。服务使用实际读取文件的方式核对 PDF、PNG、JPEG。演示模式可在未配置扫描程序时验证上传流程，正式模式会拒绝无扫描配置的上传。管理员审核和门户授权用同一个数据库事务。删除迁移会移除后端表和其中的数据，回退前备份并确认。
 
@@ -54,4 +56,4 @@ npm test
 npm run build
 ```
 
-[本次验证记录](../docs/contributions/member-08/implementation/final-backend-validation.md)
+[早期本机演示记录](../docs/contributions/member-08/implementation/final-backend-validation.md)

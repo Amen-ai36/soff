@@ -11,7 +11,7 @@ from . import catalog, claims, identity, portals
 from .db import Problem, fingerprint, identifier, invalid, missing, only, open_db, stamp
 
 
-def create_app(dsn, origin, *, demo=False, etl_path=None, scanner=None, sources_path=None):
+def create_app(dsn, origin, *, demo=False, etl_path=None, scanner=None, sources_path=None, search_client=None):
     parsed = urlsplit(origin)
     loopback = parsed.hostname in ("127.0.0.1", "localhost", "::1")
     if (parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username
@@ -23,6 +23,9 @@ def create_app(dsn, origin, *, demo=False, etl_path=None, scanner=None, sources_
     app.config.update(MAX_CONTENT_LENGTH=11 * 1024 * 1024, MAX_FORM_PARTS=8)
     app.json.ensure_ascii = False
     secure = parsed.scheme == "https"
+    guard = catalog.SourceGuard(etl_path)
+    app.extensions["source_guard"] = guard
+    app.extensions["css"] = search_client
 
     @app.before_request
     def prepare():
@@ -93,11 +96,13 @@ def create_app(dsn, origin, *, demo=False, etl_path=None, scanner=None, sources_
     def release():
         version = catalog.available_version(g.db)
         if version["upstream_token"]:
-            catalog.check_source(etl_path, version["upstream_token"])
+            guard.check(version["upstream_token"])
         elif not demo:
             raise Problem(503, "DEPENDENCY_UNAVAILABLE", "A validated ETL release is required.")
         if not demo and (version["real_count"] < 10000 or version["simulated_count"]):
             raise Problem(503, "DEPENDENCY_UNAVAILABLE", "The release requires 10,000 real works and zero simulated records.")
+        if search_client:
+            search_client.check(g.db, version)
         return version
 
     @app.get("/health")
@@ -137,7 +142,7 @@ def create_app(dsn, origin, *, demo=False, etl_path=None, scanner=None, sources_
     @browser_api.get("/works")
     def works():
         version = release()
-        result = catalog.search(g.db, version, request.args)
+        result = catalog.search(g.db, version, request.args, css=search_client)
         if not browser():
             result["items"] = [catalog.public_work(w, result["updated_at"]) for w in result["items"]]
         return result
@@ -200,10 +205,14 @@ def create_app(dsn, origin, *, demo=False, etl_path=None, scanner=None, sources_
     @browser_api.get("/facets")
     def facets():
         version = release()
-        rows = g.db.execute("SELECT payload FROM work WHERE release_id=%s", (version["id"],)).fetchall()
-        return {**{key: sorted(catalog.references([ref for row in rows for ref in row["payload"][key]]),
-                               key=lambda ref: ref["id"]) for key in ("fields", "institutions")},
-                "data_version": version["id"]}
+        result = {"data_version": version["id"]}
+        for field in ("fields", "institutions"):
+            result[field] = g.db.execute(f"""
+                SELECT r->>'id' AS id, min(r->>'name') AS name FROM work w
+                CROSS JOIN LATERAL jsonb_array_elements(w.payload->'{field}') r
+                WHERE release_id=%s GROUP BY 1 ORDER BY 1
+            """, (version["id"],)).fetchall()
+        return result
 
     @api.post("/private/evidence")
     @browser_api.post("/private/evidence")
