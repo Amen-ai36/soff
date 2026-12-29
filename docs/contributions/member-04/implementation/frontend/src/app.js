@@ -152,27 +152,16 @@ async function page(name, id) {
   if (name === 'work') {
     const w = await provider.getWork(id)
     if (!w) return empty('该成果暂不可访问。')
-    let recommendations = ''
-    if (real) {
-      try {
-        const matches = relatedWorks(w, await provider.relatedCandidates())
-        recommendations = `<section class="card related"><h2>相关成果与推荐依据</h2>
-          <p>从当前公开范围前 100 条中，按标题共同词的数量排序，最多展示 3 条。共同词仅供探索。</p>
-          ${matches.map((r) => `<article><a href="#work/${enc(r.id)}">${esc(r.title)}</a><p>共同词 · ${esc(r.matches.join('、'))}</p></article>`).join('') || empty('当前候选中没有匹配的标题词。')}</section>`
-      } catch (error) {
-        if (error.stale) throw error
-        recommendations = empty('暂时无法读取相关成果，仍可查看当前详情。')
-      }
-    }
     const authors = directory
       ? [...new Map(w.signatures.map((a) => [a.id, a])).values()]
       : await Promise.all(w.authors.map((a) => provider.getScholar(a)))
-    return (
+    const html = (
       heading(w.title, `${w.type} · ${w.year ?? '年份未知'}${w.simulated ? ' · 模拟' : ''}`) +
       `<div class="two-columns"><article class="card"><h2>成果信息</h2><p>${label(w.abstract, '暂无摘要或 DOI')}</p><p>机构　${label(w.institution)}</p>
       <p>来源　${label(w.source)}</p>${directory && w.version ? `<p class="muted">发布版本　${esc(w.version)}</p>` : ''}<p>${real ? '发表时间' : config.sandbox ? '读取时间' : '更新时间'}　${label(w.updatedAt)}</p><details><summary>成果编号</summary>${esc(w.id)}</details>
-      ${real ? '' : link('feedback/' + enc(id), '提交纠错')} ${link('works', '返回成果')}</article><aside><h2>署名学者</h2>${authors.filter(Boolean).map(person).join('') || empty('暂无可核对的学者信息。')}</aside></div>${recommendations}`
+      ${real ? '' : link('feedback/' + enc(id), '提交纠错')} ${link('works', '返回成果')}</article><aside><h2>署名学者</h2>${authors.filter(Boolean).map(person).join('') || empty('暂无可核对的学者信息。')}</aside></div>`
     )
+    return real ? { html: html + '<div data-related role="status">正在读取相关成果…</div>', work: w } : html
   }
   if (name === 'published' && config.sandbox) {
     const current = Math.max(1, Number.parseInt(id, 10) || 1)
@@ -332,6 +321,19 @@ function realTaskControls(t) {
 const lookup = {}
 const failure = (e) =>
   `<div class="notice error" role="alert">${esc(e.message)} ${e.stale ? action('refresh-release','重新加载') : action('reload', '重试')} ${config.readOnly ? '' : link('login', '登录')}</div>`
+async function showRelated(node, w) {
+  let html
+  try {
+    const matches = relatedWorks(w, await provider.relatedCandidates())
+    html = `<section class="card related"><h2>相关成果与推荐依据</h2>
+      <p>从当前公开范围前 100 条中，按标题共同词的数量排序，最多展示 3 条。共同词仅供探索。</p>
+      ${matches.map((r) => `<article><a href="#work/${enc(r.id)}">${esc(r.title)}</a><p>共同词 · ${esc(r.matches.join('、'))}</p></article>`).join('') || empty('当前候选中没有匹配的标题词。')}</section>`
+  } catch (error) {
+    html = error.stale ? failure(error) : empty('暂时无法读取相关成果，仍可查看当前详情。')
+  }
+  // A newer route replaces the entire shell, including this placeholder.
+  if (node.isConnected) node.innerHTML = html
+}
 async function render() {
   const token = gate.next()
   const url = route()
@@ -347,7 +349,8 @@ async function render() {
     body = failure(e)
   }
   if (!gate.isCurrent(token) || route() !== url) return
-  shell(body)
+  shell(body.html ?? body)
+  if (body.work) void showRelated(app.querySelector('[data-related]'), body.work)
   if (info) {
     message(info)
     info = ''

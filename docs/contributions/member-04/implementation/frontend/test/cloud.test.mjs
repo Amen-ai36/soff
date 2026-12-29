@@ -34,3 +34,30 @@ test('read-only DBLP never sends a write request',async (t)=>{
   await assert.rejects(createRealProvider(config).login({}),/只读/)
   assert.equal(spy.mock.callCount(),0)
 })
+
+test('only identical outstanding read-only requests share a fetch', async (t) => {
+  const spy = t.mock.method(globalThis, 'fetch', async () => Response.json(listing))
+  const api = createRealProvider(config)
+  const other = createRealProvider(config)
+  await Promise.all([api.searchWorks(query), api.searchWorks(query),
+    api.searchWorks({...query, page:2}), other.searchWorks(query)])
+  assert.equal(spy.mock.callCount(), 3)
+  await api.searchWorks(query)
+  assert.equal(spy.mock.callCount(), 4)
+  const writable = createRealProvider({...config, readOnly:false})
+  await Promise.all([writable.searchWorks(query), writable.searchWorks(query)])
+  assert.equal(spy.mock.callCount(), 6)
+})
+
+test('failed reads are evicted and network errors are actionable', async (t) => {
+  let n = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    if (++n === 1) throw new TypeError('Failed to fetch')
+    return Response.json(listing)
+  })
+  const api = createRealProvider(config)
+  const first = await Promise.allSettled([api.searchWorks(query),api.searchWorks(query)])
+  assert(first.every(r => r.status === 'rejected' && /网络/.test(r.reason.message)))
+  assert.equal((await api.searchWorks(query)).total,1)
+  assert.equal(n,2)
+})

@@ -42,7 +42,17 @@ export function createRealProvider(config) {
   let release = ''
   const stale = () => Object.assign(Error('数据版本已变化，请重新加载当前页面。'), { status:409, stale:true })
   if (!['/api/v1', '/sample-api'].includes(config.base)) throw Error('请使用同源接口')
-  const request = async (path, options = {}) => {
+  // Only concurrent public reads on this provider may share a response.
+  const pending = new Map()
+  const request = (path, options = {}) => {
+    if (!config.readOnly || options.method || token) return send(path, options)
+    const key = JSON.stringify([release, path])
+    if (!pending.has(key)) {
+      pending.set(key, send(path, options).finally(() => pending.delete(key)))
+    }
+    return pending.get(key)
+  }
+  const send = async (path, options) => {
     if (config.readOnly && options.method) throw Error('公开样本只读')
     const dbRead = config.directory && !options.method && /^\/(works|statistics|scholars)(?:[/?]|$)/.test(path)
     const reference = dbRead && /^(?:\/works[/?]|\/statistics\?)/.test(path)
@@ -57,6 +67,10 @@ export function createRealProvider(config) {
         ...(token ? { Authorization: 'Bearer ' + token } : {}),
         ...(options.headers || {}),
       },
+    }).catch(error => {
+      if (!config.readOnly) throw error
+      if (error.name === 'TimeoutError') throw Error('请求超时，请稍后重试。')
+      throw Error('网络连接中断，请检查网络后重试。')
     })
     const payload = await response.json().catch(() => null)
     if (!response.ok) {
@@ -66,6 +80,7 @@ export function createRealProvider(config) {
         status: response.status,
       })
     }
+    if (config.readOnly && !payload) throw Error('未收到完整数据，请重试。')
     if (dbRead) {
       const version = payload?.data_version
       if (version) {
