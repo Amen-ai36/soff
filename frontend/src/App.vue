@@ -3,7 +3,7 @@ const preview = import.meta.env.VITE_READ_ONLY === 'true'
 // 外壳：导航、会话入口与模拟模式提示。管理入口只是显示上的引导，权限以服务端为准。
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
-import mark from './assets/atlas-mark.svg'
+import mark from './assets/atlas-mark.svg?no-inline'
 import { useApi } from './composables/useApi'
 import { useSession } from './composables/useSession'
 import { useFeatures } from './features/registry'

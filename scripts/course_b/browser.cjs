@@ -11,7 +11,7 @@ const started = performance.now()
 const startPath = '/b-course/'
 const apiPrefix = '/b-course/api/v1/b/'
 const panels = { types: 'types', institutions: 'inst', fields: 'fields', hotspots: 'hot', collaborations: 'collab' }
-const assetPattern = /^\/b-course\/assets\/(?:(?:index|vue-router|HomeView|WorkSearchView|WorkDetailView|WorkCard|PaginationBar|useAsync|display|ScholarPortalView|portalEntry|StatsView)-[A-Za-z0-9_-]{8,32}\.js|index-[A-Za-z0-9_-]{8,32}\.css)$/
+const assetPattern = /^\/b-course\/assets\/(?:(?:index|vue-router|HomeView|WorkSearchView|WorkDetailView|WorkCard|PaginationBar|useAsync|display|ScholarPortalView|portalEntry|StatsView)-[A-Za-z0-9_-]{8,32}\.js|index-[A-Za-z0-9_-]{8,32}\.css|atlas-(?:mark|orbits)-[A-Za-z0-9_-]{8,32}\.svg)$/
 const report = { requests: 0, blocked: 0, version_checked: [], errors: [] }
 const last = new Map()
 let stage = 'start'
@@ -410,6 +410,8 @@ async function run() {
     const typePanel = page.locator('main section[aria-labelledby="stats-types"]')
     await typePanel.locator('tbody tr').first().waitFor()
     await focus(typePanel)
+    const loadGraph = page.getByRole('button', { name: '加载全部合作关系', exact: true })
+    if (await loadGraph.isVisible()) await loadGraph.click()
     await Promise.all(Object.entries(panels).map(async ([kind, id]) => {
       const section = page.locator('main section[aria-labelledby="stats-' + id + '"]')
       const meta = section.locator('p').filter({ hasText: VERSION })
@@ -455,6 +457,10 @@ function selfTest() {
   assert.throws(() => allow(request(startPath, 'GET', true)), Failure)
   report.requests = 0
   assert.equal(allow(request('/b-course/assets/HomeView-abcdefgh.js')).kind, null)
+  for (const name of ['atlas-mark', 'atlas-orbits']) {
+    assert.equal(allow(request(`/b-course/assets/${name}-abcdefgh.svg`)).kind, null)
+  }
+  assert.throws(() => allow(request('/b-course/assets/unknown-abcdefgh.svg')))
   assert.equal(allow(request(apiPrefix + 'stats/types')).kind, 'types')
   const query = apiPrefix + 'works?q=analysis&page_size=20&sort=relevance&page='
   assert.equal(allow(request(query + '1')).kind, 'works')

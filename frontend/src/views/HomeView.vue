@@ -8,7 +8,7 @@ import { useAsync } from '../composables/useAsync'
 import { MESSAGES, MAX_KEYWORD_LENGTH } from '../domain/searchQuery'
 import { WORK_TYPES, type Facets, type WorkType } from '../domain/types'
 import { TYPE_LABEL } from '../domain/display'
-import atlas from '../assets/atlas-orbits.svg'
+import atlas from '../assets/atlas-orbits.svg?no-inline'
 
 const typeCopy: Record<WorkType, { code: string; title: string; shape: string }> = {
   paper: { code: '01', title: '浏览期刊论文与会议成果', shape: 'M5 4h9l5 5v11H5zm9 0v5h5M8 12h8m-8 4h8' },
