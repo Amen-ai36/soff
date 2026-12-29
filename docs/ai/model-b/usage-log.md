@@ -331,3 +331,20 @@
 | 过程记录 | 发现 Windows `core.autocrlf=true` 导出使夹具清单变 CRLF、2 项夹具哈希测试失败，改 `git -c core.autocrlf=false` 导出后通过；`backend_b/tests` 无 `__init__.py`，`-t .` 在 Python 3.10 下报不可导入，按 README 不带 `-t .` 运行；依赖装在 ECS 仓库外目录；测试使用实例管理员账号与 `soff_b_sample` 临时 schema。 |
 | 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
 | 遗留问题 | 本地 ES 集成测试跳过；B 组受限账号未创建；容量/并发压测未做；`.gitattributes` 夹具 LF 建议未实施。 |
+
+## B-M7-019 收尾：文档状态更新、.gitattributes 夹具保护与 Issue #23 回复
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-29 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 按成员 7 授权完成剩余可做事项：更新过时文档状态、新增 `.gitattributes` 保护夹具 LF 字节、回复 Issue #23、为分支上未进入 `b` 的提交开 PR |
+| 对应 SPEC | 无业务代码改动；`.gitattributes` 修复 `etl_b/fixtures/**` 在 Windows `core.autocrlf=true` 检出时的换行转换（SPEC-M7-DEPLOY-ADAPT §8 夹具原字节哈希） |
+| 提示词 | [prompts/B-M7-019.md](prompts/B-M7-019.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 新增 `.gitattributes`；更新 `docs/contributions/member-07/etl-implementation-b.md`（§1 对接行、§7 测试数）、`etl_b/README.md`（OpenAlex 百万级说明、部署适配注记、人工审查编号范围）、`docs/contributions/member-07/README.md`（实施与验证材料链接）、本记录与提示词摘要；Issue #23 回复评论（脱敏，不含口令/地址/连接串/资源 ID/证书） |
+| 测试命令 | `git -c core.autocrlf=true archive --worktree-attributes HEAD | tar -x` 导出后检查夹具摘要并跑 `python -B -m unittest discover -s etl_b/tests -t . -q`；仓库内同命令复跑 |
+| 测试结果 | 夹具 `etl_b/fixtures/soff-smoke-v1/manifest.json` 仍为 3,771 字节、SHA-256 `5988ee3e…`（不再被转成 CRLF）；`etl_b` 247 项通过。 |
+| 过程记录 | 2026-12-29 B 组统一测试发现 Windows `core.autocrlf=true` 导出会改变夹具字节导致 2 项夹具哈希测试失败，本次加 `.gitattributes`（`etl_b/fixtures/** -text`）修复并验证；同时把 `etl-implementation-b.md` §1「对接成员 8 未做」、§7「188 项」等过时表述改为当前状态。Issue #23 按「组别 / 提交号 / 验证结果 / 阻塞项」回复。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | 人工审查（B-M7-001、003、005～019）仍需成员 7 本人完成；OBS 测试对象清理、受限账号、容量压测等见 `cloud-sample-validation-20261228.md` §6 与 `b-group-unified-test-20261229.md` §4。 |

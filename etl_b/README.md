@@ -138,7 +138,7 @@ python -B -m etl_b --db etl.sqlite3 run <task_id>
 
 - 无 key 只能取第一页（实测第二页起 401），所以 `--count` 超过 200 且无 key 时脚本直接拒绝，不发请求。
 - 中途失败后重跑同一条命令即可续抓；换过滤条件会被拒绝。`--approve` 表示已人工确认许可（OpenAlex 数据为 CC0，最终确认由成员 7 或组长负责）。
-- 已用 200 条真实样本在临时目录验证过完整流水线；**百万级真实数据尚未抓取**，所以真实成果计数仍不满足要求（规模口径已按用户要求改为百万级，以成员 1/6 最终确认为准）。
+- 已用 200 条真实样本在临时目录验证过完整流水线；**OpenAlex 路径的百万级真实数据尚未抓取**（Crossref 路径已完成 1,006,537 条，见上节），所以 OpenAlex 路径的真实成果计数仍不满足要求（规模口径已按用户要求改为百万级，以成员 1/6 最终确认为准）。
 
 ## 容量
 
@@ -154,7 +154,7 @@ python -B -m etl_b --db etl.sqlite3 run <task_id>
 
 - 已做：环境变量配置加载与启动拒绝；`ETL_MANIFEST_SHA256`/数据集版本核对；`previous_task_id` 的 STOPPED、账号、来源、类型、输入摘要、规则版本校验与检查点/回执/计数继承；`task.version` 状态更新递增；`processed_count`；不透明 `data_version` 编码（绑定组别、范围、发布序号、输入摘要、规则版本、快照摘要）；`observation.acquired_at`；`soff-smoke-v1` 原字节提取（`etl_b/fixtures/soff-smoke-v1/`）与转换（`etl_b/fixtures.py`）。
 - 服务器验证（2026-12-24，ECS `ecs-a0a1`，Ubuntu 22.04，Python 3.10.12，SQLite 3.37.2；部署在独立目录 `/opt/soff-m7-20261224`，未改动 A 组服务）：上传包 SHA-256 校验一致；先发现 Python 3.10 的 `SpooledTemporaryFile` 没有 `readable()`（3.11 才实现），在 `sources.py` 加 `_SpooledTemp` 兼容子类并补回归测试后，128 项测试全部通过；`soff-smoke-v1` 转换 → `create` → `run` → `status` → `report` 联调成功，任务 `SUCCEEDED`，`processed_count=8`，valid 5 / quarantine 2 / review 1，5 条成果写入快照与 outbox（全部 simulated=1），`data_version=b-4b93b0cb-0001-4df92410a6d5`。该目录目前以 root 运行、仅为联调验证，不是正式部署。
-- 未做：RDS PostgreSQL 适配（需驱动与实例）、OBS 上传/读取（需运行身份授权到 `dev/b/`）。
+- 未做：RDS PostgreSQL 适配（需驱动与实例）、OBS 上传/读取（需运行身份授权到 `dev/b/`）。（2026-12-28/29 更新：经成员 8 `backend_b` 完成 RDS 发布与 CSS 索引；OBS 用 ECS 实例委托临时凭据部分验证，见下文「未完成与已知限制」及 `docs/contributions/member-07/cloud-sample-validation-20261228.md` §5.2、§5.3。）
 - `soff-smoke-v1` 转换后运行结果（本地合成夹具，非公共验收）：读 8 条（`awards.csv` 两条，契约文字记 7 条，以实物为准待组长确认）；valid 5（new 5）、quarantine 2（空标题、专利号 `SIM-001-A1` 不符合 B 组专利格式）、review 1（同 DOI 标题冲突）。转换的 `acquired_at` 取 `2026-12-13T00:00:00Z`，待确认。
 
 ## 未完成与已知限制
@@ -172,4 +172,4 @@ python -B -m etl_b --db etl.sqlite3 run <task_id>
 - 行覆盖率（标准库 `trace.Trace(count=1)`，2026-12-27，188 项测试（此后新增水位、管理员合并/拆分、OBS、增量抓取共 59 项，合计 247 项，未重测覆盖率），测试发现放在 `runfunc` 内）：全部 15 个模块 1912/2211 = 86.5%（aliases 84.0%、metrics 91.3%、clean 88.3%、config 97.7%、fetch_crossref 84.2%、fetch_openalex 81.8%、fixtures 74.4%、gate 91.3%、online 93.0%、pipeline 95.5%、resolve 86.7%、sources 85.7%、store 94.7%、tasks 88.4%、`__main__` 47.2%）。这只是行覆盖，不代表分支或边界覆盖；`fetch_openalex.py` 未覆盖的是真实联网部分，`aliases.py` 未覆盖的是命令行错误分支，`tasks.py` 部分错误分支未被执行。单行超过 1 MiB 的行按坏行隔离，非法 UTF-8 判契约不匹配且不重试（均有测试）；没有 XXE 测试（未实现 XML 适配器）。
 - 服务器上没有 OpenAlex API key：无 key 时 `--count 1000000` 直接拒绝（不发请求），单页可访问（实测返回 2 条）；OpenAlex 百万级采集仍待申请 key（Crossref 路径不依赖 key）。
 - 作者消歧的 Precision/Recall/F1（SPEC-M7-RESOLVE §6）没有独立标注样本，**不适用**（不填 100%）。`metrics.py` 在真实 100 万条 Crossref 库上给出描述性统计（作者提及 4,405,541 条：ORCID 74,064、无强证据 4,331,477；学者 ID 4,395,153 个；姓名比较键 2,466,534 个中 709,497 个对应多个学者 ID；机构条目 0），并支持 `--labels` 传入独立标注样本后按提及对计算 P/R/F1；详见 `docs/contributions/member-07/etl-implementation-b.md` §7 与 `docs/contributions/member-07/author-metrics-local-1m.json`。
-- **人工审查尚未进行**，见 `docs/ai/model-b/usage-log.md` B-M7-001（B-M7-003、005～014 同样待成员 7 审查）。
+- **人工审查尚未进行**，见 `docs/ai/model-b/usage-log.md` B-M7-001（B-M7-003、005～018 同样待成员 7 审查）。
