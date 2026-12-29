@@ -4,6 +4,8 @@
 
 ## 1. 在授权环境准备配置
 
+整合候选的 `soff-scale-1m-v1` 正式导入和验收还需随包保留 `docs/deliverables/05-implementation/freeze-v1/freeze.json` 原始字节。程序在同一只读事务中核对来源三元组摘要和活动快照；文件缺失、版本漂移、来源错配均中止。该核验不替代数据库与 CSS 的逐 ID 对账。
+
 运行目录须包含 `backend_b/`、`etl_b/` 和 `docs/contributions/member-08/component-design/data/elasticsearch-mapping.json`。使用 Python 3.11+ 隔离环境及仓库固定依赖。已移除 `datetime.UTC` 的依赖，尚未在 ECS 的 Python 3.10 上验证全部依赖。配置通过服务管理器或私密环境文件注入，命令行不带密码。所有命令在仓库根目录运行。
 
 | 项目 | 由谁配置 | 设置与检查 |

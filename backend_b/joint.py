@@ -1,4 +1,4 @@
-"""SPEC-M8-JOINT. B-only release worker and independent frozen-input checks."""
+"""SPEC-M8-JOINT and SPEC-INTEGRATION-01: publication and frozen-input checks."""
 import hashlib
 import json
 import sqlite3
@@ -10,6 +10,49 @@ from etl_b.sources import load_manifest
 
 from .catalog import TYPES, SourceGuard, publish, to_stamp, upstream_db, upstream_release
 from .import_etl import iter_works
+
+
+def ordered_digest(rows):
+    # A 91630b1, scripts/joint_audit.py: hash ordered source triples, not internal work IDs.
+    digest = hashlib.sha256()
+    prior = None
+    count = 0
+    for row in rows:
+        key = row[:2]
+        if prior is not None and key <= prior:
+            raise ValueError("Duplicate or unordered source identity.")
+        prior = key
+        count += 1
+        digest.update((json.dumps(tuple(row), separators=(",", ":")) + "\n").encode())
+    return count, digest.hexdigest()
+
+
+def verify_source_set(source, release, lock):
+    # This frozen version has exactly one real source per published work. Restrict
+    # the join to the selected snapshot so historical versions cannot mask omissions.
+    size = lock["real"]
+    if (release["status"] != "active" or release["group_code"] != "b"
+            or release["input_hash"] != lock["b_manifest_fingerprint"]
+            or release["rule_version"] != lock["rules"]["b"]
+            or release["canonical_real"] != size or release["canonical_simulated"]):
+        raise ValueError("Unexpected frozen release metadata.")
+    params = (release["id"],)
+    coverage = source.execute("""
+        SELECT count(*), count(DISTINCT o.work_id) FROM snapshot s
+        LEFT JOIN observation o ON o.work_id=s.work_id AND o.disposition='valid' AND o.withdrawn=0
+        WHERE s.version_id=?
+    """, params).fetchone()
+    if tuple(coverage) != (size, size):
+        raise ValueError("Expected exactly one active source per frozen work.")
+    rows = source.execute("""
+        SELECT o.source,o.source_record_id,o.work_type FROM observation o
+        JOIN snapshot s USING(work_id) JOIN work w USING(work_id)
+        WHERE s.version_id=? AND o.disposition='valid' AND o.withdrawn=0 AND o.simulated=0
+          AND w.simulated=0 AND w.active=1 AND w.work_type=o.work_type
+        ORDER BY o.source,o.source_record_id
+    """, params)
+    if ordered_digest(rows) != (size, lock["ordered_source_sha256"]):
+        raise ValueError("Frozen source identity or type mismatch.")
 
 
 def install_gate(path):
@@ -128,6 +171,15 @@ def verify_source(source, row, common, expected, expected_b):
         (manifest.fingerprint,)).fetchone()
     if unexpected:
         raise ValueError("Mixed ETL manifests.")
+    if manifest.dataset_version == "soff-scale-1m-v1":
+        path = Path(__file__).resolve().parents[1] / "docs/deliverables/05-implementation/freeze-v1/freeze.json"
+        raw = path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != "fc10cb697a791d942b6cadade56d92c8e7dbcf5caa97d2718a4295cdca5433ec":
+            raise ValueError("Changed freeze lock.")
+        lock = json.loads(raw)
+        if expected != lock["sha256"]["manifest.json"] or expected_b != lock["sha256"]["manifest-b.json"]:
+            raise ValueError("Unexpected frozen manifests.")
+        verify_source_set(source, row, lock)
     return manifest
 
 
