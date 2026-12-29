@@ -16,7 +16,7 @@
 | 部署适配（SPEC-M7-DEPLOY-ADAPT） | 配置加载与启动拒绝、清单摘要/数据集版本核对、`previous_task_id` 校验与继承、版本递增、`processed_count`、不透明 `data_version`、`observation.acquired_at`、`soff-smoke-v1` 夹具转换已实现并测试；**PostgreSQL/OBS 未在 `etl_b` 内实现**（2026-12-28/29：经成员 8 `backend_b` 完成 RDS/CSS 发布，OBS 全量快照由 `soff-obs@b` 定时任务归档，见 §9 第 3、8 项） |
 | 不少于 1,000,000 条（百万级）**真实**成果入库 | **本机与 ECS 均已验证**：① 本机 Crossref 真实数据 1,000,961 行 → `SUCCEEDED`，`canonical_real=1,000,096`（valid 1,000,096 / quarantine 865 / new 1,000,096 / 弱匹配复核建议 7,537），`data_version=b-96293dcd-0001-2527f221d100`（年份 97.7% 为 2015）；② ECS 按年分桶 1,006,819 行 → `SUCCEEDED`，`canonical_real=1,006,537`（valid 1,006,537 / quarantine 282 / new 1,006,537 / 弱匹配复核建议 2,989），`data_version=b-96293dcd-0001-524f92dea128`，2015–2023 各年约 11%。数据在临时目录与服务器目录，未进入交付目录 |
 | 对接成员 8 的数据库与索引 | 2026-12-28 经成员 8 `backend_b` 完成样本 1,000 / 10,000 / 100,000 条与全量 1,006,537 条发布到 RDS 样本库与 CSS 索引并对账（`ids_match=true`，见 `cloud-sample-validation-20261228.md` §5.2）；`etl_b` 自身 `outbox` 仍只落库，没有消费者 |
-| 人工审查 | **未进行** |
+| 人工审查 | 成员 7 已于 2026-12-29 审阅并确认通过（见 `docs/ai/model-b/usage-log.md` B-M7-001、003、005～024） |
 
 ## 2 数据流
 
@@ -90,7 +90,7 @@ B 组：STOPPED 为终态，要再运行需新建任务并带 `previous_task_id`
 ## 9 未完成事项
 
 1. 真实百万级数据：2026-12-26 已用 Crossref（免 key）在本机完成 1,000,961 条真实数据入库；2026-12-27 在 ECS `/opt/soff-m7-20261226` 用 `--balanced` 按年分桶完成 1,006,819 条入库（`SUCCEEDED`，`canonical_real=1,006,537`，2015–2023 各年约 11%，见 §7）。数据已归档（不进 git 仓库）：本机 `C:\Users\Helium\Desktop\soff-data-archive\local-single-cursor-20261226\`（含 `ARCHIVE.md` 与各文件 SHA-256），服务器 `/opt/soff-m7-20261226/var/crossref-1m/`；详见 `docs/contributions/member-07/data-archive.md`。
-2. 人工审查 `etl_b/` 全部代码并补充 `docs/ai/model-b/usage-log.md`。
+2. 人工审查 `etl_b/` 全部代码并补充 `docs/ai/model-b/usage-log.md`：成员 7 已于 2026-12-29 审阅并确认通过（B-M7-001、003、005～024；B-M7-002 于 2026-12-14 确认）。
 3. 与成员 8 对接入库与索引：2026-12-28 已完成真实 Crossref 样本 1,000 → 10,000 → 100,000 条经 `backend_b`（origin/b `608fefc`）写入 RDS 样本库 `soff_b_sample` 与 3 个 CSS 样本索引 `soff-dev-b-m7-sample-real-*` 的三处计数/ID 对账（真实 1,000 / 10,000 / 100,000，模拟 0；模拟夹具 5 条另测）；同日晚用成员 8 流式版本（origin/b `95c5138`）完成**全量 1,006,537 条**发布与索引：`dv_6e9ff0ae1595463fa58f91fe878767e4`（real 1,006,537 / simulated 0），RDS `soff_b_sample` 4,776 MB（work 1,006,537、scholar 4,711,258），CSS 索引 `soff-dev-b-m8-idx_dee6b095b2cf414484cb1d362b7d0ad0`（1,006,537 文档，别名 `soff-dev-b-m8-current`），`ids_match=true`，集群 green；详见 `cloud-sample-validation-20261228.md` §5.2。未做：outbox 消费、撤回 epoch、`migrate --down` 回退验证、成员 8 查询接口端到端验证；仍用管理员账号（B 组受限业务账号未创建）；OBS 已用 ECS 实例委托临时凭据完成样本上传，并经 `soff-obs@b` 归档全量快照；仍缺 B 组受限 AK/SK 与回读/清理权限。
 4. 作者消歧指标、机构 ROR 对照表：2026-12-27 已补 `etl_b/metrics.py`（真实 100 万条库描述性统计，P/R/F1 因无独立标注样本报告不适用）与 `etl_b/aliases.py`（ROR 转储 → `organization_aliases` 候选表）；OpenAlex 透传机构 `ror`。2026-12-28 从官方 `ror-community/ror-data` 仓库取得 v2.17（2026-12-14）转储并生成候选表（153,858 条 → 227,251 键，丢弃歧义 1,703、非活跃 3,955；归档在仓库外 `soff-data-archive\ror-data-v2.17-20261214\`，见 `data-archive.md`），2026-12-29 经成员 7 **人工批准**并写入新版本清单 `manifest-v2.json`（`version: 2`，227,251 个别名；ECS 归档指纹 `2ee0a929…` / 本地归档指纹 `4c29a74d…`；原 `manifest.json` 未改动，按 SPEC 需用新清单新建任务后生效；Crossref 无机构条目，不影响已发布版本；见 `data-archive.md` §3.1）。真实 Crossref 样本机构条目数为 0（适配器不取机构）；独立标注样本仍待人工标注。
 5. 簇级冲突接入管线：2026-12-27 已按 SPEC-M7-RESOLVE §2.1 语义接入（`cluster_records` 整簇检查），有测试；当前数据模型下论文只有一个跨记录强标识，多成果簇分支未被真实数据触发。
