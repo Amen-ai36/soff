@@ -32,6 +32,7 @@ import type {
 
 export interface RequestOptions {
   signal?: AbortSignal
+  queryContext?: string
 }
 
 export interface ApiClient {
@@ -43,6 +44,7 @@ export interface ApiClient {
   logout(): Promise<void>
 
   // 检索（SPEC-M8-SEARCH；假设 A-08、A-09、A-14）
+  getCatalogStatus?(): Promise<{ simulationCount: number; realCount: number }>
   getFacets(options?: RequestOptions): Promise<Facets>
   searchWorks(query: WorkQuery, options?: RequestOptions): Promise<Page<WorkSummary>>
   getWork(id: string, options?: RequestOptions): Promise<WorkDetail>
@@ -50,6 +52,8 @@ export interface ApiClient {
 
   // 门户与认领（SPEC-M8-CLAIM；假设 A-09、A-10、A-12）
   getPortal(scholarId: string, options?: RequestOptions): Promise<ScholarPortal>
+  evidenceDownloadUrl?(evidenceId: string): string
+  uploadEvidence?(file: File, requestKey: string): Promise<string>
   submitClaim(submission: ClaimSubmission): Promise<ClaimApplication>
   listMyClaims(options?: RequestOptions): Promise<ClaimApplication[]>
   getMaintainView(scholarId: string, options?: RequestOptions): Promise<MaintainView>

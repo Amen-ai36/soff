@@ -6,6 +6,7 @@ import type { CollabEdge } from './types'
 export interface CollabGraph {
   /** 学者 ID → 相邻学者 ID → 共同成果 ID 集合 */
   adjacency: Map<string, Map<string, Set<string>>>
+  reportedTotals: Map<string, number>
 }
 
 export interface PathStep {
@@ -43,13 +44,20 @@ function link(adj: Map<string, Map<string, Set<string>>>, a: string, b: string, 
 /** G1、G2：无向；忽略自环；同一对学者的多条边合并，共同成果取并集。nodeIds 可补充没有边的学者。 */
 export function buildGraph(edges: CollabEdge[], nodeIds: string[] = []): CollabGraph {
   const adjacency = new Map<string, Map<string, Set<string>>>()
+  const reportedTotals = new Map<string, number>()
   for (const id of nodeIds) if (!adjacency.has(id)) adjacency.set(id, new Map())
   for (const e of edges) {
     if (e.a === e.b) continue
     link(adjacency, e.a, e.b, e.workIds)
     link(adjacency, e.b, e.a, e.workIds)
+    const pair = pairKey(e.a, e.b)
+    reportedTotals.set(pair, Math.max(reportedTotals.get(pair) ?? 0, e.weight))
   }
-  return { adjacency }
+  return { adjacency, reportedTotals }
+}
+
+function pairKey(a: string, b: string): string {
+  return JSON.stringify(compareCodePoints(a, b) <= 0 ? [a, b] : [b, a])
 }
 
 function sortedNeighbors(graph: CollabGraph, id: string): string[] {
@@ -86,8 +94,11 @@ function assemble(graph: CollabGraph, parent: Map<string, string>, from: string,
   while (nodes[0] !== from) nodes.unshift(parent.get(nodes[0]!)!)
   const steps: PathStep[] = []
   for (let i = 0; i + 1 < nodes.length; i++) {
-    const workIds = sortedWorks(graph, nodes[i]!, nodes[i + 1]!)
-    steps.push({ from: nodes[i]!, to: nodes[i + 1]!, workIds, weight: workIds.length })
+    const from = nodes[i]!
+    const to = nodes[i + 1]!
+    const workIds = sortedWorks(graph, from, to)
+    const weight = Math.max(workIds.length, graph.reportedTotals.get(pairKey(from, to)) ?? 0)
+    steps.push({ from, to, workIds, weight })
   }
   return { nodes, steps }
 }

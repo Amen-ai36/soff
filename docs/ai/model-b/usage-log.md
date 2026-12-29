@@ -107,7 +107,8 @@
 | 测试结果 | 本地 128 项通过（6.1 秒）；服务器首次运行报 33 个 `AttributeError: 'SpooledTemporaryFile' object has no attribute 'readable'`，修复后服务器 128 项通过（3.0 秒）；服务器 `soff-smoke-v1` 转换→创建→运行→查询→报告成功（SUCCEEDED，processed_count=8，valid 5 / quarantine 2 / review 1，data_version=b-4b93b0cb-0001-4df92410a6d5）；行覆盖率（trace --missing）列出 cover 文件的模块 89.6%，`tasks.py`/`__main__.py` 用 `trace.Trace` 另计：tasks 289/374（77.3%）、`__main__` 23/72（31.9%），全部模块合计 1355/1611 约 84.1% |
 | AI 自查修正 | 本记录编写时一次 `Edit` 误删了 `etl_b/README.md`「未完成与已知限制」头部 6 行，已用 `git checkout` 还原后重做编辑，确认 diff 仅含预期增改 |
 | 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并在补充审查人、日期和结论前，本条不算完成。 |
-| 遗留问题 | 真实百万级数据未采集（无 `OPENALEX_API_KEY`；OpenAlex 返回可经 `POST https://api.openalex.org/api-keys` 用邮箱申请）；RDS PostgreSQL、OBS `dev/b/` 未实现；公共文件 `AGENT.md`/`README.md`/`phase-1-joint-baseline.md` 仍写 10,000 条，需成员 1/6 确认后统一 |
+| 遗留问题 | 真实百万级数据未采集（无 `OPENALEX_API_KEY`；OpenAlex 返回可经 `POST https://api.openalex.org/api-keys` 用邮箱申请）；RDS PostgreSQL、OBS `dev/b/` 未实现；公共文件 `AGENT.md`/`README.md`/`phase-1-joint-baseline.md` 仍写 10,000 条，需成员 1/6 确认后统一 |
+
 
 ## B-M7-006 Crossref 免密钥采集、百万级真实数据入库与容量基准
 
@@ -348,3 +349,16 @@
 | 过程记录 | 2026-12-29 B 组统一测试发现 Windows `core.autocrlf=true` 导出会改变夹具字节导致 2 项夹具哈希测试失败，本次加 `.gitattributes`（`etl_b/fixtures/** -text`）修复并验证；同时把 `etl-implementation-b.md` §1「对接成员 8 未做」、§7「188 项」等过时表述改为当前状态。Issue #23 按「组别 / 提交号 / 验证结果 / 阻塞项」回复。 |
 | 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
 | 遗留问题 | 人工审查（B-M7-001、003、005～019）仍需成员 7 本人完成；OBS 测试对象清理、受限账号、容量压测等见 `cloud-sample-validation-20261228.md` §6 与 `b-group-unified-test-20261229.md` §4。 |
+| 遗留问题 | OpenAlex 增量需 Member+/Partner 付费计划，当前仍为全量快照导入；Crossref `deposit-date` 窗口含重新存入的旧论文（更新语义），首次增量发布后 `updated` 计数会高于纯新增；ROR 候选表仍待人工批准写入正式清单；OBS 真实上传仍缺 AK/SK。 |
+
+## B-M9-002 B 组答辩前端联调
+
+| 项 | 内容 |
+| --- | --- |
+| 日期与模型 | 2026-12-28；Codex（GPT-5） |
+| 任务、SPEC、提示词 | 成员 9；SPEC-M9-FINAL-INTEGRATION；[B-M9-002](prompts/B-M9-002.md) |
+| 生成范围 | `frontend/src/api/http.ts` 检索分页上下文和非 JSON 错误处理，`domain/collabGraph.ts`、`domain/types.ts`、`views/CollabExploreView.vue` 明确局部图和依据截断；对应前端回归测试，同源 API 的 Nginx 配置 |
+| AI 自查与修正 | 先复现无上下文的深链接、HTML 被误当成功、合作依据计数被当成总数；修复后三项回归通过。保留已有分页和图去重测试 |
+| 测试 | `npm test`：22 个文件、243 项通过；`npm run build`：HTTP、mock 两种均通过；Edge 验证实际 B API + PostgreSQL 的检索、统计、合作关系和隔离认领流程，见[答辩记录](../../contributions/member-09/final-defense/README.md) |
+| 人工审查 | 待成员 9 本人确认；建议核对同源写入和图截断提示。不记录未经确认的人工修正或签字 |
+| 遗留问题 | 正式 HTTPS、RDS/CSS 和业务发布未在本次测试；创新仍为候选 |

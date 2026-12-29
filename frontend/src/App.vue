@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 外壳：导航、会话入口与模拟模式提示。管理入口只是显示上的引导，权限以服务端为准。
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 import { useApi } from './composables/useApi'
 import { useSession } from './composables/useSession'
@@ -12,6 +12,15 @@ const features = useFeatures()
 const router = useRouter()
 
 const user = computed(() => session.state.session)
+const catalog = ref<{ simulationCount: number; realCount: number } | null>(null)
+onMounted(async () => {
+  if (!api.getCatalogStatus) return
+  try {
+    catalog.value = await api.getCatalogStatus()
+  } catch {
+    // Data pages display their own request errors.
+  }
+})
 
 async function logout(): Promise<void> {
   try {
@@ -51,6 +60,9 @@ async function logout(): Promise<void> {
   </header>
   <p v-if="api.mode === 'mock'" class="mock-banner" role="note">
     模拟模式：页面数据全部为合成数据，不是真实学术记录，也未连接后端服务。
+  </p>
+  <p v-else-if="catalog && catalog.simulationCount > 0" class="mock-banner" role="note">
+    当前数据版本含 {{ catalog.simulationCount }} 条模拟成果、{{ catalog.realCount }} 条真实成果。
   </p>
   <main id="main">
     <RouterView />

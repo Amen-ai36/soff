@@ -47,6 +47,7 @@ watch(
 void runFacets((signal) => api.getFacets({ signal }))
 
 const data = computed(() => state.value.data)
+const nodeNames = computed(() => new Map(data.value?.nodes.map((node) => [node.id, node.name])))
 const nodes = computed(() => [...(data.value?.nodes ?? [])].sort((a, b) => compareCodePoints(a.id, b.id)))
 const graph = computed(() => (data.value ? buildGraph(data.value.edges, data.value.nodes.map((n) => n.id)) : null))
 const centrality = computed(() => (graph.value ? degreeCentrality(graph.value).slice(0, 10) : []))
@@ -54,7 +55,7 @@ const path = computed(() => (graph.value && from.value && to.value ? shortestPat
 
 // 同名学者是不同实体，名称后附编号以便区分（IA9-RULE-08）。
 function nameOf(id: string): string {
-  const name = data.value?.nodes.find((n) => n.id === id)?.name
+  const name = nodeNames.value.get(id)
   return name ? `${name}（${id}）` : id
 }
 
@@ -104,10 +105,14 @@ function apply(): void {
       <template v-if="data">
         <p class="small muted">当前范围：{{ data.nodes.length }} 位学者，{{ data.edges.length }} 对合作关系 · 数据版本 {{ data.dataVersion }}</p>
 
+        <p v-if="data.truncated" class="notice" role="note">仅展示部分合作关系；路径与度中心性按当前返回的关系计算。可缩小领域或机构范围后重试。</p>
+
         <section aria-labelledby="collab-path">
           <h2 id="collab-path">合作路径</h2>
           <p v-if="!from || !to" class="muted">请选择起点和终点学者。</p>
-          <p v-else-if="path === null" class="notice" role="status">在当前范围内，两位学者之间没有合作关系链。</p>
+          <p v-else-if="path === null" class="notice" role="status">
+            {{ data.truncated ? '在已返回的关系中未找到路径，不能据此判断两位学者是否连通。' : '在当前范围内，两位学者之间没有合作关系链。' }}
+          </p>
           <template v-else-if="path">
             <p role="status">
               <template v-if="path.steps.length === 0">起点与终点是同一位学者。</template>
@@ -116,7 +121,8 @@ function apply(): void {
             <ol>
               <li v-for="step in path.steps" :key="`${step.from}-${step.to}`">
                 {{ nameOf(step.from) }} — {{ nameOf(step.to) }}：共同成果 {{ step.weight }} 项
-                <span class="small">
+                <span v-if="step.workIds.length < step.weight" class="small">，已列出 {{ step.workIds.length }} 项依据</span>
+                <span v-if="step.workIds.length > 0" class="small">
                   （<template v-for="(w, i) in step.workIds" :key="w"><template v-if="i > 0">、</template><RouterLink :to="`/works/${encodeURIComponent(w)}`">{{ w }}</RouterLink></template>）
                 </span>
               </li>

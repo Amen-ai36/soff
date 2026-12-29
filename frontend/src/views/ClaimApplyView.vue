@@ -37,6 +37,14 @@ const pendingId = computed(() => findPendingApplication(myClaims.value, scholarI
 
 const step = ref<ClaimStep>(1)
 const form = reactive<ClaimForm>(emptyClaimForm())
+const file = ref<File | null>(null)
+const uploadKey = ref('')
+const real = api.mode === 'http'
+function selectFile(event: Event): void {
+  file.value = (event.target as HTMLInputElement).files?.item(0) ?? null
+  uploadKey.value = randomRequestKey()
+  delete errors.value.file
+}
 const errors = ref<Record<string, string>>({})
 const result = ref<ClaimApplication | null>(null)
 const failureText = ref('')
@@ -61,7 +69,7 @@ onMounted(load)
 
 async function focusFirstError(): Promise<void> {
   await nextTick()
-  const field = CLAIM_FIELD_ORDER.find((f) => errors.value[f])
+  const field = [...CLAIM_FIELD_ORDER, 'file'].find((f) => errors.value[f])
   if (field) document.getElementById(`claim-${field}`)?.focus()
 }
 
@@ -71,7 +79,7 @@ async function focusHeading(): Promise<void> {
 }
 
 function nextStep(): void {
-  const found = validateClaimStep(form, step.value)
+  const found = validateClaimStep(form, step.value, real ? file.value : undefined)
   errors.value = found
   if (Object.keys(found).length > 0) {
     void focusFirstError()
@@ -94,7 +102,7 @@ function clearFailure(): void {
 }
 
 async function send(): Promise<void> {
-  const checked = validateClaimForm(form)
+  const checked = validateClaimForm(form, real ? file.value : undefined)
   if (checked.firstInvalidStep !== null) {
     step.value = checked.firstInvalidStep
     errors.value = checked.errors
@@ -102,16 +110,22 @@ async function send(): Promise<void> {
     return
   }
   // 内容不变时复用同一个 request_key，网络中断后重试不会产生第二个申请。
-  keyed = nextRequestKey(keyed, claimFingerprint(scholarId.value, form), randomRequestKey)
+  keyed = nextRequestKey(keyed, JSON.stringify([claimFingerprint(scholarId.value, form), uploadKey.value]), randomRequestKey)
   const key = keyed.key
-  const outcome = await submit(() =>
-    api.submitClaim({
+  const outcome = await submit(async () => {
+    const refs = real && file.value && api.uploadEvidence
+      ? [await api.uploadEvidence(file.value, uploadKey.value)]
+      : evidenceRefs(form)
+    return api.submitClaim({
       scholarId: scholarId.value,
       statement: form.statement.trim(),
-      evidenceRefs: evidenceRefs(form),
+      evidenceRefs: refs,
       requestKey: key,
-    }),
-  )
+      ...(real ? { previousApplicationId: myClaims.value?.find(
+        (item) => item.scholarId === scholarId.value && item.status === 'REJECTED',
+      )?.id } : {}),
+    })
+  })
   if (outcome === null) return
   clearFailure()
   if (outcome.ok) {
@@ -123,9 +137,9 @@ async function send(): Promise<void> {
     case 'INVALID_INPUT': {
       const mapped: Record<string, string> = {}
       for (const [field, message] of Object.entries(failure.fieldErrors)) {
-        mapped[field === 'evidenceRefs' ? 'homepageUrl' : field] = message
+        mapped[field === 'evidenceRefs' ? (real ? 'file' : 'homepageUrl') : field] = message
       }
-      const firstField = CLAIM_FIELD_ORDER.find((f) => mapped[f])
+      const firstField = [...CLAIM_FIELD_ORDER, 'file'].find((f) => mapped[f])
       if (firstField) {
         errors.value = mapped
         step.value = stepOfField(firstField)
@@ -203,24 +217,36 @@ function fieldAttrs(field: string) {
           </div>
 
           <div v-else-if="step === 2" class="stack">
-            <p class="small">至少提供一项。材料只用于审核，不会出现在公开页面。</p>
+            <template v-if="real">
+              <label for="claim-file">证明文件（PDF、PNG 或 JPEG，最多 10 MiB）</label>
+              <input v-bind="fieldAttrs('file')" type="file" accept="application/pdf,image/png,image/jpeg" @change="selectFile" />
+              <p v-if="file" class="small">{{ file.name }}</p>
+              <p id="claim-file-error" class="field-error">{{ errors.file ?? '' }}</p>
+            </template>
+            <template v-else>
+              <p class="small">至少提供一项。材料只用于审核，不会出现在公开页面。</p>
             <label for="claim-homepageUrl">本人官方主页链接</label>
             <input v-bind="fieldAttrs('homepageUrl')" v-model="form.homepageUrl" type="url" size="50" placeholder="https://" />
             <p id="claim-homepageUrl-error" class="field-error">{{ errors.homepageUrl ?? '' }}</p>
             <label for="claim-institutionEmail">机构邮箱</label>
             <input v-bind="fieldAttrs('institutionEmail')" v-model="form.institutionEmail" type="email" size="40" />
             <p id="claim-institutionEmail-error" class="field-error">{{ errors.institutionEmail ?? '' }}</p>
-            <p class="small muted">证明材料的具体要求待团队确认；文件上传暂不提供。</p>
+            </template>
           </div>
 
           <div v-else class="stack">
             <dl>
               <dt>关系说明</dt>
               <dd>{{ form.statement.trim() }}</dd>
+              <template v-if="real">
+                <dt>证明文件</dt><dd>{{ file?.name }}</dd>
+              </template>
+              <template v-else>
               <dt>官方主页</dt>
               <dd>{{ form.homepageUrl.trim() || '未填写' }}</dd>
               <dt>机构邮箱</dt>
               <dd>{{ form.institutionEmail.trim() || '未填写' }}</dd>
+              </template>
             </dl>
             <label>
               <input v-bind="fieldAttrs('consent')" v-model="form.consent" type="checkbox" />

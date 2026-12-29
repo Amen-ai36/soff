@@ -1,0 +1,50 @@
+{
+  "search": {
+    "success": 3023,
+    "p50": 354.592,
+    "p95": 496.147,
+    "p99": 569.069
+  },
+  "detail": {
+    "success": 3024,
+    "p50": 305.517,
+    "p95": 444.782,
+    "p99": 514.764
+  },
+  "stats": {
+    "success": 3023,
+    "p50": 293.13,
+    "p95": 432.064,
+    "p99": 497.409
+  },
+  "requests": 9070,
+  "seconds": 300,
+  "rps": 30.233,
+  "failures": 0,
+  "server_error_rate": 0,
+  "completed_queries": 100,
+  "statuses": {
+    "200": 9070
+  },
+  "within_limits": true,
+  "data_version": "dv_8d10ccfa835049c49d099f11743e765e",
+  "concurrency": 10,
+  "warmup": 30,
+  "simulated": true,
+  "records": 1000000,
+  "queries_sha256": "9f19d5963056bb8634ba7748b9156ed97bc51c6e7754a401c1718d284a1c81e9",
+  "environment": "Windows loopback, PostgreSQL 17.8, Elasticsearch OSS 7.10.2, Waitress 8 threads",
+  "formal": false,
+  "real": 0,
+  "types": {
+    "paper": 1000000,
+    "project": 0,
+    "award": 0,
+    "patent": 0
+  },
+  "rate_anonymous_per_minute": 6000,
+  "files_sha256": {
+    "samples.jsonl": "67c8a78a92ad7b9720cb4c964778866643c2716c2879c299ab4226ab5770bfe7",
+    "host.jsonl": "369b08efc82dc49f3a54b8bc1dd75ad2cba4f25db2f606a37a128dc976a3535c"
+  }
+}

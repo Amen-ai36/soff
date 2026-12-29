@@ -39,13 +39,18 @@ export function isEmail(text: string): boolean {
   return /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(text.trim())
 }
 
-export function validateClaimStep(form: ClaimForm, step: ClaimStep): Record<string, string> {
+export function validateClaimStep(form: ClaimForm, step: ClaimStep, file?: File | null): Record<string, string> {
   const errors: Record<string, string> = {}
   if (step === 1) {
     const s = form.statement.trim()
     if (s === '') errors.statement = CLAIM_MESSAGES.statementRequired
     else if ([...s].length > STATEMENT_MAX) errors.statement = CLAIM_MESSAGES.statementTooLong
   } else if (step === 2) {
+    if (file !== undefined) {
+      if (file === null) errors.file = '请选择证明文件'
+      else if (file.size === 0 || file.size > 10 * 1024 * 1024) errors.file = '文件大小须介于 1 字节至 10 MiB'
+      return errors
+    }
     const url = form.homepageUrl.trim()
     const email = form.institutionEmail.trim()
     if (url !== '' && !isHttpUrl(url)) errors.homepageUrl = CLAIM_MESSAGES.urlInvalid
@@ -57,9 +62,9 @@ export function validateClaimStep(form: ClaimForm, step: ClaimStep): Record<stri
   return errors
 }
 
-export function validateClaimForm(form: ClaimForm): { errors: Record<string, string>; firstInvalidStep: ClaimStep | null } {
+export function validateClaimForm(form: ClaimForm, file?: File | null): { errors: Record<string, string>; firstInvalidStep: ClaimStep | null } {
   for (const step of [1, 2, 3] as const) {
-    const errors = validateClaimStep(form, step)
+    const errors = validateClaimStep(form, step, file)
     if (Object.keys(errors).length > 0) return { errors, firstInvalidStep: step }
   }
   return { errors: {}, firstInvalidStep: null }
@@ -67,7 +72,7 @@ export function validateClaimForm(form: ClaimForm): { errors: Record<string, str
 
 /** 字段属于哪一步；服务端返回字段错误时用来跳回对应步骤。 */
 export function stepOfField(field: string): ClaimStep {
-  if (field === 'homepageUrl' || field === 'institutionEmail' || field === 'evidenceRefs') return 2
+  if (field === 'file' || field === 'homepageUrl' || field === 'institutionEmail' || field === 'evidenceRefs') return 2
   if (field === 'consent') return 3
   return 1
 }

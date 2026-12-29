@@ -8,8 +8,8 @@ import ScholarCard from '../components/ScholarCard.vue'
 import { useApi } from '../composables/useApi'
 import { useAsync } from '../composables/useAsync'
 import { duplicateNames, isDuplicateName } from '../domain/display'
-import { classifyPage } from '../domain/loadState'
-import { parseScholarQuery, serializeScholarQuery, updateScholarQuery } from '../domain/searchQuery'
+import { classifyPage, type SeenPage } from '../domain/loadState'
+import { differsOnlyByPage, parseScholarQuery, serializeScholarQuery, updateScholarQuery } from '../domain/searchQuery'
 import type { Page, ScholarQuery, ScholarSummary } from '../domain/types'
 
 const api = useApi()
@@ -18,6 +18,8 @@ const router = useRouter()
 const { state, showSpinner, run, reset } = useAsync<Page<ScholarSummary>>()
 const name = ref('')
 const nameInput = ref<HTMLInputElement | null>(null)
+const stale = ref(false)
+let lastSeen: SeenPage | null = null
 
 const parsed = computed(() => parseScholarQuery(route.query))
 const query = computed(() => parsed.value.query)
@@ -30,13 +32,16 @@ function go(next: ScholarQuery): void {
   void router.push({ path: '/scholars', query: serializeScholarQuery(next) })
 }
 
-function load(): void {
+async function load(): Promise<void> {
   if (invalid.value) {
     reset()
     return
   }
   const q = query.value
-  void run((signal) => api.searchScholars(q, { signal }))
+  const queryContext = lastSeen && differsOnlyByPage(lastSeen.query, q) ? lastSeen.queryContext : undefined
+  const page = await run((signal) => api.searchScholars(q, { signal, queryContext }))
+  stale.value = !page && Boolean(queryContext) && state.value.failure?.kind === 'CONFLICT'
+  if (page) lastSeen = { query: q, dataVersion: page.dataVersion, queryContext: page.queryContext }
 }
 
 watch(
@@ -80,6 +85,12 @@ function submit(): void {
       <button type="button" @click="go({ ...query, page: 1 })">清除有误的条件</button>
     </div>
 
+    <p v-else-if="stale" class="notice notice-warning" role="status">
+      数据版本已更新。
+      <button type="button" @click="lastSeen = null; stale = false; go(updateScholarQuery(query, { page: 1 }))">
+        从第 1 页重新查看
+      </button>
+    </p>
     <LoadStateView v-else :state="state" :show-spinner="showSpinner" @retry="load">
       <template v-if="data">
         <template v-if="outcome === 'results'">

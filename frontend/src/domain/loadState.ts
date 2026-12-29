@@ -49,6 +49,7 @@ export function classifyPage(page: Pick<Page<unknown>, 'items' | 'total'>): Page
 export interface SeenPage {
   query: WorkQuery | ScholarQuery
   dataVersion: string
+  queryContext?: string
 }
 
 /** 只翻页、而数据版本变了：翻页结果可能重复或遗漏（SPEC-M8-SEARCH 第 8 条）。 */

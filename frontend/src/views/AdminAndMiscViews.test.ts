@@ -115,6 +115,22 @@ describe('CollabExploreView', () => {
     expect(wrapper.text()).toContain('合作者最多的学者')
   })
 
+  it('distinguishes a partial graph and truncated supporting works from full counts', async () => {
+    const api = new MockApiClient()
+    vi.spyOn(api, 'getCollaborations').mockResolvedValue({
+      ...await api.getCollaborations({ fieldIds: [], institutionIds: [] }),
+      truncated: true,
+      edges: [{ a: 'A01', b: 'A02', weight: 53, workIds: ['W01'] }],
+    })
+    const { wrapper, router } = await mountRoute('/explore/collab?from=A01&to=A02', api)
+    expect(wrapper.text()).toContain('仅展示部分合作关系')
+    expect(wrapper.text()).toContain('共同成果 53 项')
+    expect(wrapper.text()).toContain('已列出 1 项依据')
+    expect(wrapper.find('ol a').attributes('href')).toBe('/works/W01')
+    await router.push('/explore/collab?from=A01&to=A05')
+    await settle()
+    expect(wrapper.text()).toContain('不能据此判断两位学者是否连通')
+  })
   it('不连通时说明没有合作关系链', async () => {
     const { wrapper } = await mountRoute('/explore/collab?from=A01&to=A07&field=F01', new MockApiClient())
     expect(wrapper.text()).toContain('两位学者之间没有合作关系链')
