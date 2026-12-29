@@ -314,3 +314,20 @@
 | 过程记录 | 成员 7 在会话中确认"ROR 候选表 我批准了"。未原地修改 `manifest.json`（任务 `T42a373b277b9` 与 RDS 发布 `dv_6e9ff0ae…` 的溯源校验绑定其指纹）；另写 `version: 2` 的新版本清单，`scope`/`domain_map`/`sources` 不变、`organization_aliases` 换为批准表。按 SPEC §5.1，需用新版本清单新建任务后生效；Crossref 适配器不取机构，已发布数据不受影响。未在 ECS 上新建任务、未重新发布。 |
 | 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
 | 遗留问题 | 新版本清单尚未用于新建任务/重跑；ECS 全量库仍是旧清单（version 1）产物；其余未完成事项（代码人工审查、B 组受限账号、Issue #23 回复、契约确认、云端残留清理）不变。 |
+
+## B-M7-018 B 组统一测试（origin/b 三模块 + 云端只读对账）
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-29 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 按组长安排运行 B 组统一测试：`etl_b`、`backend_b`、`frontend` 测试与构建，并对已部署 B 组云端状态做只读对账 |
+| 对应 SPEC | 无代码改动；测试对象为 `origin/b` @ `e5f8a02` |
+| 提示词 | [prompts/B-M7-018.md](prompts/B-M7-018.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 仅新增文档 `docs/contributions/member-07/b-group-unified-test-20261229.md`、本记录与提示词摘要；仓库外：本机临时导出目录、ECS `/opt/soff-m7-20261226/b-unified/`（code、py-lib、run_backend_tests.py、backend-tests.log），未改仓库代码 |
+| 测试命令 | 见报告 §1：`python -B -m unittest discover -s etl_b/tests -t . -q`（本机与 ECS）；ECS `run_backend_tests.py` → `python -m unittest discover -s backend_b/tests -v`；`npm ci && npm test && npm run build`、`VITE_API_MODE=http npm run build`；`full_publish.py check` |
+| 测试结果 | `etl_b` 247 项通过（本机 Python 3.14.3 10.7 s；ECS Python 3.10.12 12.8 s）；`backend_b` 16 项，15 通过、1 跳过（`test_elasticsearch_710`，缺本机 ES 端口），7.1 s；前端 22 文件 243 项通过，`npm run build` 与 `VITE_API_MODE=http` 构建通过；云端只读对账 `dv_6e9ff0ae…` real 1,006,537 / simulated 0、`ids_match=true`；RDS 测试临时 schema 已清理（只剩 `public`）。 |
+| 过程记录 | 发现 Windows `core.autocrlf=true` 导出使夹具清单变 CRLF、2 项夹具哈希测试失败，改 `git -c core.autocrlf=false` 导出后通过；`backend_b/tests` 无 `__init__.py`，`-t .` 在 Python 3.10 下报不可导入，按 README 不带 `-t .` 运行；依赖装在 ECS 仓库外目录；测试使用实例管理员账号与 `soff_b_sample` 临时 schema。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | 本地 ES 集成测试跳过；B 组受限账号未创建；容量/并发压测未做；`.gitattributes` 夹具 LF 建议未实施。 |
