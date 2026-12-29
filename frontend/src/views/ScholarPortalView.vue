@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const preview = import.meta.env.VITE_READ_ONLY === 'true'
 // 学者门户（IA9-SEQ-05）。首屏为研究方向与成果列表：真实问卷 Q14（n=23）研究方向 17 人、成果列表 14 人、合作者 6 人。
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
@@ -89,7 +90,7 @@ const showCollab = computed(() => isFeatureEnabled(features, 'collab-path'))
 
         <section aria-label="认领状态" class="notice">
           <p>{{ portalStatusText(portal.claimed) }}</p>
-          <template v-if="entry">
+          <template v-if="entry && !preview">
             <RouterLink v-if="entry.kind === 'login_to_claim'" :to="{ path: '/login', query: { redirect: `${base}/claim` } }">
               登录后申请认领
             </RouterLink>

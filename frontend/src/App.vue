@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const preview = import.meta.env.VITE_READ_ONLY === 'true'
 // 外壳：导航、会话入口与模拟模式提示。管理入口只是显示上的引导，权限以服务端为准。
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
@@ -48,7 +49,7 @@ async function logout(): Promise<void> {
           <RouterLink to="/admin/tasks">采集任务</RouterLink>
         </template>
       </nav>
-      <div class="row user-area">
+      <div v-if="!preview" class="row user-area">
         <template v-if="user">
           <RouterLink to="/me/claims">我的认领</RouterLink>
           <span class="small">{{ user.displayName }}</span>
@@ -63,6 +64,9 @@ async function logout(): Promise<void> {
   </p>
   <p v-else-if="catalog && catalog.simulationCount > 0" class="mock-banner" role="note">
     当前数据版本含 {{ catalog.simulationCount }} 条模拟成果、{{ catalog.realCount }} 条真实成果。
+  </p>
+  <p v-else-if="preview" class="mock-banner" role="note">
+    B 组 · 只读联调 · {{ catalog ? catalog.realCount + ' 条真实成果' : '等待后端目录' }}
   </p>
   <main id="main">
     <RouterView />
