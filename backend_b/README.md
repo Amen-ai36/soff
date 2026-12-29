@@ -2,7 +2,7 @@
 
 本目录提供 PostgreSQL 后端、正向及回退迁移、启动命令和集成测试。遵循 main 中的公共 OpenAPI `0.3.0-joint-baseline`。成员 9 的 Vue 页面通过 `/api/v1/b` 使用同一服务，保留原有模拟模式入口。
 
-云端部署请先读 [B 组部署步骤与权限](CLOUD.md) 和 [成员 8 容量验证记录](../docs/contributions/member-08/implementation/cloud-validation.md)。命令从项目根目录运行，云端配置由部署环境注入。
+云端部署请先读 [B 组部署步骤与权限](CLOUD.md) 和 [成员 8 联合验收准备记录](../docs/contributions/member-08/implementation/joint-validation.md)。命令从项目根目录运行，云端配置由部署环境注入。
 
 ## 本机答辩演示
 
@@ -37,9 +37,9 @@ npm run dev -- --strictPort
 ## 成员 7 数据交接与成员 10 部署
 
 1. 把成员 7 验收后的活动版 SQLite 数据库放到后端实例可读的位置，设置 `SOFF_ETL_DB`。如需网页发起采集任务，另设 `SOFF_ETL_SOURCES` 指向配置文件。格式示例为 `{"approved-papers":"manifests/papers.json"}`，路径相对于配置文件。每个来源配置声明一组成果类型，创建任务时须选完整组。任务实际执行沿用成员 7 的 worker，命令为 `python -m etl_b --db <SQLite路径> run <任务ID>`。网页受理任务后，worker 领取可运行任务。
-2. 云库先迁移并核对权限，再由发布角色执行 `python -m backend_b publish-etl --real-only`。索引角色运行 `python -m backend_b sync-css`。最后由 Web 角色执行 `python -m backend_b check-cloud`。仅当真实成果至少 10,000 条、模拟为零且索引与上游一致时接入流量。具体配置和停机窗口见 [部署步骤](CLOUD.md)。
+2. 先在独立库安装 B 发布栅栏，迁移 001～003 并分配权限。发布角色写入候选版本，索引角色逐 ID 核对后切换，网站角色核对正式版本。万条只做校准，正式验收用同一冻结百万数据和两份清单。具体顺序见[部署步骤](CLOUD.md)。
 3. `SOFF_WEB_ORIGIN` 使用前端实际 HTTPS 源，`SOFF_EVIDENCE_SCANNER` 指向具备更新签名库的 ClamAV。通过同源反向代理转发 `/api/v1/`，前端用 `VITE_API_MODE=http` 构建。由成员 10 配置守护、日志、边缘限流并定期执行 `python -m backend_b cleanup`。应用按直接来源地址计数，代理后须实测共享限流影响。
-4. 证明材料保存在 PostgreSQL 内并经鉴权下载。成员 7 负责 OBS 数据交接。云端成果检索使用 CSS，详情、学者与统计使用该发布版的 PostgreSQL 数据。无云环境变量时保留本机演示检索。
+4. 正式认领证明使用 B 私有 OBS 专属前缀，完成鉴权和文件摘要复核后下载。仅回环演示允许使用 PostgreSQL 保存示例文件。成员 7 的数据文件使用独立权限。云端成果检索使用 CSS，详情、学者与统计读取同一版 PostgreSQL 数据。
 
 材料上限 10 MiB。服务使用实际读取文件的方式核对 PDF、PNG、JPEG。演示模式可在未配置扫描程序时验证上传流程，正式模式会拒绝无扫描配置的上传。管理员审核和门户授权用同一个数据库事务。删除迁移会移除后端表和其中的数据，回退前备份并确认。
 

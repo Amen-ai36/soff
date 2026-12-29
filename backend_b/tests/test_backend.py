@@ -104,6 +104,45 @@ class BackendTests(unittest.TestCase):
         data = {"decision": decision, "reason": "Reviewed sample evidence.", "expected_version": 1, "request_key": key}
         return self.write(client, "POST", f"/admin/claims/{cid}/reviews", data, token, 200).json
 
+    def test_private_store_permissions_hold_expiry_integrity_and_replay(self):
+        from unittest.mock import Mock
+        from etl_b.obs import ObsError
+        obs = Mock()
+        obs.prefix = "dev/b/evidence/"
+        app = create_app(self.dsn, ORIGIN, demo=True, evidence_store=obs)
+        app.testing = True
+        owner, other = app.test_client(), app.test_client()
+        csrf = self.login(owner, "owner")
+        self.login(other, "other")
+        obs.put_object.side_effect = ObsError("DENIED", "internal")
+        self.material(owner, csrf, expected=503)
+        obs.put_object.side_effect = None
+        obs.get_object.return_value = self.image.getvalue()
+        eid = self.material(owner, csrf)
+        self.assertEqual(self.material(owner, csrf), eid)
+        self.assertEqual(obs.put_object.call_count, 2)
+        path = API + "/private/evidence/" + eid + "/content"
+        self.assertEqual(other.get(path).status_code, 404)
+        self.assertEqual(owner.get(path).data, self.image.getvalue())
+        obs.get_object.return_value = b"corruption"
+        self.assertEqual(owner.get(path).status_code, 503)
+        with open_db(self.dsn) as db:
+            row = db.execute("SELECT * FROM evidence WHERE id=%s", (eid,)).fetchone()
+            self.assertIsNone(row["payload"])
+            self.assertEqual(len(row["object_digest"]), 64)
+            db.execute("UPDATE evidence SET hold_reason='appeal',created_at=now()-interval '31 days'")
+            self.assertEqual(expire_evidence(db, obs), 0)
+            db.execute("UPDATE evidence SET hold_reason=NULL")
+            self.assertEqual(expire_evidence(db, obs), 1)
+            self.assertEqual(expire_evidence(db, obs), 0)
+        obs.delete_object.assert_called_once_with(obs.prefix + eid)
+        self.assertEqual(owner.get(path).status_code, 404)
+        with open_db(self.dsn) as db:
+            db.execute("UPDATE b_object_receipt SET created_at=now()-interval '25 hours'")
+            self.assertEqual(expire_evidence(db, obs), 0)
+            self.assertEqual(db.execute("SELECT count(*) n FROM b_object_receipt").fetchone()["n"], 0)
+        self.assertEqual(obs.delete_object.call_count, 2)
+
     def test_catalog_filters_pagination_shared_version_and_counts(self):
         c = self.app.test_client()
         first = c.get(API + "/works?q=Ｇｒａｐｈ&page_size=1").json

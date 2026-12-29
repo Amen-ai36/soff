@@ -23,6 +23,8 @@ def normalized(value):
 
 
 def query_text(value, field):
+    if len(value) > 200:
+        raise invalid(field, "Use at most 200 characters.")
     value = normalized(value)
     if "\x00" in value or len(value) > 200:
         raise invalid(field, "Use at most 200 characters.")
@@ -91,7 +93,7 @@ class SourceGuard:
             self.db.close()
         self.db = self.identity = self.revision = self.token = None
 
-    def check(self, token):
+    def check(self, token, *, serving=False):
         if not self.path:
             raise Problem(503, "DEPENDENCY_UNAVAILABLE", "The release source is not configured.")
         with self.lock:
@@ -102,6 +104,15 @@ class SourceGuard:
                     self.close()
                     self.db = upstream_db(self.path)
                     self.identity = identity
+                expected = token.removeprefix("real:")
+                if expected.startswith("v3:"):
+                    from .joint import gate_token
+                    prefix = gate_token(self.db)
+                    if not expected.startswith(prefix):
+                        raise Problem(503, "DEPENDENCY_UNAVAILABLE", "Public access has changed.")
+                    if serving:
+                        return
+                    expected = expected[len(prefix):]
                 revision = self.db.execute("PRAGMA data_version").fetchone()[0]
                 if self.revision != revision:
                     with self.db:
@@ -110,10 +121,10 @@ class SourceGuard:
                     if self.db.execute("PRAGMA data_version").fetchone()[0] != revision:
                         raise Problem(503, "DEPENDENCY_UNAVAILABLE", "The source is changing.")
                     self.token, self.revision = value, revision
-            except (OSError, sqlite3.Error) as exc:
+            except (OSError, sqlite3.Error, ValueError) as exc:
                 self.close()
                 raise Problem(503, "DEPENDENCY_UNAVAILABLE", "The release source is unavailable.") from exc
-            if self.token != token.removeprefix("real:"):
+            if self.token != expected:
                 raise Problem(503, "DEPENDENCY_UNAVAILABLE", "Waiting for the current source to be published.")
 
 
@@ -148,18 +159,28 @@ def release_scholars(db, rid, names):
                    "fields": list(fields.values()), "representative_work": representative, "work_count": count}
 
 
-def publish(db, items, updated, token=None, scholar_names=None, *, batch_size=1000, min_real=0):
+def publish(db, items, updated, token=None, scholar_names=None, *, batch_size=1000, min_real=0,
+            checkpoint=None):
     if not 1 <= batch_size <= 5000:
         raise ValueError("Batch size must be 1 to 5000.")
     db.execute("SELECT pg_advisory_xact_lock(8202)")
     old = db.execute("SELECT * FROM release WHERE active").fetchone()
+    if checkpoint:
+        pending = db.execute("SELECT r.* FROM release r JOIN b_search_job j ON j.release_id=r.id "
+                             "WHERE j.pending").fetchone()
+        if pending and pending["upstream_token"] == token:
+            old = pending
+        elif pending:
+            db.execute("UPDATE b_search_job SET pending=false WHERE pending")
     if token and old and token == old["upstream_token"]:
         if old["real_count"] < min_real or (min_real and old["simulated_count"]):
             raise ValueError("Existing release does not satisfy real-only publication.")
         return old["id"], old["real_count"], old["simulated_count"]
     rid = identifier("dv_")
-    db.execute("INSERT INTO release VALUES (%s,%s,%s,0,0,false)", (rid, token, updated))
+    db.execute("INSERT INTO release(id,upstream_token,published_at,real_count,simulated_count) "
+               "VALUES (%s,%s,%s,0,0)", (rid, token, updated))
     real = simulated = 0
+    type_counts = Counter()
     for batch in batches(items, batch_size):
         previous = {}
         if old:
@@ -177,6 +198,7 @@ def publish(db, items, updated, token=None, scholar_names=None, *, batch_size=10
                 version = prior.pop("version", 0)
                 payload["version"] = version + (payload != prior)
                 copy.write_row((rid, item["id"], Jsonb(payload)))
+                type_counts[item["type"]] += 1
                 if item["simulated"]:
                     simulated += 1
                 else:
@@ -190,10 +212,14 @@ def publish(db, items, updated, token=None, scholar_names=None, *, batch_size=10
     check = db.execute("SELECT count(*) n FROM work WHERE release_id=%s", (rid,)).fetchone()
     if check["n"] != real + simulated:
         raise ValueError("Release reconciliation failed.")
-    db.execute("INSERT INTO b_search_job (release_id) VALUES (%s)", (rid,))
-    db.execute("UPDATE release SET active=false WHERE active")
-    db.execute("UPDATE release SET active=true,real_count=%s,simulated_count=%s WHERE id=%s",
-               (real, simulated, rid))
+    if checkpoint:
+        db.execute("INSERT INTO b_search_job (release_id,pending,input_hash,source_version,event_count,last_event,"
+                   "type_counts) VALUES (%s,true,%s,%s,%s,%s,%s)", (rid, *checkpoint, Jsonb(type_counts)))
+        db.execute("UPDATE release SET real_count=%s,simulated_count=%s WHERE id=%s", (real, simulated, rid))
+    else:
+        db.execute("INSERT INTO b_search_job (release_id,type_counts) VALUES (%s,%s)", (rid, Jsonb(type_counts)))
+        db.execute("UPDATE release SET active=false WHERE active")
+        db.execute("UPDATE release SET active=true,real_count=%s,simulated_count=%s WHERE id=%s", (real, simulated, rid))
     return rid, real, simulated
 
 
@@ -212,7 +238,8 @@ def fixture_items(fixture):
 
 def available_version(db):
     # All readers pin an immutable release by ID. No UPDATE privilege on release is required.
-    version = db.execute("SELECT * FROM release WHERE active").fetchone()
+    version = db.execute("SELECT r.*,j.type_counts FROM release r LEFT JOIN b_search_job j ON j.release_id=r.id "
+                         "WHERE r.active").fetchone()
     if not version:
         raise Problem(503, "DEPENDENCY_UNAVAILABLE", "No public data version is available.")
     return version
@@ -357,20 +384,23 @@ def stats(db, version, args, operation, browser=False):
         return cooperations(db, condition, params, args, metadata, browser)
     if operation == "hotspots":
         return hotspots(db, condition, params, metadata, browser)
-    return distribution(db, condition, params, dimension, metadata, browser)
+    return distribution(db, condition, params, dimension, metadata, browser, version.get("type_counts"))
 
 
 def ratio(numerator, denominator):
     return numerator / denominator if denominator else None
 
 
-def distribution(db, condition, params, dimension, metadata, browser):
+def distribution(db, condition, params, dimension, metadata, browser, type_counts=None):
     counts, names, unknown = Counter(), {}, 0
     if dimension == "type":
         counts.update(dict.fromkeys(TYPES, 0))
-        rows = db.execute("SELECT payload->>'type' AS key,count(*) AS n FROM work WHERE " +
-                          condition + " GROUP BY 1", params)
-        counts.update({r["key"]: r["n"] for r in rows})
+        if condition == "release_id=%s" and type_counts is not None:
+            counts.update(type_counts)
+        else:
+            rows = db.execute("SELECT payload->>'type' AS key,count(*) AS n FROM work WHERE " +
+                              condition + " GROUP BY 1", params)
+            counts.update({r["key"]: r["n"] for r in rows})
         denominator = sum(counts.values())
     else:
         field = FIELDS[dimension]

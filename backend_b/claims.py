@@ -1,14 +1,17 @@
 import io
+import re
 import subprocess
 import tempfile
+from hashlib import sha256
 from pathlib import Path
 
 from PIL import Image
 from psycopg.types.json import Jsonb
 from pypdf import PdfReader
+from etl_b.obs import ObsError
 
 from .catalog import one, page_args
-from .db import Problem, conflict, fingerprint, identifier, idem, invalid, missing, only, stamp, text_field, version_field
+from .db import Problem, conflict, fingerprint, identifier, idem, invalid, missing, only, open_db, stamp, text_field, version_field
 
 MAX_EVIDENCE = 10 * 1024 * 1024
 MEDIA_TYPES = {"PNG": "image/png", "JPEG": "image/jpeg"}
@@ -59,18 +62,42 @@ def evidence_json(row):
             "media_type": row["media_type"], "created_at": stamp(row["created_at"])}
 
 
-def expire_evidence(db):
-    return db.execute(
-        "UPDATE evidence e SET payload=NULL WHERE payload IS NOT NULL AND ("
+def object_io(store, method, eid, *args):
+    if not store or store.prefix != "dev/b/evidence/" or not re.fullmatch(r"ev_[0-9a-f]{32}", eid):
+        raise Problem(503, "DEPENDENCY_UNAVAILABLE", "Evidence storage unavailable.")
+    try:
+        return getattr(store, method)(store.prefix + eid, *args)
+    except (ObsError, OSError) as exc:
+        if method == "delete_object" and getattr(exc, "status", None) == 404:
+            return
+        raise Problem(503, "DEPENDENCY_UNAVAILABLE", "Evidence storage unavailable.") from None
+
+
+def expire_evidence(db, store=None):
+    # A receipt survives failed PUTs and aborted or uncertain commits. Never race a hold.
+    if store:
+        abandoned = db.execute("DELETE FROM b_object_receipt r WHERE created_at < now()-interval '24 hours' "
+                               "AND NOT EXISTS (SELECT 1 FROM evidence e WHERE e.id=r.id) "
+                               "RETURNING id").fetchall()
+        for row in abandoned:
+            object_io(store, "delete_object", row["id"])
+    rows = db.execute(
+        "SELECT id,object_digest FROM evidence e WHERE hold_reason IS NULL "
+        "AND (payload IS NOT NULL OR object_digest IS NOT NULL) AND ("
         "(e.created_at < now()-interval '30 days' AND NOT EXISTS"
         " (SELECT 1 FROM claim_evidence x WHERE x.evidence_id=e.id)) OR ("
         " EXISTS (SELECT 1 FROM claim_evidence x WHERE x.evidence_id=e.id) AND NOT EXISTS"
         " (SELECT 1 FROM claim_evidence x JOIN claim c ON x.application_id=c.id WHERE x.evidence_id=e.id"
-        " AND (c.decided_at IS NULL OR c.decided_at >= now()-interval '30 days'))))"
-    ).rowcount
+        " AND (c.decided_at IS NULL OR c.decided_at >= now()-interval '30 days')))) FOR UPDATE SKIP LOCKED"
+    ).fetchall()
+    for row in rows:
+        if row["object_digest"]:
+            object_io(store, "delete_object", row["id"])
+        db.execute("UPDATE evidence SET payload=NULL,object_digest=NULL WHERE id=%s", (row["id"],))
+    return len(rows)
 
 
-def upload(db, aid, form, attachment, scanner, allow_demo):
+def upload(db, aid, form, attachment, scanner, allow_demo, *, store=None, dsn=None):
     if not attachment or not attachment.filename or len(attachment.filename) > 255:
         raise invalid("file")
     content = attachment.stream.read(MAX_EVIDENCE + 1)
@@ -82,20 +109,31 @@ def upload(db, aid, form, attachment, scanner, allow_demo):
 
     def persist():
         scan(content, scanner, allow_demo)
-        row = db.execute("INSERT INTO evidence(id,owner,media_type,payload) VALUES (%s,%s,%s,%s) "
+        eid = identifier("ev_")
+        digest = None
+        if store or not allow_demo:
+            if not store:
+                raise Problem(503, "DEPENDENCY_UNAVAILABLE", "Private storage is required.")
+            with open_db(dsn) as receipts:
+                receipts.execute("INSERT INTO b_object_receipt(id) VALUES (%s)", (eid,))
+            db.execute("DELETE FROM b_object_receipt WHERE id=%s", (eid,))
+            digest = sha256(content).hexdigest()
+            object_io(store, "put_object", eid, content, kind)
+            if sha256(object_io(store, "get_object", eid)).hexdigest() != digest:
+                raise Problem(503, "DEPENDENCY_UNAVAILABLE", "Evidence verification failed.")
+        row = db.execute("INSERT INTO evidence(id,owner,media_type,payload,object_digest) VALUES (%s,%s,%s,%s,%s) "
                          "RETURNING id,media_type,created_at,true AS available",
-                         (identifier("ev_"), aid, kind, content)).fetchone()
+                         (eid, aid, kind, None if digest else content, digest)).fetchone()
         return evidence_json(row)
 
-    from hashlib import sha256
     return idem(db, aid, "evidence", {"request_key": form.get("request_key"),
                                      "digest": sha256(content).hexdigest(), "type": kind}, persist)
 
 
-def evidence(db, aid, is_admin, eid, content=False):
-    columns = "e.id,e.media_type,e.created_at,e.payload IS NOT NULL AS available"
+def evidence(db, aid, is_admin, eid, content=False, *, store=None, allow_local=False):
+    columns = "e.id,e.media_type,e.created_at,(e.payload IS NOT NULL OR e.object_digest IS NOT NULL) AS available"
     if content:
-        columns += ",e.payload"
+        columns += ",e.payload,e.object_digest"
     row = db.execute(
         "SELECT " + columns + " FROM evidence e WHERE e.id=%s AND (e.owner=%s OR (%s AND EXISTS "
         "(SELECT 1 FROM claim_evidence x JOIN claim c ON c.id=x.application_id "
@@ -104,6 +142,12 @@ def evidence(db, aid, is_admin, eid, content=False):
     if not row:
         raise missing()
     if content and not row["available"]:
+        raise missing()
+    if content and row["object_digest"]:
+        row["payload"] = object_io(store, "get_object", eid)
+        if sha256(row["payload"]).hexdigest() != row["object_digest"]:
+            raise Problem(503, "DEPENDENCY_UNAVAILABLE", "Evidence verification failed.")
+    elif content and not allow_local:
         raise missing()
     return row if content else evidence_json(row)
 
@@ -184,7 +228,8 @@ def create_claim(db, aid, version, data, browser=False):
             old = claim_row(db, previous, aid)
             if old["status"] != "REJECTED" or old["scholar_id"] != sid:
                 raise invalid("previous_application_id")
-        found = db.execute("SELECT id FROM evidence WHERE owner=%s AND id=ANY(%s) AND payload IS NOT NULL FOR UPDATE",
+        found = db.execute("SELECT id FROM evidence WHERE owner=%s AND id=ANY(%s) "
+                           "AND (payload IS NOT NULL OR object_digest IS NOT NULL) FOR UPDATE",
                            (aid, refs)).fetchall()
         if len(found) != len(refs):
             raise invalid("evidence_refs", "Choose valid materials uploaded by this account.")

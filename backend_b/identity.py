@@ -1,3 +1,4 @@
+import os
 import secrets
 from datetime import timezone, datetime, timedelta
 
@@ -43,11 +44,19 @@ def check_write(origin):
         raise Problem(403, "FORBIDDEN", "Refresh the session and submit from the application origin.")
 
 
-def rate_limit(dsn):
+def rate_limits():
+    limits = tuple(int(os.getenv("SOFF_RATE_" + name, default)) for name, default in
+                   (("ANONYMOUS", 60), ("READ", 120), ("WRITE", 30)))
+    if min(limits) < 1:
+        raise ValueError("Rate limits must be positive.")
+    return limits
+
+
+def rate_limit(dsn, limits):
     aid = g.session["account_id"] if g.session else None
     write = request.method not in ("GET", "HEAD")
     category = "write" if write else "read"
-    limit = 30 if write else 120 if aid else 60
+    limit = limits[2 if write else 1 if aid else 0]
     now = datetime.now(timezone.utc)
     minute = int(now.timestamp()) // 60
     subject = "account:" + aid if aid else "ip:" + (request.remote_addr or "unknown")

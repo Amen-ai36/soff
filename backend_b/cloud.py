@@ -25,7 +25,8 @@ def database_url(env=os.environ):
             if params.get(name, value) != value:
                 raise ValueError("Conflicting database parameters.")
             params[name] = value
-    if not re.fullmatch(r"soff_b(?:_[a-z0-9_]+)?", params.get("dbname", "")):
+    if (not re.fullmatch(r"soff_b(?:_[a-z0-9_]+)?", params.get("dbname", ""))
+            or params["dbname"] == "soff_b_sample"):
         raise ValueError("Configure a dedicated soff_b database.")
     if params.get("user", "").casefold() in ("", "root", "postgres", "admin", "rootuser"):
         raise ValueError("Configure a restricted B database role.")
@@ -48,8 +49,31 @@ def search_client(env=os.environ):
     user, password = env.get("ELASTICSEARCH_USERNAME", ""), env.get("ELASTICSEARCH_PASSWORD", "")
     if user.casefold() in ("", "admin", "root", "elastic") or ":" in user or not password:
         raise ValueError("Configure a restricted CSS identity.")
-    return SearchClient(server.hostname, server.port or 443, env["SSL_CERT_FILE"],
-                        env["ELASTICSEARCH_INDEX_PREFIX"], user, password)
+    client = SearchClient(server.hostname, server.port or 443, env["SSL_CERT_FILE"],
+                          env["ELASTICSEARCH_INDEX_PREFIX"], user, password)
+    slot = env.get("SOFF_CSS_SLOT", "")
+    if slot:
+        if not re.fullmatch(r"[a-z][a-z0-9-]{0,23}", slot):
+            raise ValueError("Invalid B search deployment slot.")
+        client.prefix += slot + "-"
+        client.alias = client.prefix + "current"
+    return client
+
+
+def evidence_client(env=os.environ):
+    """B-only credentials. Bucket policy must deny public access."""
+    from etl_b.obs import ObsClient
+    endpoint = env.get("OBS_ENDPOINT", "").rstrip("/")
+    bucket = env.get("OBS_BUCKET", "")
+    access, secret = env.get("OBS_ACCESS_KEY_ID"), env.get("OBS_SECRET_ACCESS_KEY")
+    if (env.get("APP_GROUP") != "b" or env.get("OBS_PREFIX") != "dev/b/"
+            or not re.fullmatch(r"https://obs\.[a-z0-9-]+\.myhuaweicloud\.com", endpoint)
+            or not re.fullmatch(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]", bucket)
+            or not access or not secret):
+        raise ValueError("A dedicated B evidence store is required.")
+    return ObsClient(endpoint, bucket, "dev/b/evidence/", access, secret,
+                     env.get("OBS_SECURITY_TOKEN"), timeout=10, retries=1)
+
 
 def preflight(env=os.environ):
     """Non-mutating diagnostics. Return names and pass/fail only, never raw exceptions."""
@@ -71,24 +95,39 @@ def preflight(env=os.environ):
             row = db.execute("""
                 SELECT current_database() AS db, ssl, rolsuper,
                        has_table_privilege('work','SELECT') AS can_read,
-                       has_table_privilege('release','UPDATE') AS can_publish,
+                       has_any_column_privilege('release','UPDATE') AS can_publish,
+                       has_any_column_privilege('work','INSERT,UPDATE') AS can_write_work,
+                       has_any_column_privilege('b_search_job','UPDATE') AS can_index,
+                       has_column_privilege('evidence','hold_reason','UPDATE') AS can_unhold,
+                       has_column_privilege('evidence','object_digest','INSERT') AS can_upload,
                        has_table_privilege('b_search_job','SELECT') AS can_check
                 FROM pg_stat_ssl JOIN pg_roles ON rolname=current_user
                 WHERE pid=pg_backend_pid()
             """).fetchone()
             return (row and row["ssl"] and not row["rolsuper"] and not row["can_publish"]
-                    and row["can_read"] and row["can_check"])
+                    and not row["can_write_work"] and not row["can_index"] and not row["can_unhold"]
+                    and row["can_upload"] and row["can_read"] and row["can_check"])
 
     def css_read():
         css = search_client(env)
         return css is not None and isinstance(css.targets(), list)
 
+    def etl_gate():
+        from contextlib import closing
+        from .catalog import upstream_db
+        from .joint import gate_token
+        with closing(upstream_db(env["SOFF_ETL_DB"])) as db:
+            return gate_token(db)
+
     check("b_group", lambda: env.get("APP_GROUP") == "b")
+    check("isolated_css_slot", lambda: env.get("SOFF_CSS_SLOT"))
     check("rds_config", lambda: database_url(env) if results["b_group"] else False)
     check("rds_ca", lambda: Path(env["PGSSLROOTCERT"]).is_file())
     check("css_ca", lambda: Path(env["SSL_CERT_FILE"]).is_file())
     check("css_config", lambda: search_client(env))
+    check("private_obs_config", lambda: evidence_client(env))
     check("etl_snapshot", lambda: Path(env["SOFF_ETL_DB"]).is_file())
+    check("etl_gate", lambda: results["etl_snapshot"] and etl_gate())
     check("web_https", lambda: urlsplit(env["SOFF_WEB_ORIGIN"]).scheme == "https"
           and urlsplit(env["SOFF_WEB_ORIGIN"]).hostname)
     check("scanner", lambda: os.access(env["SOFF_EVIDENCE_SCANNER"], os.X_OK)

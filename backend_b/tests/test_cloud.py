@@ -39,12 +39,16 @@ class MappingTests(unittest.TestCase):
                "SSL_CERT_FILE": "css.pem"}
         self.assertEqual(conninfo_to_dict(database_url(env))["dbname"], "soff_b")
         for key, value in (("APP_GROUP", "a"), ("PGUSER", "root"), ("PGDATABASE", "soff_a"),
-                           ("PGSSLMODE", "require"), ("PGSSLROOTCERT", ""), ("PGCONNECT_TIMEOUT", "0")):
+                           ("PGDATABASE", "soff_b_sample"), ("PGSSLMODE", "require"),
+                           ("PGSSLROOTCERT", ""), ("PGCONNECT_TIMEOUT", "0")):
             with self.assertRaises(ValueError):
                 database_url({**env, key: value})
         with patch("backend_b.css.ssl.create_default_context") as ctx:
             self.assertEqual(search_client(env).alias, "soff-dev-b-m8-current")
             ctx.assert_called_once_with(cafile="css.pem")
+            self.assertEqual(search_client({**env, "SOFF_CSS_SLOT": "joint"}).alias, "soff-dev-b-m8-joint-current")
+            with self.assertRaises(ValueError):
+                search_client({**env, "SOFF_CSS_SLOT": "../bad"})
         for key, value in (("APP_GROUP", "a"), ("ELASTICSEARCH_USERNAME", "admin"),
                            ("ELASTICSEARCH_INDEX_PREFIX", "soff-dev-a"), ("ELASTICSEARCH_URL", "http://a.invalid")):
             with self.assertRaises(ValueError):
@@ -180,6 +184,7 @@ class CloudTests(unittest.TestCase):
             css.sync(db, None)
         self.assertNotEqual(css.targets(), before)
         self.assertEqual(cloud.get("/api/v1/works").json["total"], 3)
+        css.request("PUT", css.targets()[0] + "/_settings", {"index.blocks.write": False})
         css.request("DELETE", css.targets()[0] + "/_doc/W02?refresh=true")
         self.assertEqual(cloud.get("/api/v1/works").status_code, 503)
 

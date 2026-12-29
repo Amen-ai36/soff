@@ -11,7 +11,8 @@ from . import catalog, claims, identity, portals
 from .db import Problem, fingerprint, identifier, invalid, missing, only, open_db, stamp
 
 
-def create_app(dsn, origin, *, demo=False, etl_path=None, scanner=None, sources_path=None, search_client=None):
+def create_app(dsn, origin, *, demo=False, etl_path=None, scanner=None, sources_path=None, search_client=None,
+               evidence_store=None, formal=False):
     parsed = urlsplit(origin)
     loopback = parsed.hostname in ("127.0.0.1", "localhost", "::1")
     if (parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username
@@ -26,6 +27,7 @@ def create_app(dsn, origin, *, demo=False, etl_path=None, scanner=None, sources_
     guard = catalog.SourceGuard(etl_path)
     app.extensions["source_guard"] = guard
     app.extensions["css"] = search_client
+    limits = identity.rate_limits()
 
     @app.before_request
     def prepare():
@@ -36,7 +38,7 @@ def create_app(dsn, origin, *, demo=False, etl_path=None, scanner=None, sources_
         if request.endpoint == "ready":
             return
         g.session = identity.session(g.db)
-        identity.rate_limit(dsn)
+        identity.rate_limit(dsn, limits)
         if request.method not in ("GET", "HEAD"):
             identity.check_write(origin)
         identity.refresh_session(g.db)
@@ -44,6 +46,12 @@ def create_app(dsn, origin, *, demo=False, etl_path=None, scanner=None, sources_
     @app.after_request
     def finalize(response):
         db = g.get("db")
+        if db and response.status_code < 400 and g.get("release_token"):
+            try:
+                guard.check(g.release_token, serving=True)
+            except Problem as exc:
+                db.rollback()
+                response = app.make_response(problem(exc))
         if db and response.status_code < 400:
             db.commit()
         response.headers["X-Trace-Id"] = g.get("trace", identifier("tr_"))
@@ -95,14 +103,17 @@ def create_app(dsn, origin, *, demo=False, etl_path=None, scanner=None, sources_
 
     def release():
         version = catalog.available_version(g.db)
+        if formal and app.config.get("FROZEN_RELEASE") != version["id"]:
+            raise Problem(503, "DEPENDENCY_UNAVAILABLE", "Recheck the frozen version before serving.")
         if version["upstream_token"]:
-            guard.check(version["upstream_token"])
+            g.release_token = version["upstream_token"]
+            guard.check(g.release_token, serving=True)
         elif not demo:
             raise Problem(503, "DEPENDENCY_UNAVAILABLE", "A validated ETL release is required.")
-        if not demo and (version["real_count"] < 10000 or version["simulated_count"]):
-            raise Problem(503, "DEPENDENCY_UNAVAILABLE", "The release requires 10,000 real works and zero simulated records.")
+        if not demo and (version["real_count"] < (1000000 if formal else 10000) or version["simulated_count"]):
+            raise Problem(503, "DEPENDENCY_UNAVAILABLE", "The release does not meet the configured scale.")
         if search_client:
-            search_client.check(g.db, version)
+            search_client.check(g.db, version, serving=True)
         return version
 
     @app.get("/health")
@@ -218,7 +229,8 @@ def create_app(dsn, origin, *, demo=False, etl_path=None, scanner=None, sources_
     @browser_api.post("/private/evidence")
     def upload():
         aid = identity.actor()
-        result = claims.upload(g.db, aid, request.form, request.files.get("file"), scanner, demo)
+        result = claims.upload(g.db, aid, request.form, request.files.get("file"), scanner, demo,
+                               store=evidence_store, dsn=dsn)
         return result, 202, {"Location": "/api/v1/private/evidence/" + result["evidence_id"]}
 
     @api.get("/private/evidence/<eid>")
@@ -229,7 +241,8 @@ def create_app(dsn, origin, *, demo=False, etl_path=None, scanner=None, sources_
     @api.get("/private/evidence/<eid>/content")
     def material(eid):
         aid = identity.actor()
-        item = claims.evidence(g.db, aid, g.session["role"] == "admin", eid, content=True)
+        item = claims.evidence(g.db, aid, g.session["role"] == "admin", eid, content=True,
+                               store=evidence_store, allow_local=demo)
         extension = {"image/png": "png", "image/jpeg": "jpg", "application/pdf": "pdf"}[item["media_type"]]
         return Response(item["payload"], mimetype=item["media_type"],
                         headers={"Content-Disposition": f'attachment; filename="evidence.{extension}"',

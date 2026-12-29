@@ -98,8 +98,8 @@ def migrate(dsn, down=False, *, cloud_only=False):
         db.execute("SELECT pg_advisory_xact_lock(8201)")
         db.execute("CREATE TABLE IF NOT EXISTS b_schema_migration(version integer PRIMARY KEY)")
         applied = {r["version"] for r in db.execute("SELECT version FROM b_schema_migration")}
-        for version in ((2, 1) if down else (1, 2)):
-            if (cloud_only and version != 2) or (version in applied) != down:
+        for version in ((3, 2, 1) if down else (1, 2, 3)):
+            if (cloud_only and version == 1) or (version in applied) != down:
                 continue
             name = f"{version:03}_{'down' if down else 'up'}.sql"
             db.execute((root / name).read_text(encoding="utf-8"))

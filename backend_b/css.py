@@ -115,10 +115,12 @@ class SearchClient:
             raise unavailable()
         return list(names)
 
-    def check(self, db, version):
+    def check(self, db, version, *, serving=False):
         row = db.execute("SELECT index_name FROM b_search_job WHERE release_id=%s AND indexed_at IS NOT NULL",
                          (version["id"],)).fetchone()
-        if not row or self.targets() != [row["index_name"]]:
+        # During an alias swap the DB still pins the previous verified index.
+        if (not row or not re.fullmatch(re.escape(self.prefix) + r"idx_[0-9a-f]{32}", row["index_name"] or "")
+                or (not serving and self.targets() != [row["index_name"]])):
             raise unavailable()
         version["css_index"] = row["index_name"]
         count = self.request("POST", version["css_index"] + "/_count",
@@ -174,10 +176,11 @@ class SearchClient:
     def reconcile(self, db, index, version):
         counts = [0, 0]
         body = {"sort": [{"work_id": "asc"}], "track_total_hits": True,
-                "_source": ["work_id", "generation_id", "simulated"], "size": 2000}
+                "_source": ["work_id", "generation_id", "simulated", "work_type", "aggregate_version"], "size": 2000}
         expected = version["real_count"] + version["simulated_count"]
         with db.cursor(name="b_reconcile") as rows:
-            rows.execute("""SELECT id, (payload->>'simulated')::boolean AS simulated
+            rows.execute("""SELECT id, (payload->>'simulated')::boolean AS simulated,
+                                   payload->>'type' AS kind, (payload->>'version')::int AS revision
                             FROM work WHERE release_id=%s ORDER BY id COLLATE "C" """, (version["id"],))
             rows.itersize = 2000
             expected_rows = iter(rows)
@@ -190,6 +193,7 @@ class SearchClient:
                     doc = hit["_source"]
                     if (not row or row["id"] != doc.get("work_id") or row["id"] != hit["_id"]
                             or version["id"] != doc.get("generation_id")
+                            or row["kind"] != doc.get("work_type") or row["revision"] != doc.get("aggregate_version")
                             or row["simulated"] is not doc.get("simulated")):
                         raise unavailable()
                     counts[int(row["simulated"])] += 1
@@ -199,15 +203,20 @@ class SearchClient:
             if next(expected_rows, None) or counts != [version["real_count"], version["simulated_count"]]:
                 raise unavailable()
 
-    def sync(self, db, guard, *, rebuild=False, batch_size=500):
+    def sync(self, db, guard, *, rebuild=False, batch_size=500, min_real=10000):
         from .catalog import available_version
 
         db.execute("SELECT pg_advisory_xact_lock(8203)")
         db.execute("SELECT pg_advisory_xact_lock_shared(8202)")
-        version = available_version(db)
+        candidate = db.execute("SELECT r.* FROM release r JOIN b_search_job j ON j.release_id=r.id "
+                               "WHERE j.pending").fetchone()
+        version = candidate or available_version(db)
         rid = version["id"]
+        if candidate and not guard:
+            raise unavailable()
         if guard:
-            if not version["upstream_token"] or version["real_count"] < 10000 or version["simulated_count"]:
+            if (not version["upstream_token"] or version["real_count"] < min_real
+                    or (min_real and version["simulated_count"])):
                 raise ValueError("A validated real release is required.")
             guard.check(version["upstream_token"])
         job = db.execute("SELECT * FROM b_search_job WHERE release_id=%s FOR UPDATE", (rid,)).fetchone()
@@ -226,6 +235,8 @@ class SearchClient:
             for batch in batches(rows, batch_size):
                 self.bulk(index, batch, version)
         self.request("POST", index + "/_refresh")
+        if not self.request("PUT", index + "/_settings", {"index.blocks.write": True}).get("acknowledged"):
+            raise unavailable()
         self.reconcile(db, index, version)
         if guard:
             guard.check(version["upstream_token"])
@@ -233,6 +244,11 @@ class SearchClient:
         actions.append({"add": {"index": index, "alias": self.alias}})
         if not self.request("POST", "_aliases", {"actions": actions}).get("acknowledged"):
             raise unavailable()
-        db.execute("UPDATE b_search_job SET indexed_at=now(),index_name=%s WHERE release_id=%s", (index, rid))
+        db.execute("UPDATE b_search_job SET indexed_at=now(),index_name=%s,pending=false WHERE release_id=%s",
+                   (index, rid))
         self.check(db, version)
+        if candidate:
+            guard.check(version["upstream_token"])
+            db.execute("UPDATE release SET active=false WHERE active")
+            db.execute("UPDATE release SET active=true WHERE id=%s", (rid,))
         return rid
