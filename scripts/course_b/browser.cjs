@@ -170,13 +170,16 @@ function readAuthorization(username) {
   }
 }
 
+// The anonymous TLS challenge counts towards the limit, not as a page navigation.
+let homeRequested = false
 function allow(req) {
   const u = new URL(req.url())
   check(!sealed && u.origin === origin && !u.username && !u.password && !u.hash &&
     req.method() === 'GET' && !req.redirectedFrom(), 'outside_scope')
   const kind = classify(u.pathname)
   if (req.isNavigationRequest()) {
-    check(report.requests === 0 && u.pathname + u.search === startPath, 'unexpected_navigation')
+    check(!homeRequested && u.pathname + u.search === startPath, 'unexpected_navigation')
+    homeRequested = true
   } else if (kind) {
     check(req.resourceType() === 'fetch', 'unexpected_resource')
     if (kind === 'works') {
@@ -354,9 +357,11 @@ async function run() {
     progress('home', { real: TOTAL, simulated: 0 })
     await pause(3200)
     await search.click()
-    await search.pressSequentially('analysis', { delay: 175 })
-    await page.locator('section[aria-labelledby="home-fields"] ul').waitFor()
+    // Use a single input event, independent of focus changes and the OS input method.
+    // Facets may render an empty state. Their API version is verified below.
+    await search.fill('analysis')
     await pause(1300)
+    check(await search.inputValue() === 'analysis', 'search_input')
     const first = await showResults(page.locator('form[role="search"] button[type="submit"]'), 1)
     const next = page.getByRole('button', { name: '下一页', exact: true })
     await focus(next)
@@ -444,7 +449,11 @@ function selfTest() {
     url: () => new URL(path, origin).href, method: () => method, redirectedFrom: () => null,
     isNavigationRequest: () => navigation, resourceType: () => 'fetch'
   })
+  report.requests = 1 // simulate successful anonymous challenge
+  assert.throws(() => allow(request('/b-course/stats', 'GET', true)), Failure)
   assert.equal(allow(request(startPath, 'GET', true)).kind, null)
+  assert.throws(() => allow(request(startPath, 'GET', true)), Failure)
+  report.requests = 0
   assert.equal(allow(request('/b-course/assets/HomeView-abcdefgh.js')).kind, null)
   assert.equal(allow(request(apiPrefix + 'stats/types')).kind, 'types')
   const query = apiPrefix + 'works?q=analysis&page_size=20&sort=relevance&page='
