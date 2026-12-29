@@ -433,3 +433,21 @@
 | 过程记录 | 实例委托只允许 `dev/b/datasets/*` PutObject，因此原始文件（`dev/b/datasets/raw/…`）、批次回执（`dev/b/datasets/batches/…`）、备份（`dev/b/datasets/backups/…`）三类都只能在 `dev/b/datasets/` 前缀内验证；设计前缀 `dev/b/raw/`、`dev/b/batches/` 仍 403。PR #27（统一数据核对记录）已由他人合入 `b`（`243903a`）。 |
 | 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
 | 遗留问题 | OBS 回读/列表/删除仍 403（成员 7 无法解决，需控制台账号或 IAM 授权）；7 个测试对象待清理；原始输入包交接、成员 1/6 冻结与冒烟预期、100 条查询集确认仍待他人；人工审查（B-M7-001、003、005～023）待成员 7 本人完成。 |
+
+
+## B-M7-024 全量 Crossref 原始文件与批次回执上传 OBS（`dev/b/datasets/`）
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-29 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 回答 Crossref 文件位置并补齐 OBS 上传：用同一 ECS 实例委托把全量任务 `T42a373b277b9` 的原始 `papers.jsonl` 与 504 个批次回执上传到 `dev/b/datasets/` |
+| 对应 SPEC | SPEC-M7-OBS §6；不改 `etl_b` 代码、公共契约与依赖 |
+| 提示词 | [prompts/B-M7-024.md](prompts/B-M7-024.md) 为意图摘要，非逐字记录 |
+| 生成范围 | ECS 上执行 `etl_b obs-upload T42a373b277b9 --raw --batches`（`OBS_PREFIX=dev/b/datasets/`，实例委托临时凭据，不落盘）；文档更新 `data-archive.md` §6、`cloud-sample-validation-20261228.md` §5.3、`SPEC-M7-OBS.md` §6、`etl-implementation-b.md` §9、`etl_b/README.md`；本记录与提示词摘要 |
+| 测试命令 | ECS 上 `python3 -u /opt/soff-m7-20261226/obs-real/full_upload.py`（等价 `etl_b obs-upload T42a373b277b9 --raw --batches`，`ETL_DB_PATH` 指向 `/opt/soff-m7-20261226/var/crossref-1m/etl.sqlite3`）；`python -B -m unittest discover -s etl_b/tests -t . -q` |
+| 测试结果 | 退出码 0：原始文件 `dev/b/datasets/raw/crossref-articles/v1/crossref/83c0ae8dbe510a16e4164e0c9e84ebacf5186dcc36020e298a5a72f9d17f20c2.jsonl`（652,014,434 字节）；504 个批次回执 `dev/b/datasets/batches/T42a373b277b9/batch-000001.json` … `batch-000504.json`；`etl_b` 247 项通过。 |
+| 过程记录 | 全量任务清单 `manifest.json` 原始摘要 `a95a1592…`、指纹 `f4625f2f…` 与任务记录一致；`papers.jsonl` 摘要 `83c0ae8d…` 与归档记录一致。全量 `etl.sqlite3`（6,886,150,144 字节）未上传备份；回读/列表/删除仍 403。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | OBS 回读/列表/删除仍 403（需控制台账号或 IAM 授权）；桶内 7 个测试对象待清理；全量 DB 备份未上传；成员 1/6 冻结与冒烟预期、成员 2 原始输入包交接、100 条查询集确认仍待他人；人工审查（B-M7-001、003、005～024）待成员 7 本人完成。 |

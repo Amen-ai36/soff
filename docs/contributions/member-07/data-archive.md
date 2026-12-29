@@ -86,3 +86,16 @@ python -B -m etl_b --db <库> run <task_id>
 ```
 
 `mailto` 与任何凭据都不写入归档文件、清单、日志或仓库。
+
+## 6. OBS 归档（2026-12-29）
+
+用 ECS 实例委托临时凭据（不落盘 AK/SK）上传到桶内允许前缀 `dev/b/datasets/`：
+
+| 内容 | OBS 键 | 大小 / 摘要 |
+| --- | --- | --- |
+| 全量发布快照（`soff-obs@b`，`archive.py b`） | `dev/b/datasets/bda5abda5f3648fabba611be6ab6b22a/part-000000.jsonl.gz` … `part-000158.jsonl.gz` + `manifest.json` | 159 个分片，1,006,537 条公开成果（真实 1,006,537 / 模拟 0）；清单 SHA-256 `b51941ef…` |
+| 全量任务原始文件（`etl_b obs-upload --raw`） | `dev/b/datasets/raw/crossref-articles/v1/crossref/83c0ae8dbe510a16e4164e0c9e84ebacf5186dcc36020e298a5a72f9d17f20c2.jsonl` | 652,014,434 字节，与 ECS `papers.jsonl` 同摘要 |
+| 全量任务批次回执（`etl_b obs-upload --batches`） | `dev/b/datasets/batches/T42a373b277b9/batch-000001.json` … `batch-000504.json` | 504 个 |
+| 样本任务 `Tef6452616dec` 原始文件/批次/备份 | `dev/b/datasets/raw/…`、`dev/b/datasets/batches/Tef6452616dec/…`、`dev/b/datasets/backups/b/20261229T091125Z.sqlite3` | 备份 5,894,144 字节 |
+
+未上传：全量 `etl.sqlite3`（6,886,150,144 字节）的在线备份；回读/列表/删除受实例委托限制仍 403。本机与 ECS 的原始文件继续保留（见 §1、§2）。
