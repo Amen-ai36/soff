@@ -1,0 +1,67 @@
+{
+  "started": "2026-12-30T01:09:58+08:00",
+  "scope": "offline backend_b/tests on disposable loopback PostgreSQL and Elasticsearch OSS; synthetic fixtures, no real cloud permission or scale certification",
+  "cloud_contact": false,
+  "downloads": false,
+  "python": "3.14.5",
+  "base_commit": "c0021a0346a99cdfa99145389625157da74ab2ce",
+  "passed": true,
+  "commands": [
+    "initdb -D <temp-pg> -U drill --encoding=UTF8 --locale=C --auth=scram-sha-256 --pwfile=<ephemeral>",
+    "pg_ctl -D <temp-pg> -o \"-h 127.0.0.1 -p <ephemeral-port>\" -w start",
+    "java -Xms512m -Xmx512m -cp <es-lib>/* org.elasticsearch.bootstrap.Elasticsearch -Ediscovery.type=single-node -Enetwork.host=127.0.0.1 -Ehttp.port=<ephemeral-port> -Etransport.port=0 -Epath.data=<temp-es-data> -Epath.logs=<temp-es-logs> [local JVM/config options omitted]",
+    "python -B -m unittest discover -s backend_b/tests -p test*.py -v",
+    "pg_ctl -D <temp-pg> -m fast -w stop"
+  ],
+  "test_parameters": {
+    "SOFF_TEST_DATABASE_URL": "temporary local cluster (redacted)",
+    "SOFF_TEST_ES_PORT": "isolated loopback node (dynamic)",
+    "SOFF_TEST_CREATE_ROLES": "1",
+    "SOFF_OPENAPI": "joint1229.json"
+  },
+  "openapi": "0.3.0-joint-baseline",
+  "openapi_sha256": "ef30981b05bd6b9e58bcb372fab269d65b7b8ed438afabb7d5cf45f7c2477a48",
+  "sha256": {
+    "backend_b/css.py": "f4bcd5e831c485bea3f040ab248bb66e1b30594796977ec5c3a02fb85d40b8da",
+    "backend_b/tests/test_scoped_alias.py": "cfa956c7d4b9a8a4d8dcc4a58ad34c8a23ce44ec195696ab51d43c56826f0ee4"
+  },
+  "test_modules": [
+    "test_backend",
+    "test_cloud",
+    "test_contract",
+    "test_joint",
+    "test_roles",
+    "test_scoped_alias",
+    "test_team_gateway"
+  ],
+  "postgres": "postgres (PostgreSQL) 17.8",
+  "elasticsearch": "7.10.2",
+  "es_distribution": "oss",
+  "successful_by_module": {
+    "test_backend": 8,
+    "test_cloud": 8,
+    "test_contract": 1,
+    "test_joint": 12,
+    "test_roles": 1,
+    "test_scoped_alias": 13,
+    "test_team_gateway": 2
+  },
+  "tests_run": 45,
+  "tests_seconds": 59.932,
+  "exit_code": 0,
+  "skipped": 0,
+  "failed_or_errored": [],
+  "es_stopped": true,
+  "pg_stopped": true,
+  "snapshot_matches_checkout": true,
+  "temporary_directory_removed": true,
+  "finished": "2026-12-30T01:11:21+08:00",
+  "elapsed_seconds": 82.42,
+  "unittest_summary": "Ran 45 tests in 59.932s; OK",
+  "tests_passed": 45,
+  "accounting": "Successful unittest run, no skips. Module counts cross-checked with source discovery to include test_joint docstring split across two output lines.",
+  "sha256_lf": {
+    "backend_b/css.py": "04362f01e5172d6bccd0df684e1e89e0f8904f1d8901a1611ad0cf79d1c45d9d",
+    "backend_b/tests/test_scoped_alias.py": "d92cf2865526f3f0451cf01504ac4cc0b57fcf8ce70638ff0fa5e3fd473f6b46"
+  }
+}

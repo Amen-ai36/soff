@@ -1,0 +1,19 @@
+{
+  "formal": true,
+  "ids_match": true,
+  "real": 1000069,
+  "simulated": 0,
+  "types": {
+    "project": 25,
+    "paper": 1000000,
+    "award": 36,
+    "patent": 8
+  },
+  "dataset": "soff-scale-1m-v1",
+  "rule_version": "b-etl-1",
+  "source_version": "b-f2c3de79-0001-6ffc715bd826",
+  "outbox_events": 1000069,
+  "manifest_sha256": "a77a811388a3db272d31b287abce06470247069e29785edc5abd0e3bed5bee28",
+  "b_manifest_sha256": "3007c47dc8d6752235ebbcd4a255f32f8afa125cc656e5e5b8d05f3417e0779b",
+  "data_version": "dv_2271609fb58a436fa53526c11269db26"
+}
