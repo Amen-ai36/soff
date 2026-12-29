@@ -8,7 +8,7 @@ defineProps<{ work: WorkSummary }>()
 </script>
 
 <template>
-  <article class="card">
+  <article class="card result-card">
     <h3>
       <RouterLink :to="`/works/${encodeURIComponent(work.id)}`">{{ work.title }}</RouterLink>
       <span class="muted"> · {{ formatYear(work.year) }}</span>

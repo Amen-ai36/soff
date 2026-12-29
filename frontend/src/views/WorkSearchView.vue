@@ -140,8 +140,11 @@ const chips = computed<Chip[]>(() => {
 
 <template>
   <div class="page">
-    <h1>成果检索</h1>
-    <form role="search" class="row" @submit.prevent="submitKeyword">
+    <header class="page-heading">
+      <p class="eyebrow">学术目录</p>
+      <h1>成果检索</h1>
+    </header>
+    <form role="search" class="panel query-bar" @submit.prevent="submitKeyword">
       <label for="work-q">关键词</label>
       <input
         id="work-q"
@@ -172,12 +175,15 @@ const chips = computed<Chip[]>(() => {
       />
 
       <section aria-label="检索结果">
-        <div class="row">
-          <label for="work-sort">排序</label>
-          <select id="work-sort" :value="query.sort" @change="onSort">
-            <option v-for="s in WORK_SORTS" :key="s" :value="s">{{ SORT_LABEL[s] }}</option>
-          </select>
-          <span v-if="parsed.errors.sort" class="field-error">{{ parsed.errors.sort }}</span>
+        <div class="row results-toolbar">
+          <h2>检索结果</h2>
+          <div class="row">
+            <label for="work-sort">排序</label>
+            <select id="work-sort" :value="query.sort" @change="onSort">
+              <option v-for="s in WORK_SORTS" :key="s" :value="s">{{ SORT_LABEL[s] }}</option>
+            </select>
+            <span v-if="parsed.errors.sort" class="field-error">{{ parsed.errors.sort }}</span>
+          </div>
         </div>
 
         <div v-if="chips.length > 0" class="row" aria-label="已生效的筛选">
@@ -214,7 +220,7 @@ const chips = computed<Chip[]>(() => {
             </p>
 
             <template v-if="outcome === 'results'">
-              <p class="small muted" role="status">
+              <p class="small muted result-meta" role="status">
                 共 {{ data.total }} 条，按{{ SORT_LABEL[query.sort] }}排序 · 数据版本 {{ data.dataVersion }} · 更新于
                 {{ formatDateTime(data.updatedAt) }}
               </p>

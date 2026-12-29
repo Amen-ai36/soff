@@ -61,8 +61,12 @@ function submit(): void {
 
 <template>
   <div class="page">
-    <h1>学者检索</h1>
-    <form role="search" class="row" @submit.prevent="submit">
+    <header class="page-heading">
+      <p class="eyebrow">研究者目录</p>
+      <h1>学者检索</h1>
+      <p class="page-intro">按姓名查找学者，查看研究方向和代表成果。</p>
+    </header>
+    <form role="search" class="panel query-bar" @submit.prevent="submit">
       <label for="scholar-name">学者姓名</label>
       <input
         id="scholar-name"
@@ -97,7 +101,7 @@ function submit(): void {
           <p v-if="duplicates.size > 0" class="notice notice-warning" role="note">
             当前结果中有同名学者。请根据研究领域、代表成果和机构区分，它们是不同的学者记录。
           </p>
-          <p class="small muted" role="status">共 {{ data.total }} 位学者</p>
+          <p class="small muted result-meta" role="status">共 {{ data.total }} 位学者</p>
           <ScholarCard
             v-for="scholar in data.items"
             :key="scholar.id"

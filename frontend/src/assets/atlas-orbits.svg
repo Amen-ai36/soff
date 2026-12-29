@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 480" fill="none">
+  <defs>
+    <radialGradient id="glow"><stop stop-color="#b5d69c" stop-opacity=".22"/><stop offset="1" stop-color="#a1c59b" stop-opacity="0"/></radialGradient>
+    <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx=".8" cy=".8" r=".85" fill="#caecce" opacity=".32"/></pattern>
+    <linearGradient id="orbit" x1="69" y1="389" x2="474" y2="115" gradientUnits="userSpaceOnUse"><stop stop-color="#a9c8b2" stop-opacity=".32"/><stop offset="1" stop-color="#e2efbb" stop-opacity=".76"/></linearGradient>
+    <clipPath id="chart"><rect x="29" y="29" width="484" height="421" rx="18"/></clipPath>
+  </defs>
+  <g clip-path="url(#chart)">
+    <path fill="url(#dots)" d="M29 29h484v421H29z"/>
+    <circle cx="288" cy="240" r="248" fill="url(#glow)"/>
+    <path d="M30 240h482M271 30v420M71 412l400-344" stroke="#c2dbc5" opacity=".2" stroke-dasharray="3 6"/>
+    <g transform="translate(271 240) rotate(-32)" stroke="url(#orbit)">
+      <ellipse rx="227" ry="115" stroke-dasharray="2 6"/>
+      <ellipse rx="211" ry="96"/>
+      <ellipse rx="178" ry="63"/>
+      <ellipse rx="137" ry="36" stroke-dasharray="3 4"/>
+    </g>
+    <g transform="translate(271 240) rotate(31)" stroke="#cce5d1" stroke-opacity=".4">
+      <ellipse rx="174" ry="109"/>
+      <ellipse rx="143" ry="77"/>
+    </g>
+    <circle cx="271" cy="240" r="66" stroke="#c9e3d0" stroke-opacity=".52"/>
+    <circle cx="271" cy="240" r="55" stroke="#c9e3d0" stroke-opacity=".4" stroke-dasharray="2 5"/>
+    <path d="M114 314 183 267 271 240 362 207 429 145M183 267 219 330 307 353 362 207M271 240 315 144 429 145" stroke="#d8edbd" stroke-width="1.2" stroke-opacity=".76"/>
+    <path d="M79 358h62l18-22m252-224 17-24h48M310 377h66l20 22h76" stroke="#bfd8bc" opacity=".48"/>
+    <g fill="#bed4be"><circle cx="114" cy="314" r="4"/><circle cx="219" cy="330" r="5"/><circle cx="307" cy="353" r="4"/><circle cx="315" cy="144" r="5"/><circle cx="429" cy="145" r="5"/><circle cx="183" cy="267" r="6"/><circle cx="362" cy="207" r="7"/></g>
+    <g stroke="#e8f2bd"><circle cx="183" cy="267" r="11" opacity=".55"/><circle cx="362" cy="207" r="14" opacity=".36"/><circle cx="271" cy="240" r="32" opacity=".6"/><path d="M271 218v44m-22-22h44" opacity=".65"/></g>
+    <g fill="#e4eca5"><circle cx="271" cy="240" r="13"/><circle cx="183" cy="267" r="4"/><circle cx="362" cy="207" r="4.5"/></g>
+    <path d="M112 149v16m-8-8h16m328 145v16m-8-8h16m-64 45v12m-6-6h12M232 73v12m-6-6h12" stroke="#dfefc6" stroke-opacity=".6"/>
+  </g>
+  <rect x="29.5" y="29.5" width="483" height="420" rx="18" stroke="#d5e8cc" stroke-opacity=".28"/>
+  <path d="M48 71V49h22m402 0h22v22M48 409v22h22m402 0h22v-22" stroke="#e0edc2" stroke-opacity=".75"/>
+  <g fill="#d6e7ce" font-family="monospace" font-size="9" letter-spacing="1.6"><text x="83" y="56">RESEARCH ATLAS</text><text x="373" y="430">FIELD MAP / 01</text></g>
+</svg>

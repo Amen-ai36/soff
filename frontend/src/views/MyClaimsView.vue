@@ -38,7 +38,7 @@ function portalPath(app: ClaimApplication): string {
             >
           </h2>
           <p class="small">{{ CLAIM_STATUS_NOTE[app.status] }}。</p>
-          <dl>
+          <dl class="data-list">
             <dt>申请编号</dt>
             <dd>{{ app.id }}<template v-if="app.previousId">（前序申请 {{ app.previousId }}）</template></dd>
             <dt>提交时间</dt>

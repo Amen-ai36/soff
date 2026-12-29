@@ -76,43 +76,54 @@ function apply(): void {
 
 <template>
   <div class="page">
-    <h1>合作路径探索 <span class="badge badge-warning">候选功能</span></h1>
-    <p class="small muted">
-      查看两位学者之间最少经过几位合作者能联系起来，以及每一步依据的共同成果。合作关系来自共同作者记录，作者区分有误时路径也会出错。
-      该功能是否计为团队创新尚待确认；模拟模式下的路径没有学术含义。
-    </p>
+    <header class="page-heading">
+      <p class="eyebrow">学者关系</p>
+      <h1>合作路径探索 <span class="badge badge-warning">候选功能</span></h1>
+      <p class="page-intro">
+        查看两位学者之间最少经过几位合作者能联系起来，以及每一步依据的共同成果。合作关系来自共同作者记录，作者区分有误时路径也会出错。
+        该功能是否计为团队创新尚待确认；模拟模式下的路径没有学术含义。
+      </p>
+    </header>
 
-    <form class="row" aria-label="路径条件" @submit.prevent="apply">
-      <label for="collab-from">起点学者</label>
-      <select id="collab-from" v-model="draft.from">
-        <option value="">请选择</option>
-        <option v-for="n in nodes" :key="n.id" :value="n.id">{{ n.name ?? n.id }}（{{ n.id }}）</option>
-      </select>
-      <label for="collab-to">终点学者</label>
-      <select id="collab-to" v-model="draft.to">
-        <option value="">请选择</option>
-        <option v-for="n in nodes" :key="n.id" :value="n.id">{{ n.name ?? n.id }}（{{ n.id }}）</option>
-      </select>
-      <label for="collab-field">领域范围</label>
-      <select id="collab-field" v-model="draft.field">
-        <option value="">不限</option>
-        <option v-for="f in facetState.data?.fields ?? []" :key="f.id" :value="f.id">{{ f.name ?? f.id }}</option>
-      </select>
-      <label for="collab-inst">机构范围</label>
-      <select id="collab-inst" v-model="draft.inst">
-        <option value="">不限</option>
-        <option v-for="i in facetState.data?.institutions ?? []" :key="i.id" :value="i.id">{{ i.name ?? i.id }}</option>
-      </select>
+    <form class="panel collab-form" aria-label="路径条件" @submit.prevent="apply">
+      <div class="control">
+        <label for="collab-from">起点学者</label>
+        <select id="collab-from" v-model="draft.from">
+          <option value="">请选择</option>
+          <option v-for="n in nodes" :key="n.id" :value="n.id">{{ n.name ?? n.id }}（{{ n.id }}）</option>
+        </select>
+      </div>
+      <div class="control">
+        <label for="collab-to">终点学者</label>
+        <select id="collab-to" v-model="draft.to">
+          <option value="">请选择</option>
+          <option v-for="n in nodes" :key="n.id" :value="n.id">{{ n.name ?? n.id }}（{{ n.id }}）</option>
+        </select>
+      </div>
+      <div class="control">
+        <label for="collab-field">领域范围</label>
+        <select id="collab-field" v-model="draft.field">
+          <option value="">不限</option>
+          <option v-for="f in facetState.data?.fields ?? []" :key="f.id" :value="f.id">{{ f.name ?? f.id }}</option>
+        </select>
+      </div>
+      <div class="control">
+        <label for="collab-inst">机构范围</label>
+        <select id="collab-inst" v-model="draft.inst">
+          <option value="">不限</option>
+          <option v-for="i in facetState.data?.institutions ?? []" :key="i.id" :value="i.id">{{ i.name ?? i.id }}</option>
+        </select>
+      </div>
       <button type="submit" class="primary">查找</button>
     </form>
 
     <LoadStateView :state="state" :show-spinner="showSpinner" @retry="load">
-      <template v-if="data">
+      <div v-if="data" class="page-stack">
         <p class="small muted">当前范围：{{ data.nodes.length }} 位学者，{{ data.edges.length }} 对合作关系 · 数据版本 {{ data.dataVersion }}</p>
 
         <p v-if="data.truncated" class="notice" role="note">仅展示部分合作关系；路径与度中心性按当前返回的关系计算。可缩小领域或机构范围后重试。</p>
 
-        <section aria-labelledby="collab-path">
+        <section class="panel collab-section" aria-labelledby="collab-path">
           <h2 id="collab-path">合作路径</h2>
           <p v-if="!from || !to" class="muted">请选择起点和终点学者。</p>
           <p v-else-if="path === null" class="notice" role="status">
@@ -123,7 +134,7 @@ function apply(): void {
               <template v-if="path.steps.length === 0">起点与终点是同一位学者。</template>
               <template v-else>经过 {{ path.steps.length }} 步合作联系起来：</template>
             </p>
-            <ol>
+            <ol class="collab-path-list" role="list">
               <li v-for="step in path.steps" :key="`${step.from}-${step.to}`">
                 {{ nameOf(step.from) }} — {{ nameOf(step.to) }}：共同成果 {{ step.weight }} 项
                 <span v-if="step.workIds.length < step.weight" class="small">，已列出 {{ step.workIds.length }} 项依据</span>
@@ -135,26 +146,28 @@ function apply(): void {
           </template>
         </section>
 
-        <section aria-labelledby="collab-centrality">
+        <section class="panel collab-section" aria-labelledby="collab-centrality">
           <h2 id="collab-centrality">合作者最多的学者</h2>
           <p v-if="centrality.length === 0" class="muted">无数据。</p>
-          <table v-else>
-            <thead>
-              <tr><th scope="col">学者</th><th scope="col">合作者人数</th><th scope="col">度中心性</th></tr>
-            </thead>
-            <tbody>
-              <tr v-for="row in centrality" :key="row.id">
-                <td>
-                  <RouterLink :to="`/scholars/${encodeURIComponent(row.id)}`">{{ nameOf(row.id) }}</RouterLink>
-                </td>
-                <td>{{ row.degree }}</td>
-                <td>{{ row.centrality.toFixed(2) }}</td>
-              </tr>
-            </tbody>
-          </table>
+          <div v-else class="table-scroll">
+            <table>
+              <thead>
+                <tr><th scope="col">学者</th><th scope="col">合作者人数</th><th scope="col">度中心性</th></tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in centrality" :key="row.id">
+                  <td>
+                    <RouterLink :to="`/scholars/${encodeURIComponent(row.id)}`">{{ nameOf(row.id) }}</RouterLink>
+                  </td>
+                  <td>{{ row.degree }}</td>
+                  <td>{{ row.centrality.toFixed(2) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
           <p class="small muted">度中心性 = 合作者人数 ÷（范围内学者数 − 1）。</p>
         </section>
-      </template>
+      </div>
     </LoadStateView>
   </div>
 </template>

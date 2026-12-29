@@ -1,12 +1,12 @@
 // 颜色令牌。与 styles/main.css 中的 CSS 变量一一对应，测试检查两者一致并检查对比度（UI9-A11Y-05）。
 
 export const COLORS = {
-  text: '#1f2933',
-  muted: '#52606d',
+  text: '#192925',
+  muted: '#51665d',
   background: '#ffffff',
-  surface: '#f5f7fa',
-  border: '#7b8794',
-  primary: '#1d4ed8',
+  surface: '#f2f5ef',
+  border: '#7a897f',
+  primary: '#245847',
   onPrimary: '#ffffff',
   danger: '#b42318',
   warningText: '#8a4b00',

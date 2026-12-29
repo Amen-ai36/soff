@@ -63,7 +63,7 @@ async function act(task: CollectionTask, action: 'stop' | 'retry'): Promise<void
     <h1>采集任务</h1>
     <p class="small muted">状态与可用操作依据成员 7 的候选状态机，尚未冻结。只能从获准的数据源创建任务。</p>
 
-    <form class="row" aria-label="创建任务" @submit.prevent="create">
+    <form class="row panel flow-panel" aria-label="创建任务" @submit.prevent="create">
       <label for="task-source">数据源</label>
       <select id="task-source" v-model="sourceId" :disabled="sourceState.status !== 'success'">
         <option value="">请选择</option>
@@ -81,36 +81,40 @@ async function act(task: CollectionTask, action: 'stop' | 'retry'): Promise<void
     <LoadStateView :state="state" :show-spinner="showSpinner" context="private" redirect="/admin/tasks" @retry="load">
       <template v-if="state.data">
         <p v-if="state.data.length === 0" class="muted">暂无采集任务。</p>
-        <table v-else>
-          <thead>
-            <tr>
-              <th scope="col">任务</th>
-              <th scope="col">数据源</th>
-              <th scope="col">状态</th>
-              <th scope="col">已获取记录</th>
-              <th scope="col">更新时间</th>
-              <th scope="col">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="task in state.data" :key="task.id">
-              <td>{{ task.id }}</td>
-              <td>{{ task.sourceName }}</td>
-              <td>
-                {{ TASK_STATUS_LABEL[task.status] }}
-                <p v-if="task.lastError" class="small field-error">{{ formatText(task.lastError) }}</p>
-              </td>
-              <td>{{ formatCount(task.fetchedCount) }}</td>
-              <td>{{ formatDateTime(task.updatedAt) }}</td>
-              <td class="row">
-                <button v-if="canStopTask(task.status)" type="button" class="danger" :disabled="pending" @click="act(task, 'stop')">
-                  停止
-                </button>
-                <button v-if="canRetryTask(task.status)" type="button" :disabled="pending" @click="act(task, 'retry')">重试</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div v-else class="panel table-scroll flow-panel">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">任务</th>
+                <th scope="col">数据源</th>
+                <th scope="col">状态</th>
+                <th scope="col">已获取记录</th>
+                <th scope="col">更新时间</th>
+                <th scope="col">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="task in state.data" :key="task.id">
+                <td>{{ task.id }}</td>
+                <td>{{ task.sourceName }}</td>
+                <td>
+                  {{ TASK_STATUS_LABEL[task.status] }}
+                  <p v-if="task.lastError" class="small field-error">{{ formatText(task.lastError) }}</p>
+                </td>
+                <td>{{ formatCount(task.fetchedCount) }}</td>
+                <td>{{ formatDateTime(task.updatedAt) }}</td>
+                <td>
+                  <div class="row">
+                    <button v-if="canStopTask(task.status)" type="button" class="danger" :disabled="pending" @click="act(task, 'stop')">
+                      停止
+                    </button>
+                    <button v-if="canRetryTask(task.status)" type="button" :disabled="pending" @click="act(task, 'retry')">重试</button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </template>
     </LoadStateView>
   </div>

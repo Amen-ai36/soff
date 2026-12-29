@@ -176,7 +176,7 @@ function fieldAttrs(field: string) {
 </script>
 
 <template>
-  <div class="page">
+  <div class="page narrow-page claim-page">
     <LoadStateView :state="state" :show-spinner="showSpinner" @retry="load">
       <template v-if="portal">
         <h1>申请认领：{{ portal.scholar.name }}</h1>
@@ -204,7 +204,7 @@ function fieldAttrs(field: string) {
           你已提交过该门户的申请（{{ pendingId }}），正在审核中。<RouterLink to="/me/claims">查看审核进度</RouterLink>
         </p>
 
-        <form v-else-if="myClaims !== null" novalidate @submit.prevent="step === 3 ? send() : nextStep()">
+        <form v-else-if="myClaims !== null" class="panel flow-panel" novalidate @submit.prevent="step === 3 ? send() : nextStep()">
           <h2 ref="stepHeading" tabindex="-1">
             第 {{ step }} 步（共 3 步）：{{ step === 1 ? '说明你与该学者的关系' : step === 2 ? '提供证明材料' : '确认并提交' }}
           </h2>

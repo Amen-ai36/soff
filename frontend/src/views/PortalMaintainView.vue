@@ -132,7 +132,7 @@ async function applyVisibility(): Promise<void> {
         </div>
 
         <h2>个人公开信息</h2>
-        <form class="stack" novalidate @submit.prevent="save">
+        <form class="panel flow-panel stack" novalidate @submit.prevent="save">
           <label for="profile-bio">简介</label>
           <textarea
             id="profile-bio"
@@ -161,34 +161,36 @@ async function applyVisibility(): Promise<void> {
         <p class="small muted">
           隐藏只影响你的门户展示，不删除成果，也不影响其他作者。成果题名、作者等共享信息有误时，请走纠错流程（待团队确认）。
         </p>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">选择</th>
-              <th scope="col">成果</th>
-              <th scope="col">年份</th>
-              <th scope="col">展示状态</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="item in view.works" :key="item.work.id">
-              <td>
-                <input
-                  :id="`select-${item.work.id}`"
-                  v-model="selected"
-                  type="checkbox"
-                  :value="item.work.id"
-                  :aria-label="`选择：${item.work.title}`"
-                />
-              </td>
-              <td>
-                <span class="badge">{{ TYPE_LABEL[item.work.type] }}</span> {{ item.work.title }}
-              </td>
-              <td>{{ formatYear(item.work.year) }}</td>
-              <td>{{ item.hidden ? '已隐藏' : '展示中' }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="panel table-scroll flow-panel">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">选择</th>
+                <th scope="col">成果</th>
+                <th scope="col">年份</th>
+                <th scope="col">展示状态</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in view.works" :key="item.work.id">
+                <td>
+                  <input
+                    :id="`select-${item.work.id}`"
+                    v-model="selected"
+                    type="checkbox"
+                    :value="item.work.id"
+                    :aria-label="`选择：${item.work.title}`"
+                  />
+                </td>
+                <td>
+                  <span class="badge">{{ TYPE_LABEL[item.work.type] }}</span> {{ item.work.title }}
+                </td>
+                <td>{{ formatYear(item.work.year) }}</td>
+                <td>{{ item.hidden ? '已隐藏' : '展示中' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
         <p v-if="view.works.length === 0" class="muted">该门户暂无公开成果。</p>
         <div class="row">
           <span class="small">已选 {{ selected.length }} 项</span>

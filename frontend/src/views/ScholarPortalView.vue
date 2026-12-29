@@ -84,66 +84,72 @@ const showCollab = computed(() => isFeatureEnabled(features, 'collab-path'))
 <template>
   <div class="page">
     <LoadStateView :state="state" :show-spinner="showSpinner" @retry="load">
-      <template v-if="portal">
-        <h1>{{ portal.scholar.name }}</h1>
-        <p class="small muted">学者编号：{{ portal.scholar.id }} · 公开成果 {{ formatCount(portal.scholar.workCount) }} 项</p>
+      <div v-if="portal" class="page-stack">
+        <header class="panel detail-head portal-head">
+          <p class="eyebrow">研究者档案</p>
+          <h1>{{ portal.scholar.name }}</h1>
+          <p class="small muted">学者编号：{{ portal.scholar.id }} · 公开成果 {{ formatCount(portal.scholar.workCount) }} 项</p>
 
-        <section aria-label="认领状态" class="notice">
-          <p>{{ portalStatusText(portal.claimed) }}</p>
-          <template v-if="entry && !preview">
-            <RouterLink v-if="entry.kind === 'login_to_claim'" :to="{ path: '/login', query: { redirect: `${base}/claim` } }">
-              登录后申请认领
-            </RouterLink>
-            <RouterLink v-else-if="entry.kind === 'claim'" :to="`${base}/claim`">申请认领该门户</RouterLink>
-            <RouterLink v-else-if="entry.kind === 'view_application'" to="/me/claims">
-              你已提交申请（{{ entry.applicationId }}），查看审核进度
-            </RouterLink>
-            <RouterLink v-else-if="entry.kind === 'maintain'" :to="`${base}/maintain`">维护门户</RouterLink>
-            <p v-else class="small">该门户已被认领。</p>
-          </template>
+          <section aria-label="认领状态" class="notice">
+            <p>{{ portalStatusText(portal.claimed) }}</p>
+            <template v-if="entry && !preview">
+              <RouterLink v-if="entry.kind === 'login_to_claim'" :to="{ path: '/login', query: { redirect: `${base}/claim` } }">
+                登录后申请认领
+              </RouterLink>
+              <RouterLink v-else-if="entry.kind === 'claim'" :to="`${base}/claim`">申请认领该门户</RouterLink>
+              <RouterLink v-else-if="entry.kind === 'view_application'" to="/me/claims">
+                你已提交申请（{{ entry.applicationId }}），查看审核进度
+              </RouterLink>
+              <RouterLink v-else-if="entry.kind === 'maintain'" :to="`${base}/maintain`">维护门户</RouterLink>
+              <p v-else class="small">该门户已被认领。</p>
+            </template>
+          </section>
+          <p v-if="showCollab" class="row small portal-action">
+            <RouterLink :to="{ path: '/explore/collab', query: { from: portal.scholar.id } }">查看该学者的合作路径</RouterLink>
+            <span class="muted">（候选功能）</span>
+          </p>
+        </header>
+
+        <section class="panel" aria-labelledby="portal-profile">
+          <h2 id="portal-profile">研究方向与简介</h2>
+          <dl class="data-list">
+            <dt>研究领域</dt>
+            <dd>{{ formatRefs(portal.scholar.fields) }}</dd>
+            <dt>简介</dt>
+            <dd>{{ formatText(portal.bio) }}</dd>
+            <dt>机构</dt>
+            <dd>{{ formatRefs(portal.scholar.institutions) }}</dd>
+            <dt>个人主页</dt>
+            <dd>
+              <a
+                v-if="portal.homepage && isSafeHttpUrl(portal.homepage)"
+                :href="portal.homepage"
+                target="_blank"
+                rel="noopener noreferrer"
+                >{{ portal.homepage }}</a
+              >
+              <span v-else>未提供</span>
+            </dd>
+          </dl>
         </section>
 
-        <h2>研究方向与简介</h2>
-        <dl>
-          <dt>研究领域</dt>
-          <dd>{{ formatRefs(portal.scholar.fields) }}</dd>
-          <dt>简介</dt>
-          <dd>{{ formatText(portal.bio) }}</dd>
-          <dt>机构</dt>
-          <dd>{{ formatRefs(portal.scholar.institutions) }}</dd>
-          <dt>个人主页</dt>
-          <dd>
-            <a
-              v-if="portal.homepage && isSafeHttpUrl(portal.homepage)"
-              :href="portal.homepage"
-              target="_blank"
-              rel="noopener noreferrer"
-              >{{ portal.homepage }}</a
+        <section class="portal-section" aria-labelledby="portal-works">
+          <h2 id="portal-works">成果</h2>
+          <nav class="row" aria-label="成果类型">
+            <RouterLink
+              v-for="t in TABS"
+              :key="t"
+              :to="{ query: t === 'all' ? {} : { type: t } }"
+              :aria-current="tab === t ? 'page' : undefined"
+              class="chip"
             >
-            <span v-else>未提供</span>
-          </dd>
-        </dl>
-
-        <h2>成果</h2>
-        <nav class="row" aria-label="成果类型">
-          <RouterLink
-            v-for="t in TABS"
-            :key="t"
-            :to="{ query: t === 'all' ? {} : { type: t } }"
-            :aria-current="tab === t ? 'page' : undefined"
-            class="chip"
-          >
-            {{ tabLabel(t) }}（{{ countOf(t) }}）
-          </RouterLink>
-        </nav>
-        <p v-if="visibleWorks.length === 0" class="muted">暂无{{ tab === 'all' ? '公开成果' : tabLabel(tab) }}。</p>
-        <WorkCard v-for="work in visibleWorks" :key="work.id" :work="work" />
-
-        <p v-if="showCollab" class="small">
-          <RouterLink :to="{ path: '/explore/collab', query: { from: portal.scholar.id } }">查看该学者的合作路径</RouterLink>
-          <span class="muted">（候选功能）</span>
-        </p>
-      </template>
+              {{ tabLabel(t) }}（{{ countOf(t) }}）
+            </RouterLink>
+          </nav>
+          <p v-if="visibleWorks.length === 0" class="muted">暂无{{ tab === 'all' ? '公开成果' : tabLabel(tab) }}。</p>
+          <WorkCard v-for="work in visibleWorks" :key="work.id" :work="work" />
+        </section>
+      </div>
     </LoadStateView>
   </div>
 </template>

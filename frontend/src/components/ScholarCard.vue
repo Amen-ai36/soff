@@ -8,7 +8,7 @@ defineProps<{ scholar: ScholarSummary; duplicate: boolean }>()
 </script>
 
 <template>
-  <article class="card">
+  <article class="card result-card">
     <h3>
       <RouterLink :to="`/scholars/${encodeURIComponent(scholar.id)}`">{{ scholar.name }}</RouterLink>
       <span v-if="duplicate" class="badge badge-warning">同名</span>

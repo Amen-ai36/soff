@@ -73,7 +73,7 @@ async function confirm(): Promise<void> {
 <template>
   <div class="page">
     <h1>认领审核</h1>
-    <div class="row">
+    <div class="row panel flow-panel">
       <label for="review-filter">显示</label>
       <select id="review-filter" v-model="filter" @change="load">
         <option value="PENDING">审核中</option>
@@ -94,7 +94,7 @@ async function confirm(): Promise<void> {
             {{ app.id }} · <RouterLink :to="`/scholars/${encodeURIComponent(app.scholarId)}`">{{ app.scholarName }}</RouterLink>
             <span class="badge">{{ CLAIM_STATUS_LABEL[app.status] }}</span>
           </h2>
-          <dl>
+          <dl class="data-list">
             <dt>申请人</dt>
             <dd>{{ app.applicantName }}（{{ app.applicantId }}）</dd>
             <dt>提交时间</dt>
