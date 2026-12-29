@@ -360,7 +360,7 @@
 | 生成范围 | `frontend/src/api/http.ts` 检索分页上下文和非 JSON 错误处理，`domain/collabGraph.ts`、`domain/types.ts`、`views/CollabExploreView.vue` 明确局部图和依据截断；对应前端回归测试，同源 API 的 Nginx 配置 |
 | AI 自查与修正 | 先复现无上下文的深链接、HTML 被误当成功、合作依据计数被当成总数；修复后三项回归通过。保留已有分页和图去重测试 |
 | 测试 | `npm test`：22 个文件、243 项通过；`npm run build`：HTTP、mock 两种均通过；Edge 验证实际 B API + PostgreSQL 的检索、统计、合作关系和隔离认领流程，见[答辩记录](../../contributions/member-09/final-defense/README.md) |
-| 人工审查 | 待成员 9 本人确认；建议核对同源写入和图截断提示。不记录未经确认的人工修正或签字 |
+| 人工审查 | 审查人：成员 9。2026-12-30 登记：成员 9 本人在会话中确认已完成人工审查。未提供具体审查意见或人工修改记录。 |
 | 遗留问题 | 正式 HTTPS、RDS/CSS 和业务发布未在本次测试；创新仍为候选 |
 
 ## B-M7-020 同步最新 origin/b 并复跑 B 组统一测试
