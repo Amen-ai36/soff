@@ -362,3 +362,20 @@
 | 测试 | `npm test`：22 个文件、243 项通过；`npm run build`：HTTP、mock 两种均通过；Edge 验证实际 B API + PostgreSQL 的检索、统计、合作关系和隔离认领流程，见[答辩记录](../../contributions/member-09/final-defense/README.md) |
 | 人工审查 | 待成员 9 本人确认；建议核对同源写入和图截断提示。不记录未经确认的人工修正或签字 |
 | 遗留问题 | 正式 HTTPS、RDS/CSS 和业务发布未在本次测试；创新仍为候选 |
+
+## B-M7-020 同步最新 origin/b 并复跑 B 组统一测试
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-29 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 回答"是否拉取最新代码"时发现 `origin/b` 前进到 `f635e0c`，合并最新 `origin/b` 并解决 `usage-log.md` 冲突，按合并后的代码复跑 B 组统一测试 |
+| 对应 SPEC | 无代码改动（合并带入成员 8/9 的提交）；测试对象为合并提交 `79b19f1`（含 `origin/b` @ `f635e0c`） |
+| 提示词 | [prompts/B-M7-020.md](prompts/B-M7-020.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 合并 `origin/b` 到 `member-07/etl-implementation-20261214`（冲突只在 `docs/ai/model-b/usage-log.md`，双方条目均保留）；更新 `docs/contributions/member-07/b-group-unified-test-20261229.md`（新增 §5）；本记录与提示词摘要 |
+| 测试命令 | `python -B -m unittest discover -s etl_b/tests -t . -q`；ECS `run_backend_tests.py` → `python -m unittest discover -s backend_b/tests -v`；`npm ci && npm test && npm run build`、`VITE_API_MODE=http npm run build` |
+| 测试结果 | `etl_b` 247 项通过；`backend_b` 30 项，27 通过、3 跳过（均为需本机 ES / 显式角色创建的项）；前端 22 文件 243 项通过，两种构建通过；RDS 临时 schema 已清理。 |
+| 过程记录 | 合并后 `backend_b` 新增 `test_joint.py`、`test_roles.py` 与迁移 003；云端只读对账未重跑（云端库仍为迁移 [1, 2]）。合并提交 `79b19f1` 已推送，PR #26 更新。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | 云端库迁移 003 与联合验收（成员 8 `joint-validation.md`）由成员 8/10 推进；其余遗留同 B-M7-019。 |

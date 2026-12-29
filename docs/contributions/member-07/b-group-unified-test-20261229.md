@@ -61,3 +61,12 @@
 - 本记录是单元/接口/构建测试与只读云端对账，不是容量压测；并发 P95/P99、恢复耗时等由成员 5/10 的测试总协调口径另行执行。
 - 前端未做浏览器端到端页面联调（见成员 8 `final-backend-validation.md` 与成员 9 的前端验证记录）。
 - `etl_b` 的 OpenAlex 真实联网路径仍需 API key，未执行；OpenAlex 增量模式已因免费层 403 撤回。
+## 5. 合并最新 `origin/b` 后的复跑（2026-12-29）
+
+- 背景：§1 首次测试之后 `origin/b` 前进到 `f635e0c`（成员 8，2026-12-29 13:43，`feat(member-08): verify B release recovery and private evidence for joint acceptance`）。本分支合并 `origin/b`（合并提交 `79b19f1`），唯一冲突在 `docs/ai/model-b/usage-log.md`，双方条目均保留。
+- 复跑结果（合并后代码）：
+  - `etl_b`：247 项通过（本机 Python 3.14.3）。
+  - `backend_b`（ECS + RDS 临时 schema）：30 项，27 通过、3 跳过（9.7 s）。新增 `test_joint.JointFlow` / `JointRules`、`test_roles.RoleTests` 等联合验收与角色测试；跳过 3 项：`test_cloud.CloudTests.test_elasticsearch_710`（无本机 ES）、`test_joint.JointFlow.test_consumption_replay_failure_recovery_and_withdrawal`（需本机 ES 端口）、`test_roles.RoleTests.test_migration_and_separated_roles`（需本机 ES 与显式创建角色）。
+  - 前端：22 个测试文件、243 项通过；`npm run build` 与 `VITE_API_MODE=http npm run build` 通过。
+  - RDS 测试临时 schema 已清理（`soff_b_sample` 只剩 `public`）。
+- 云端只读对账未重跑（`f635e0c` 新增迁移 003，云端库仍为迁移 [1, 2]，数据版本仍为 `dv_6e9ff0ae…`；对账结果见 §2.4）。
