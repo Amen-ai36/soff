@@ -221,3 +221,7 @@ Codex GPT-6，按用户要求为 A 组接通注册、登录、个人中心、管
 ## 2026-12-29 · M4-011
 
 Codex GPT-6，受用户委托继续账号备份恢复、真实采集联调及组间隔离检查。按 SPEC-M4-011 复用成员 2 的 TaskManager，不修改公共契约。验证本地和服务器后端各 5 项、前端 27 项、浏览器停止恢复与备份恢复。详见[验证与限制](../../contributions/member-04/implementation/integration/accounts/README.md)。异机容灾及正式发布仍需独立核验，未代签。
+
+## 2026-12-29 · M4-012
+
+Codex GPT-6，用户要求评估 1,000 并发。按 SPEC-M4-012 实现本机独立诊断。修复查询编号越界后重跑，三项单测通过。重复查询达到 1,000 人，直接查库 100 人未达到延迟目标，见[容量记录](../../contributions/member-04/implementation/integration/capacity-1229.md)。未对共享站点施压，未代作正式验收。
