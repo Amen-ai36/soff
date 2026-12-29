@@ -1,0 +1,81 @@
+{
+  "at": "2026-12-29T13:56:37+08:00",
+  "source": "group shared project root",
+  "scope": "anonymous GET only, no login, redirects or load test",
+  "timeout_seconds": 7,
+  "requests": [
+    {
+      "scheme": "http",
+      "path": "/",
+      "status": 200,
+      "type": "text/html",
+      "length": 566,
+      "sha256": "9437f18fdd45bd0f"
+    },
+    {
+      "scheme": "http",
+      "path": "/api/v1/b/catalog-status",
+      "status": 404,
+      "type": "application/json",
+      "length": 55,
+      "sha256": "3013ad54d1f79d1e",
+      "fields": [],
+      "counts": {}
+    },
+    {
+      "scheme": "http",
+      "path": "/api/v1/b/works?page_size=1",
+      "status": 404,
+      "type": "application/json",
+      "length": 55,
+      "sha256": "3013ad54d1f79d1e",
+      "fields": [],
+      "counts": {}
+    },
+    {
+      "scheme": "http",
+      "path": "/api/v1/b/stats/types",
+      "status": 404,
+      "type": "application/json",
+      "length": 55,
+      "sha256": "3013ad54d1f79d1e",
+      "fields": [],
+      "counts": {}
+    },
+    {
+      "scheme": "http",
+      "path": "/api/v1/works?page_size=1",
+      "status": 200,
+      "type": "application/json",
+      "length": 630,
+      "sha256": "1b6677833b709c60",
+      "fields": [
+        "total",
+        "items"
+      ],
+      "counts": {
+        "total": 6
+      },
+      "has_data_version": false,
+      "returned_items": 1
+    },
+    {
+      "scheme": "http",
+      "path": "/api/v1/statistics/distributions?dimension=type",
+      "status": 404,
+      "type": "application/json",
+      "length": 55,
+      "sha256": "3013ad54d1f79d1e",
+      "fields": [],
+      "counts": {}
+    },
+    {
+      "scheme": "https",
+      "path": "/",
+      "error": "TimeoutError",
+      "code": null,
+      "verify": null
+    }
+  ],
+  "end": "2026-12-29T13:56:44+08:00"
+}

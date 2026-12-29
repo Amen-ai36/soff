@@ -1,0 +1,45 @@
+{
+  "scope": "Existing records only for 10k, 100k and full. Reran the common smoke locally. No access to the full raw input or cloud databases.",
+  "a": "28373e4a31b72147157d433806b1487c6d08a699",
+  "b": "f635e0cc28eda67888cb4fae1aadeefee99e853b",
+  "smoke_rerun_equal_to_member02": true,
+  "10k": {
+    "input": 10000,
+    "sorted_source_digest": "f7b88ecf01142a4fada558f6dbde866df12dede197b9927effe913c3429f8d22",
+    "types": {
+      "award": 36,
+      "paper": 9931,
+      "patent": 8,
+      "project": 25
+    },
+    "match": true
+  },
+  "100k": {
+    "input": 100000,
+    "sorted_source_digest": "5ebb176cfea9a9030fc10af16bee5d6c388ceb354cb447154f9443c41b632cff",
+    "types": {
+      "award": 36,
+      "paper": 99931,
+      "patent": 8,
+      "project": 25
+    },
+    "match": true
+  },
+  "million": {
+    "candidate": "soff-scale-1m-v1",
+    "approved_for_joint_release_confirmed": false,
+    "input": 1000069,
+    "types": {
+      "award": 36,
+      "paper": 1000000,
+      "patent": 8,
+      "project": 25
+    },
+    "manifest_sha256": "a77a811388a3db272d31b287abce06470247069e29785edc5abd0e3bed5bee28",
+    "b_manifest_sha256": "3007c47dc8d6752235ebbcd4a255f32f8afa125cc656e5e5b8d05f3417e0779b",
+    "a_digest_check": true,
+    "b_etl_count_check": true,
+    "b_full_public_id_audit_in_evidence": false,
+    "cloud_verified_by_this_run": false
+  }
+}

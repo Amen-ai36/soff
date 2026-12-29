@@ -1,0 +1,46 @@
+{
+  "time": "2026-12-29T13:57:55+08:00",
+  "scope": "offline configuration only; no database, API or TLS connection attempted",
+  "group_b": true,
+  "db_verify_full": true,
+  "index_prefix_b": true,
+  "obs_prefix_b": true,
+  "cfg_zip_ok": true,
+  "cert_validity": {
+    "rds-ca-bundle.pem": [
+      {
+        "start": "Apr 30 05:27:18 2016 GMT",
+        "end": "Apr 30 05:27:18 2019 GMT",
+        "in_window": false
+      },
+      {
+        "start": "Dec 23 06:54:12 2016 GMT",
+        "end": "Dec 16 06:54:12 2046 GMT",
+        "in_window": true
+      }
+    ],
+    "css-ca.pem": [
+      {
+        "start": "Mar  6 08:31:01 2019 GMT",
+        "end": "Mar  5 08:31:01 2049 GMT",
+        "in_window": true
+      }
+    ]
+  },
+  "missing_from_zip_only": [
+    "PGDATABASE",
+    "PGUSER",
+    "SOFF_DATABASE_URL",
+    "SOFF_CSS_SLOT",
+    "ELASTICSEARCH_USERNAME",
+    "ELASTICSEARCH_PASSWORD",
+    "OBS_ACCESS_KEY_ID",
+    "OBS_SECRET_ACCESS_KEY",
+    "SOFF_ETL_DB",
+    "SOFF_WEB_ORIGIN",
+    "SOFF_EVIDENCE_SCANNER",
+    "SOFF_SHARED_MANIFEST",
+    "SOFF_SHARED_SHA256",
+    "SOFF_B_SHA256"
+  ]
+}

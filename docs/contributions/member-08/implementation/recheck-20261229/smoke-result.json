@@ -1,0 +1,109 @@
+{
+  "at": "2026-12-29T13:55:29+08:00",
+  "fixture": "soff-smoke-v1",
+  "manifest_sha256": "5988ee3ec791a4d7f06ac8a65b4c08d57f58e3364efe465210ee9161a1b9a2e6",
+  "files_verified": 5,
+  "source_version": "b-4b93b0cb-0001-4df92410a6d5",
+  "formal": false,
+  "environment": "local isolated smoke / PostgreSQL and Elasticsearch / Waitress HTTP",
+  "counts": {
+    "duplicate": 0,
+    "filtered": 0,
+    "new": 5,
+    "quarantine": 2,
+    "read": 8,
+    "review": 1,
+    "unchanged": 0,
+    "updated": 0,
+    "valid": 5,
+    "withdrawn": 0
+  },
+  "exceptions": [
+    "EMPTY_TITLE",
+    "INVALID_PATENT_NO",
+    "TITLE_CONFLICT"
+  ],
+  "matches_reference_b": true,
+  "replayed_etl_task": true,
+  "formal_gate_rejected_smoke": true,
+  "release": "dv_2e4864a9ddbe47e9955f0543ccb2bc0a",
+  "real": 0,
+  "simulated": 5,
+  "types": {
+    "award": 2,
+    "paper": 2,
+    "project": 1,
+    "patent": 0
+  },
+  "db_index_and_etl_ids_match": true,
+  "outbox_idempotence": true,
+  "pages": 3,
+  "details": 5,
+  "keyword_hits": 2,
+  "empty_query_hits": 0,
+  "same_version": true,
+  "public_and_browser_statistics_match": true,
+  "http_requests": 15,
+  "routes": [
+    {
+      "route": "/ready",
+      "status": 200
+    },
+    {
+      "route": "/api/v1/b/catalog-status",
+      "status": 200
+    },
+    {
+      "route": "/api/v1/works",
+      "status": 200
+    },
+    {
+      "route": "/api/v1/works",
+      "status": 200
+    },
+    {
+      "route": "/api/v1/works",
+      "status": 200
+    },
+    {
+      "route": "/api/v1/works/W00000001",
+      "status": 200
+    },
+    {
+      "route": "/api/v1/works/W00000002",
+      "status": 200
+    },
+    {
+      "route": "/api/v1/works/W00000003",
+      "status": 200
+    },
+    {
+      "route": "/api/v1/works/W00000004",
+      "status": 200
+    },
+    {
+      "route": "/api/v1/works/W00000005",
+      "status": 200
+    },
+    {
+      "route": "/api/v1/b/works",
+      "status": 200
+    },
+    {
+      "route": "/api/v1/works",
+      "status": 200
+    },
+    {
+      "route": "/api/v1/works",
+      "status": 200
+    },
+    {
+      "route": "/api/v1/statistics/distributions",
+      "status": 200
+    },
+    {
+      "route": "/api/v1/b/stats/types",
+      "status": 200
+    }
+  ]
+}
