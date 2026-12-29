@@ -1,6 +1,10 @@
 import {createRealProvider} from './real.js'
 import {esc, select, input, results, heading} from './views.js'
 
+const frozen = new URLSearchParams(location.search).get('dataset')==='frozen'
+const batch = 'soff-scale-1m-v1'
+const freeze = 'fc10cb697a791d942b6cadade56d92c8e7dbcf5caa97d2718a4295cdca5433ec'
+const counts = {paper:1000000,patent:8,project:25,award:36}
 const main = document.querySelector('#main')
 const kinds = {
   paper:['论文','论文','DBLP','标题或 DOI'],
@@ -24,13 +28,18 @@ async function connect() {
   const r = await courseFetch('/api/v1/catalog',{signal:AbortSignal.timeout(10000)})
   if (!r.ok) throw Error('连接已关闭，请重新打开四类成果入口。')
   const {metadata:m} = await r.json()
-  if (!m || !/^site-real-[a-f0-9]{16}$/.test(m.scope)) throw Error('当前服务尚未启用课程真实目录。')
+  if (frozen) {
+    if (m?.scope!==batch || m.freeze!==freeze || Object.keys(counts).some(k=>counts[k]!==m.counts?.[k]))
+      throw Error('冻结清单或分类计数不匹配，已停止展示。')
+    document.querySelector('.simulation-banner').textContent='A 组 · 团队冻结版 · 仅限课程内部使用 · 禁止转发'
+  } else if (!m || !/^site-real-[a-f0-9]{16}$/.test(m.scope)) throw Error('当前服务尚未启用课程真实目录。')
   if (stats && stats.version!==m.scope) throw Error('数据版本已变化，请重新载入。')
   const api = createRealProvider({base:'/api/v1',readOnly:true,scope:m.scope,course:true,courseFetch})
   const data = await api.getStats()
   if (Object.values(kinds).some(([,type])=>!data.types.some(x=>x.label===type && x.count>0)) ||
       Object.entries(kinds).some(([key,[,type]])=>data.types.find(x=>x.label===type).count!==m.counts[key]) ||
       data.types.reduce((n,x)=>n+x.count,0)!==data.total) throw Error('目录与统计不一致，请重新载入。')
+  if (frozen && (data.total!==1000069 || data.types.length!==4)) throw Error('冻结版总量不一致。')
   stats=data
   provider=api
 }
@@ -66,7 +75,7 @@ async function render() {
     let body
     if (key==='stats') {
       body=heading('分类统计',fmt(stats.total)+' 条真实成果 · '+stats.version)+tabs(key)+
-        '<p>按当前课程库内的公开成果编号去重。点击类别查看明细。课程补充库与联合验收冻结批次分别统计。</p>'
+        '<p>按当前课程库内的公开成果编号去重。点击类别查看明细。'+(frozen?'冻结版只读库 · 真实成果 1,000,069 条 · 模拟成果 0 条。':'课程补充库与联合验收冻结批次分别统计。')+'</p>'
     } else if (id) {
       if (!/^[a-f0-9]{64}$/.test(id)) throw Error('无效的记录编号。')
       body=detail(await provider.getWork(id),key)

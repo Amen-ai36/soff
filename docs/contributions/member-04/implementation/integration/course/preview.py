@@ -61,9 +61,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get('Host')!=self.server.address or len(self.path)>4096:
             return self.send(403)
-        if self.path in FILES:
-            mime={'.html':'text/html','.js':'text/javascript','.css':'text/css'}[FILES[self.path].suffix]
-            return self.send(200,FILES[self.path].read_bytes(),mime)
+        asset='/' if self.path=='/?dataset=frozen' else self.path
+        if asset in FILES:
+            mime={'.html':'text/html','.js':'text/javascript','.css':'text/css'}[FILES[asset].suffix]
+            return self.send(200,FILES[asset].read_bytes(),mime)
         if self.headers.get('X-Course') != self.server.entry:
             return self.send(403)
         path=urlsplit(self.path).path
@@ -87,10 +88,13 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('host')
     parser.add_argument('--test',action='store_true')
+    parser.add_argument('--frozen',action='store_true')
     args=parser.parse_args()
     if not re.fullmatch(r'[\w@.-]+',args.host) or args.host.startswith('-'):
         parser.error('invalid SSH alias')
     command='runuser -u soff-a-site -- /usr/bin/python3 -u -B -c '+shlex.quote(REMOTE)
+    if args.frozen:
+        command='runuser -u soff-m415 -- /usr/bin/python3 -B /opt/soff-m4-freeze15/frozen.py'
     with ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:
         server.address='127.0.0.1:'+str(server.server_port)
         server.entry=secrets.token_urlsafe(30)
@@ -99,7 +103,7 @@ def main():
             '-o','ConnectTimeout=8','-o','ServerAliveInterval=10','-o','ServerAliveCountMax=2',
             args.host,command],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
         try:
-            url='http://'+server.address+'/#open/'+server.entry
+            url='http://'+server.address+('/?dataset=frozen' if args.frozen else '/')+'#open/'+server.entry
             if args.test:
                 print(url,flush=True)
             else:
