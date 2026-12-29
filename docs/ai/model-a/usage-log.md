@@ -225,3 +225,7 @@ Codex GPT-6，受用户委托继续账号备份恢复、真实采集联调及组
 ## 2026-12-29 · M4-012
 
 Codex GPT-6，用户要求评估 1,000 并发。按 SPEC-M4-012 实现本机独立诊断。修复查询编号越界后重跑，三项单测通过。重复查询达到 1,000 人，直接查库 100 人未达到延迟目标，见[容量记录](../../contributions/member-04/implementation/integration/capacity-1229.md)。未对共享站点施压，未代作正式验收。
+
+## 2026-12-29 · M4-013
+
+Codex GPT-6，用户要求独立优化 A 组云端读性能，避免影响协作。依据 SPEC-M4-013，新增只读请求合并、批次复核、TLS 配置生成和隔离测试。修正部署目录权限后验证原路回退。5 项单测及独立网络分档测试通过。见[方法和边界](../../contributions/member-04/implementation/integration/public_read/README.md)。公网千并发及团队复核尚未完成。
