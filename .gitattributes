@@ -1,3 +1,4 @@
 # 夹具清单与来源文件按原始字节登记 SHA-256（etl_b/fixtures.py、etl_b/tests/test_deploy_adapt.py），
 # 禁止换行转换，避免 Windows core.autocrlf=true 检出后摘要不一致。
 etl_b/fixtures/** -text
+docs/deliverables/04-component-design/models/openapi.json text eol=lf
