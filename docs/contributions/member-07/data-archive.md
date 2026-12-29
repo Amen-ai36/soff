@@ -44,7 +44,20 @@
 | `v2.17-2026-12-14-ror-data.json` | 345,899,264 | `96bbea729bada62d4c0234f55ff564abcc37ae4191d91e9ef86ebc695e7f9365` |
 | `organization_aliases_v2.17.json` | 15,550,600 | `2c0efefaa32e9e25edd34601b26d7f01611c491137b9472c9ce4174345821b6e` |
 
-候选表由 `python -B -m etl_b.aliases --ror <json> --out <out>` 生成：记录 153,858 条 → 227,251 个名称比较键，丢弃歧义键 1,703 个、非活跃记录 3,955 条；值为 `https://ror.org/...`。抽查 "harvard university"→`03vek6s52`、"tsinghua university"→`03cve4549`、"peking university"→`02v51f717`、"university of oxford"→`052gg0110`、"massachusetts institute of technology"→`042nb2s44`、"stanford university"→`00f54p054`。候选表**尚未人工批准**写入正式清单（`approved` 不由 AI 代填）。
+候选表由 `python -B -m etl_b.aliases --ror <json> --out <out>` 生成：记录 153,858 条 → 227,251 个名称比较键，丢弃歧义键 1,703 个、非活跃记录 3,955 条；值为 `https://ror.org/...`。抽查 "harvard university"→`03vek6s52`、"tsinghua university"→`03cve4549`、"peking university"→`02v51f717`、"university of oxford"→`052gg0110`、"massachusetts institute of technology"→`042nb2s44`、"stanford university"→`00f54p054`。候选表已于 2026-12-29 经成员 7 人工批准写入新版本清单，见 §3.1。
+
+### 3.1 人工批准与正式清单写入（2026-12-29）
+
+- 批准：成员 7 于 2026-12-29 人工批准 `organization_aliases_v2.17.json`（15,550,600 字节，SHA-256 `2c0efefaa32e9e25edd34601b26d7f01611c491137b9472c9ce4174345821b6e`，227,251 键）作为已批准、带版本的机构别名表。
+- 写入方式：不修改原 `manifest.json`（已发布任务与 RDS 发布溯源绑定其指纹），另写新版本清单 `manifest-v2.json`：`scope`、`domain_map`、`sources` 与原清单相同，`version` 由 1 升为 2，`organization_aliases` 为批准表。`load_manifest` 校验通过：227,251 个别名全部载入，抽查 `harvard university`→`https://ror.org/03vek6s52`、`tsinghua university`→`https://ror.org/03cve4549`、`university of oxford`→`https://ror.org/052gg0110`。
+
+| 位置 | 文件 | 字节 | 文件 SHA-256 | 清单指纹（规范 JSON） | 源 papers.jsonl SHA-256 |
+| --- | --- | ---: | --- | --- | --- |
+| 本地归档 `local-single-cursor-20261226\` | `manifest-v2.json` | 15,778,736 | `16b66a8745d290ef779c93e5482a5f61e0c38d1351f1315dedeb5043c34b533c` | `4c29a74d1f21d2a89e8d9fca115ec25c07d27a4ba96cd9e60377b88bcdbe674a` | `7e82c4e21cbb74bbd70348899334617733f975bdc57a7a2009d47647ad9db43c` |
+| ECS `/opt/soff-m7-20261226/var/crossref-1m/` | `manifest-v2.json` | 15,551,442 | `eb8ffec2495b99af0088403286ac42b53c904e6864d066dc2f5cf65930c0ba0b` | `2ee0a929bda1aece583f5f64d7ef8b2a17c06f0b4415f2dc9b0589d6245be0a7` | `83c0ae8dbe510a16e4164e0c9e84ebacf5186dcc36020e298a5a72f9d17f20c2` |
+
+- 原 `manifest.json` 未改动：本地 888 字节 SHA-256 `080fc7431afe5f0bd4894a82da797d4b691a05b3ed99043be56e592215218e0c`（指纹 `482d369260dfde38f23550ddce281839cf81097723f1bac54e0dd14335d4510e`，任务 `T2ad9b291f62d`）；ECS 846 字节 SHA-256 `a95a1592050632ef8ef471443f4958bf8feb55b2353fe7b15ae4464645cadfe6`（指纹 `f4625f2faf5108f66b6fa2cdaea609137f15d5197ccf7eac5dfe6198901f3013`，任务 `T42a373b277b9` → `b-96293dcd-0001-524f92dea128`，RDS 发布 `dv_6e9ff0ae…`）。两份新清单指纹不同是因为各自对应的 `papers.jsonl` 不同；本地文件为 Windows 换行（CRLF），指纹按解析后的规范 JSON 计算，与换行无关。
+- 生效：按 SPEC-M7-RESOLVE §5.1，需用 `manifest-v2.json` 新建任务后新别名表才进入管线；Crossref 适配器不取机构（机构条目数为 0），对已发布数据无影响。ECS 归档 `SHA256SUMS` 已追加 `organization_aliases_v2.17.json` 与 `manifest-v2.json` 两行。
 
 ## 4. 增量抓取真实冒烟（2026-12-28，Crossref）
 

@@ -59,4 +59,4 @@ python -B -m etl_b obs-get <key> <out_file>
 
 `etl_b/tests/test_obs.py` 用本机回环 HTTP 服务验证：SigV4 签名可被独立重算比对、`x-amz-content-sha256`、`x-amz-date`、可选 `x-amz-security-token`；PUT/GET/DELETE 请求路径含 bucket 与完整键；原始文件/批次回执/备份三类键与内容正确；来源摘要不符拒绝上传；键校验拒绝 `..`、绝对路径、越出前缀；503 重试后成功、403 不重试；凭据不出现在 repr 与异常文本中；配置 AK/SK 成对校验。
 
-**未验证（阻塞）**：真实 OBS 桶的受限运行身份 AK/SK（或临时凭据）与凭据注入方式尚未由组长/成员 5、10 提供，`dev/b/` 的真实上传、回读、校验与清理未执行；`obs-access.md` 记录目前只用控制台账号手工验证过前缀。真实 OBS 验证待凭据到位后进行。
+**真实上传（2026-12-29，部分验证）**：ECS 实例委托（agency）的临时凭据可从元数据服务取得（`/openstack/latest/securitykey`，无 AK/SK 落盘；`/latest/api/token` 在本机返回 404）。用 `etl_b obs-upload` 以 `OBS_PREFIX=dev/b/datasets/` 对 1,000 条样本任务 `Tef6452616dec` 上传成功：原始文件 1 个（552,248 字节）+ 批次回执 5 个，PUT 返回 2xx，退出码 0（详见 `cloud-sample-validation-20261228.md` §5.3）。委托权限按前缀限制：`dev/b/datasets/*` 可 PutObject，`dev/b/imports/*`、List、Get、Delete 均 403——因此**回读校验、清理与跨组隔离未验证**；按 `soff-b.env` 的 `dev/b/` 前缀（即 `dev/b/raw/...`、`dev/b/batches/...`）上传会被 403，需组长/成员 1 扩展委托策略或提供 B 组受限运行身份 AK/SK 后复测。`obs-access.md` 记录目前只用控制台账号手工验证过前缀。

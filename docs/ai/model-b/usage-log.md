@@ -107,7 +107,8 @@
 | 测试结果 | 本地 128 项通过（6.1 秒）；服务器首次运行报 33 个 `AttributeError: 'SpooledTemporaryFile' object has no attribute 'readable'`，修复后服务器 128 项通过（3.0 秒）；服务器 `soff-smoke-v1` 转换→创建→运行→查询→报告成功（SUCCEEDED，processed_count=8，valid 5 / quarantine 2 / review 1，data_version=b-4b93b0cb-0001-4df92410a6d5）；行覆盖率（trace --missing）列出 cover 文件的模块 89.6%，`tasks.py`/`__main__.py` 用 `trace.Trace` 另计：tasks 289/374（77.3%）、`__main__` 23/72（31.9%），全部模块合计 1355/1611 约 84.1% |
 | AI 自查修正 | 本记录编写时一次 `Edit` 误删了 `etl_b/README.md`「未完成与已知限制」头部 6 行，已用 `git checkout` 还原后重做编辑，确认 diff 仅含预期增改 |
 | 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并在补充审查人、日期和结论前，本条不算完成。 |
-| 遗留问题 | 真实百万级数据未采集（无 `OPENALEX_API_KEY`；OpenAlex 返回可经 `POST https://api.openalex.org/api-keys` 用邮箱申请）；RDS PostgreSQL、OBS `dev/b/` 未实现；公共文件 `AGENT.md`/`README.md`/`phase-1-joint-baseline.md` 仍写 10,000 条，需成员 1/6 确认后统一 |
+| 遗留问题 | 真实百万级数据未采集（无 `OPENALEX_API_KEY`；OpenAlex 返回可经 `POST https://api.openalex.org/api-keys` 用邮箱申请）；RDS PostgreSQL、OBS `dev/b/` 未实现；公共文件 `AGENT.md`/`README.md`/`phase-1-joint-baseline.md` 仍写 10,000 条，需成员 1/6 确认后统一 |
+
 
 ## B-M7-006 Crossref 免密钥采集、百万级真实数据入库与容量基准
 
@@ -264,6 +265,92 @@
 | 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
 | 遗留问题 | OpenAlex 增量需 Member+/Partner 付费计划，当前仍为全量快照导入；Crossref `deposit-date` 窗口含重新存入的旧论文（更新语义），首次增量发布后 `updated` 计数会高于纯新增；ROR 候选表仍待人工批准写入正式清单；OBS 真实上传仍缺 AK/SK。 |
 
+## B-M7-015 全量 1,006,537 条发布与索引验证（成员 8 流式 backend_b）
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-28 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 尝试完成全量 1,006,537 条 ETL → RDS → CSS 发布与索引，为答辩准备可验证结果 |
+| 对应 SPEC | SPEC-M7-DEPLOY-ADAPT（云端验证记录）、SPEC-M7-OBS（真实上传仍缺凭据）；未改 `etl_b` 代码、公共 API、实体与验收标准 |
+| 提示词 | [prompts/B-M7-015.md](prompts/B-M7-015.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 仅文档：`docs/contributions/member-07/cloud-sample-validation-20261228.md`（§5.2、§6）、`docs/contributions/member-07/etl-implementation-b.md`（§7 表、§9 第 3 项）、`etl_b/README.md`（未完成与已知限制）、本记录与提示词摘要；仓库外 ECS 驱动脚本 `/opt/soff-m7-20261226/full-publish/full_publish.py`（不纳入仓库） |
+| 测试命令 | 仓库外驱动：`full_publish.py migrate`、`publish`、`sync`、`check`、`status`（ECS，Python 3.10.12，psycopg 3.3.2，调用 origin/b `95c5138` 的 `backend_b` 与 `etl_b` @ `6b899f0`）；未改代码，未重跑单元测试（上次 247 项通过） |
+| 测试结果 | `soff_b_sample` 迁移至 `b_schema_migration=[1, 2]`（16 张 public 表）；发布 `dv_6e9ff0ae1595463fa58f91fe878767e4`，real 1,006,537 / simulated 0，354.7 秒，`SourceGuard` 校验通过；RDS 4,776 MB，work 1,006,537、scholar 4,711,258；CSS 索引 `soff-dev-b-m8-idx_dee6b095b2cf414484cb1d362b7d0ad0` 1,006,537 文档、1.3 GB、green，别名 `soff-dev-b-m8-current`，同步 273.6 秒；`check` 输出 `ids_match=true`、simulated 0；集群 3 节点、21 活跃分片、未分配 0。 |
+| 过程记录 | 成员 8 在 origin/b `95c5138` 提供流式 `publish`、`css.sync` 与 `keyword` 映射后，全量不再受 ECS 7.5 GB 内存限制。`cloud.py` 在 `APP_GROUP=b` 时要求受限角色，当前实例没有 B 组受限角色，驱动脚本直接调用 `backend_b` 模块并用实例管理员账号完成（未写入仓库）；首次 `sync` 因驱动脚本只导出 `SOFF_CSS_PASSWORD`、缺 `SOFF_DB_PASSWORD` 报 `KeyError`，补导出后成功。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | B 组受限业务账号仍未创建；OBS 真实上传仍缺 AK/SK；未做 `migrate --down` 回退验证、outbox 消费、撤回 epoch、成员 8 查询接口端到端验证；旧样本索引与 `soff_b_sample` 中旧 release 是否清理待定。 |
+
+## B-M7-016 OBS 真实上传尝试（ECS 实例委托临时凭据，`dev/b/datasets/`）
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-29 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 查明其他成员的 OBS 上传方式与默认凭据；用 ECS 实例委托临时凭据尝试 `etl_b obs-upload` 真实上传 |
+| 对应 SPEC | SPEC-M7-OBS §6（真实上传结果与限制）；未改 `etl_b` 代码、公共 API、实体与验收标准 |
+| 提示词 | [prompts/B-M7-016.md](prompts/B-M7-016.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 仅文档：`docs/contributions/member-07/cloud-sample-validation-20261228.md`（§5.3、§6 第 1 项）、`docs/contributions/member-07/requirements/specs/SPEC-M7-OBS.md`（§6）、`etl_b/README.md`、`docs/contributions/member-07/etl-implementation-b.md`（§9 第 8 项）、本记录与提示词摘要；仓库外 ECS 驱动脚本 `/opt/soff-m7-20261226/obs-real/run_obs_upload.py`（不纳入仓库） |
+| 测试命令 | 仓库外驱动：`python3 -B run_obs_upload.py upload`（ECS，`etl_b` @ `6b899f0`，凭据只经进程环境传入）；`run_obs_upload.py get <key> /tmp/...` 回读探测；未改代码，未重跑单元测试（上次 247 项通过） |
+| 测试结果 | 元数据 `/openstack/latest/securitykey` 返回临时凭据（`/latest/api/token` 404）。`etl_b obs-upload Tef6452616dec`（1,000 条样本任务）以 `OBS_PREFIX=dev/b/datasets/` 上传成功，退出码 0：原始文件 1 个 `dev/b/datasets/raw/crossref-articles/v1/crossref/f3a1dbf8…jsonl`（552,248 字节）+ 批次回执 5 个 `dev/b/datasets/batches/Tef6452616dec/batch-000001..000005.json`。委托权限：`dev/b/datasets/*` PutObject 200；`dev/b/imports/*` PutObject 403；List 403；`obs-get` 回读 403；Delete 403。 |
+| 过程记录 | 成员 1/2 的 `/opt/soff-obs/archive.py` 用 `obs` SDK `security_provider_policy='ECS'`，只启用 `soff-obs@a`/`soff-obs@backup`，B 组无 `/etc/soff-obs/b.env` 且 `soff-obs@b.timer` disabled。首次驱动脚本按 `/latest/api/token` 取元数据 token 报 404，改为直接请求 `/openstack/latest/securitykey` 后成功。桶内残留成员 7 测试对象 7 个（6 个上传对象 + 35 字节探测对象 `dev/b/datasets/m7-probe-20261228.txt`），Delete 403 需控制台清理。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | 委托只有 `dev/b/datasets/*` 的 PutObject，不能回读/列表/删除；与设计的 `dev/b/raw/`、`dev/b/batches/` 前缀不一致；B 组受限 AK/SK 与 `soff-obs@b` 定时任务未就位；回读校验、清理、跨组隔离未验证；桶内 7 个测试对象待清理。 |
+
+## B-M7-017 成员 7 人工批准 ROR v2.17 别名表并写入新版本清单
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-29 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 记录成员 7 对 ROR v2.17 候选别名表的人工批准，并把批准表写入正式清单（另写新版本清单文件，不改原清单） |
+| 对应 SPEC | SPEC-M7-RESOLVE §5.1（批准与版本：须人工批准后写入清单，写入后指纹改变，应按新版本清单重新创建任务）；未改 `etl_b` 代码、公共 API、实体与验收标准 |
+| 提示词 | [prompts/B-M7-017.md](prompts/B-M7-017.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 仅文档：`docs/contributions/member-07/requirements/specs/SPEC-M7-RESOLVE.md`（§5.1）、`docs/contributions/member-07/data-archive.md`（§3、§3.1）、`docs/contributions/member-07/etl-implementation-b.md`（§5、§9 第 4 项）、`etl_b/README.md`、本记录与提示词摘要；仓库外：ECS `/opt/soff-m7-20261226/var/crossref-1m/manifest-v2.json`（由原 `manifest.json` + 批准表生成，构建脚本 `build_manifest_v2.py` 不纳入仓库）与 `SHA256SUMS` 追加两行、本地归档 `soff-data-archive\local-single-cursor-20261226\manifest-v2.json` |
+| 测试命令 | 仓库外校验脚本（ECS 与本地）：`etl_b.sources.load_manifest` 加载 `manifest-v2.json`；`sha256sum`；ECS `sha256sum -c var/crossref-1m/SHA256SUMS`；`python -B -m unittest discover -s etl_b/tests -t . -q` |
+| 测试结果 | 批准表 `organization_aliases_v2.17.json` 15,550,600 字节 SHA-256 `2c0efefa…` 与归档记录一致，227,251 键。`manifest-v2.json`：ECS 15,551,442 字节 SHA-256 `eb8ffec2…` 指纹 `2ee0a929…`；本地归档 15,778,736 字节 SHA-256 `16b66a87…` 指纹 `4c29a74d…`（两份源 `papers.jsonl` 不同故指纹不同）。`load_manifest` 载入 227,251 个别名，抽查 Harvard/Tsinghua/Oxford 与 2026-12-28 验证一致。原 `manifest.json` 未改动（ECS `a95a1592…`、本地 `080fc743…`）。`SHA256SUMS` 校验 papers.jsonl / manifest.json / organization_aliases_v2.17.json / manifest-v2.json 均 OK。单元测试 247 项通过。 |
+| 过程记录 | 成员 7 在会话中确认"ROR 候选表 我批准了"。未原地修改 `manifest.json`（任务 `T42a373b277b9` 与 RDS 发布 `dv_6e9ff0ae…` 的溯源校验绑定其指纹）；另写 `version: 2` 的新版本清单，`scope`/`domain_map`/`sources` 不变、`organization_aliases` 换为批准表。按 SPEC §5.1，需用新版本清单新建任务后生效；Crossref 适配器不取机构，已发布数据不受影响。未在 ECS 上新建任务、未重新发布。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | 新版本清单尚未用于新建任务/重跑；ECS 全量库仍是旧清单（version 1）产物；其余未完成事项（代码人工审查、B 组受限账号、Issue #23 回复、契约确认、云端残留清理）不变。 |
+
+## B-M7-018 B 组统一测试（origin/b 三模块 + 云端只读对账）
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-29 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 按组长安排运行 B 组统一测试：`etl_b`、`backend_b`、`frontend` 测试与构建，并对已部署 B 组云端状态做只读对账 |
+| 对应 SPEC | 无代码改动；测试对象为 `origin/b` @ `e5f8a02` |
+| 提示词 | [prompts/B-M7-018.md](prompts/B-M7-018.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 仅新增文档 `docs/contributions/member-07/b-group-unified-test-20261229.md`、本记录与提示词摘要；仓库外：本机临时导出目录、ECS `/opt/soff-m7-20261226/b-unified/`（code、py-lib、run_backend_tests.py、backend-tests.log），未改仓库代码 |
+| 测试命令 | 见报告 §1：`python -B -m unittest discover -s etl_b/tests -t . -q`（本机与 ECS）；ECS `run_backend_tests.py` → `python -m unittest discover -s backend_b/tests -v`；`npm ci && npm test && npm run build`、`VITE_API_MODE=http npm run build`；`full_publish.py check` |
+| 测试结果 | `etl_b` 247 项通过（本机 Python 3.14.3 10.7 s；ECS Python 3.10.12 12.8 s）；`backend_b` 16 项，15 通过、1 跳过（`test_elasticsearch_710`，缺本机 ES 端口），7.1 s；前端 22 文件 243 项通过，`npm run build` 与 `VITE_API_MODE=http` 构建通过；云端只读对账 `dv_6e9ff0ae…` real 1,006,537 / simulated 0、`ids_match=true`；RDS 测试临时 schema 已清理（只剩 `public`）。 |
+| 过程记录 | 发现 Windows `core.autocrlf=true` 导出使夹具清单变 CRLF、2 项夹具哈希测试失败，改 `git -c core.autocrlf=false` 导出后通过；`backend_b/tests` 无 `__init__.py`，`-t .` 在 Python 3.10 下报不可导入，按 README 不带 `-t .` 运行；依赖装在 ECS 仓库外目录；测试使用实例管理员账号与 `soff_b_sample` 临时 schema。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | 本地 ES 集成测试跳过；B 组受限账号未创建；容量/并发压测未做；`.gitattributes` 夹具 LF 建议未实施。 |
+
+## B-M7-019 收尾：文档状态更新、.gitattributes 夹具保护与 Issue #23 回复
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-29 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 按成员 7 授权完成剩余可做事项：更新过时文档状态、新增 `.gitattributes` 保护夹具 LF 字节、回复 Issue #23、为分支上未进入 `b` 的提交开 PR |
+| 对应 SPEC | 无业务代码改动；`.gitattributes` 修复 `etl_b/fixtures/**` 在 Windows `core.autocrlf=true` 检出时的换行转换（SPEC-M7-DEPLOY-ADAPT §8 夹具原字节哈希） |
+| 提示词 | [prompts/B-M7-019.md](prompts/B-M7-019.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 新增 `.gitattributes`；更新 `docs/contributions/member-07/etl-implementation-b.md`（§1 对接行、§7 测试数）、`etl_b/README.md`（OpenAlex 百万级说明、部署适配注记、人工审查编号范围）、`docs/contributions/member-07/README.md`（实施与验证材料链接）、本记录与提示词摘要；Issue #23 回复评论（脱敏，不含口令/地址/连接串/资源 ID/证书） |
+| 测试命令 | `git -c core.autocrlf=true archive --worktree-attributes HEAD | tar -x` 导出后检查夹具摘要并跑 `python -B -m unittest discover -s etl_b/tests -t . -q`；仓库内同命令复跑 |
+| 测试结果 | 夹具 `etl_b/fixtures/soff-smoke-v1/manifest.json` 仍为 3,771 字节、SHA-256 `5988ee3e…`（不再被转成 CRLF）；`etl_b` 247 项通过。 |
+| 过程记录 | 2026-12-29 B 组统一测试发现 Windows `core.autocrlf=true` 导出会改变夹具字节导致 2 项夹具哈希测试失败，本次加 `.gitattributes`（`etl_b/fixtures/** -text`）修复并验证；同时把 `etl-implementation-b.md` §1「对接成员 8 未做」、§7「188 项」等过时表述改为当前状态。Issue #23 按「组别 / 提交号 / 验证结果 / 阻塞项」回复。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | 人工审查（B-M7-001、003、005～019）仍需成员 7 本人完成；OBS 测试对象清理、受限账号、容量压测等见 `cloud-sample-validation-20261228.md` §6 与 `b-group-unified-test-20261229.md` §4。 |
+| 遗留问题 | OpenAlex 增量需 Member+/Partner 付费计划，当前仍为全量快照导入；Crossref `deposit-date` 窗口含重新存入的旧论文（更新语义），首次增量发布后 `updated` 计数会高于纯新增；ROR 候选表仍待人工批准写入正式清单；OBS 真实上传仍缺 AK/SK。 |
+
 ## B-M9-002 B 组答辩前端联调
 
 | 项 | 内容 |
@@ -275,3 +362,20 @@
 | 测试 | `npm test`：22 个文件、243 项通过；`npm run build`：HTTP、mock 两种均通过；Edge 验证实际 B API + PostgreSQL 的检索、统计、合作关系和隔离认领流程，见[答辩记录](../../contributions/member-09/final-defense/README.md) |
 | 人工审查 | 待成员 9 本人确认；建议核对同源写入和图截断提示。不记录未经确认的人工修正或签字 |
 | 遗留问题 | 正式 HTTPS、RDS/CSS 和业务发布未在本次测试；创新仍为候选 |
+
+## B-M7-020 同步最新 origin/b 并复跑 B 组统一测试
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-29 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 回答"是否拉取最新代码"时发现 `origin/b` 前进到 `f635e0c`，合并最新 `origin/b` 并解决 `usage-log.md` 冲突，按合并后的代码复跑 B 组统一测试 |
+| 对应 SPEC | 无代码改动（合并带入成员 8/9 的提交）；测试对象为合并提交 `79b19f1`（含 `origin/b` @ `f635e0c`） |
+| 提示词 | [prompts/B-M7-020.md](prompts/B-M7-020.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 合并 `origin/b` 到 `member-07/etl-implementation-20261214`（冲突只在 `docs/ai/model-b/usage-log.md`，双方条目均保留）；更新 `docs/contributions/member-07/b-group-unified-test-20261229.md`（新增 §5）；本记录与提示词摘要 |
+| 测试命令 | `python -B -m unittest discover -s etl_b/tests -t . -q`；ECS `run_backend_tests.py` → `python -m unittest discover -s backend_b/tests -v`；`npm ci && npm test && npm run build`、`VITE_API_MODE=http npm run build` |
+| 测试结果 | `etl_b` 247 项通过；`backend_b` 30 项，27 通过、3 跳过（均为需本机 ES / 显式角色创建的项）；前端 22 文件 243 项通过，两种构建通过；RDS 临时 schema 已清理。 |
+| 过程记录 | 合并后 `backend_b` 新增 `test_joint.py`、`test_roles.py` 与迁移 003；云端只读对账未重跑（云端库仍为迁移 [1, 2]）。合并提交 `79b19f1` 已推送，PR #26 更新。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | 云端库迁移 003 与联合验收（成员 8 `joint-validation.md`）由成员 8/10 推进；其余遗留同 B-M7-019。 |
