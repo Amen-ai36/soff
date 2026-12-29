@@ -27,6 +27,50 @@ class AccountFlow(unittest.TestCase):
     def get(self,c,path):
         return c.get('/member/'+path,base_url=self.base)
 
+    def test_collection(self):
+        import hashlib
+        import json
+        import time
+        from collection import Collection
+        root=web.Path(web.app.config['DB']).parent
+        path=root/'inputs'/'unit'
+        path.mkdir(parents=True)
+        content=b'{"id":"1","title":"test","publication_date":"2025"}'
+        (path/'input.jsonl').write_bytes(content)
+        source=dict(id='unit',type='paper',path='input.jsonl',format='jsonl',
+                    sha256=hashlib.sha256(content).hexdigest(),url='https://example.invalid/input',
+                    approved=True,license_ref='unit-test-only',is_simulated=False,
+                    policy=dict(access=True,collect=True,store=True,store_fields=['title'],display_fields=['title']))
+        manifest=path/'manifest.json'
+        manifest.write_text(json.dumps(dict(scope='test',version=1,sources=[source])))
+        service=Collection(root/'inputs',root/'jobs.sqlite')
+        self.addCleanup(service.jobs.close)
+        self.addCleanup(web.app.config.update,COLLECTION=None)
+        web.app.config.update(COLLECTION=service)
+        url='admin/tasks'
+        self.assertEqual(self.get(self.user,url).status_code,403)
+        self.assertEqual(self.post(self.user,url+'/create',target='unit').status_code,403)
+        nonce=self.get(self.admin,url).json['nonce']
+        def act(op,target):
+            return self.post(self.admin,url+'/'+op,target=target,nonce=nonce)
+        self.assertEqual(act('create','../bad').status_code,409)
+        job=act('create','unit').json['id']
+        self.assertEqual(act('create','unit').json['id'],job)
+        self.assertEqual(act('start',job).status_code,200)
+        for _ in range(120):
+            status=self.get(self.admin,url).json['items'][0]
+            if status['status']=='SUCCEEDED':
+                break
+            time.sleep(0.05)
+        self.assertEqual(status['status'],'SUCCEEDED')
+        self.assertEqual(status['real'],1)
+        self.assertNotIn('path',status)
+        self.assertFalse(act('start',job).json['accepted'])
+        source['is_simulated']=True
+        manifest.write_text(json.dumps(dict(scope='test',version=1,sources=[source])))
+        with self.assertRaises(ValueError):
+            Collection(root/'inputs',root/'disabled.sqlite')
+
     def test_session(self):
         self.assertEqual(self.user.post('/member/logout',base_url=self.base).status_code,403)
         self.assertEqual(self.get(self.user,'admin').status_code,403)

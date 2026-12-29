@@ -1,0 +1,19 @@
+[Unit]
+Description=Back up A accounts and verify an isolated restore
+After=soff-accounts.service
+
+[Service]
+Type=oneshot
+User=soff-accounts
+LoadCredential=archive-key:/etc/soff-accounts-backup.key
+UMask=0077
+WorkingDirectory=/opt/soff-accounts/current/integration/accounts
+ExecStart=/usr/bin/python3 -B backup.py backup /var/lib/soff-accounts/business.sqlite /var/backups/soff-accounts --key ${CREDENTIALS_DIRECTORY}/archive-key
+ProtectSystem=strict
+ReadWritePaths=/var/backups/soff-accounts /var/lib/soff-accounts
+PrivateTmp=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+ProtectHome=yes
+CapabilityBoundingSet=
+Nice=10

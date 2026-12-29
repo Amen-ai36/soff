@@ -395,6 +395,11 @@ async function submit(f, button) {
     }
     info=op==='claim'?'已提交，等待管理员审核。':op==='save'?'已收藏，可在个人中心查看。':'操作成功。'
     if (op==='save') {message(info);info='';return}
+    if (op.startsWith('admin/tasks/')) {
+      info=''
+      await refreshTasks()
+      return message(r.accepted?'操作已受理，请刷新进度查看结果。':'该任务已经结束，请查看结果。')
+    }
     if (op.startsWith('admin/')) return render()
     return go(op.startsWith('portal/')?'scholar/'+enc(id):'me')
   }
@@ -579,7 +584,12 @@ app.addEventListener('submit', (e) => {
   e.preventDefault()
   run(() => submit(e.target, e.submitter), e.submitter)
 })
+async function refreshTasks() {
+  const list = document.getElementById('task-list')
+  if (list && accounts) list.innerHTML = accounts.collection(await accounts.member('admin/tasks'))
+}
 app.addEventListener('click', (e) => {
+  if (e.target.dataset.action==='refresh-tasks') return run(refreshTasks, e.target)
   const b = e.target.closest('[data-action]')
   if (b) run(() => click(b), b)
 })

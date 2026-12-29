@@ -217,3 +217,7 @@
 ## 2026-12-29 · M4-010
 
 Codex GPT-6，按用户要求为 A 组接通注册、登录、个人中心、管理员审核和门户维护。依据 SPEC-M4-010，新增独立 HTTPS 业务服务、迁移和成员页面。服务端校验身份、来源和门户授权。3 项业务测试、候选浏览器真实目录联调和 A 组构建通过，见[验证与限制](../../contributions/member-04/implementation/integration/accounts/README.md)。证据审批标准、人工复核与备份演练待团队确认，未代签。
+
+## 2026-12-29 · M4-011
+
+Codex GPT-6，受用户委托继续账号备份恢复、真实采集联调及组间隔离检查。按 SPEC-M4-011 复用成员 2 的 TaskManager，不修改公共契约。验证本地和服务器后端各 5 项、前端 27 项、浏览器停止恢复与备份恢复。详见[验证与限制](../../contributions/member-04/implementation/integration/accounts/README.md)。异机容灾及正式发布仍需独立核验，未代签。

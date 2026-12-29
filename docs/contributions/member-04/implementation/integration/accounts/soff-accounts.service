@@ -6,7 +6,9 @@ After=network.target
 User=soff-accounts
 WorkingDirectory=/opt/soff-accounts/current/integration/accounts
 EnvironmentFile=/etc/soff-accounts.env
-Environment=PYTHONPATH=/opt/soff-accounts/libs
+Environment=PYTHONPATH=/opt/soff-accounts/libs:/opt/soff-accounts/current
+Environment=MEMBER_INPUTS=/opt/soff-accounts/inputs
+Environment=MEMBER_ETL_DB=/var/lib/soff-accounts/tasks.sqlite
 Environment=ACCOUNT_DB=/var/lib/soff-accounts/business.sqlite
 StateDirectory=soff-accounts
 StateDirectoryMode=0700
@@ -16,6 +18,7 @@ UMask=0077
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectHome=yes
+InaccessiblePaths=-/var/backups/soff-accounts
 ProtectSystem=strict
 MemoryMax=2G
 

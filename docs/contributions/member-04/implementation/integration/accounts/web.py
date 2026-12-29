@@ -20,6 +20,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.exceptions import HTTPException
 
 app = Flask(__name__)
+app.config['COLLECTION'] = None
 app.config.update(MAX_CONTENT_LENGTH=2400000, DB=os.getenv('ACCOUNT_DB'), ORIGIN=os.getenv('SITE_ORIGIN'))
 COOKIE = '__Host-soff-account'
 METHOD = 'pbkdf2:sha256:600000'
@@ -266,6 +267,30 @@ def edit(sid):
     return dict(ok=True)
 
 
+@app.get('/member/admin/tasks')
+def tasks():
+    actor(True)
+    service = app.config['COLLECTION']
+    if not service:
+        return dict(enabled=False)
+    return dict(enabled=True, nonce=secrets.token_hex(16), **service.overview())
+
+
+@app.post('/member/admin/tasks/<any(create,start,stop,resume):op>')
+def control(op):
+    actor(True)
+    lock()
+    service = app.config['COLLECTION']
+    require(service, '尚未登记采集清单', 503)
+    from collection import INVALID
+    try:
+        job = service.change(op, text('target', 80), request.form.get('nonce', ''))
+    except INVALID:
+        abort(409, description='请核对登记的清单或刷新任务状态后重试')
+    audit('etl.'+op, job['id'])
+    return dict(id=job['id'], status=job['status'], accepted=job.get('execution_accepted', True))
+
+
 @app.get('/member/admin')
 def admin():
     actor(True)
@@ -328,4 +353,7 @@ if __name__=='__main__':
             print('Administrator created')
         elif sys.argv[1]=='serve':
             from waitress import serve
+            if os.getenv('MEMBER_INPUTS'):
+                from collection import Collection
+                app.config['COLLECTION'] = Collection(os.environ['MEMBER_INPUTS'], os.environ['MEMBER_ETL_DB'])
             serve(app,host='127.0.0.1',port=int(os.getenv('PORT','17641')),threads=6,max_request_body_size=2500000)

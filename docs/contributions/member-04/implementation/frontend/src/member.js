@@ -36,10 +36,35 @@ export function workTools(w,user) {
   return user ? '<div class="form-actions">'+form('save',field('wid',w.id)+button('收藏论文'),'inline')+
     link('suggest/'+id(w.id),'提交纠错')+'</div>' : link('login','登录后收藏或纠错')
 }
+const states = {DRAFT:'待启动',QUEUED:'排队中',RUNNING:'采集中',STOPPING:'正在停止',STOPPED:'已暂停',
+  RETRY_WAIT:'等待重试',SUCCEEDED:'已完成',PARTIAL_SUCCESS:'部分完成',FAILED:'失败',CANCELLED:'已取消'}
+const taskButton = (op,target,label,nonce='') => form('admin/tasks/'+op,
+  field('target',target)+field('nonce',nonce)+button(label),'inline')
+export function collection(batch) {
+  if (!batch?.enabled) return line('采集管理',empty('采集服务暂不可用，请检查清单配置。'))
+  return line('采集管理 · 最近 20 个任务',
+    '<p>处理已核准的组内数据。结果写入独立采集库，公网检索目录保持原版本。</p>'+
+    '<button type="button" data-action="refresh-tasks">刷新进度</button>'+
+    list(batch.inputs,s=>'<p>'+esc(s.scope)+' · 版本 '+esc(s.version)+'</p>'+
+      taskButton('create',s.manifest_id,'创建任务',batch.nonce))+
+    list(batch.items,j=>{
+      const issues=Object.entries(j.issues).map(([k,v])=>esc(k)+' × '+esc(v)).join('，')
+      const control=(op,label)=>taskButton(op,j.id,label)
+      return tag(states[j.status]||j.status)+' '+esc(j.scope)+' · '+esc(j.id.slice(0,8))+
+        '<p>已处理 '+esc(j.checkpoint)+' 条，已提交 '+esc(j.batches)+' 批'+
+        (j.real==null?'':'，快照含真实成果 '+esc(j.real)+' 条，模拟成果 '+esc(j.simulated)+' 条')+'</p>'+
+        (issues?'<details><summary>查看质量提示</summary>'+issues+'</details>':'')+
+        (j.status==='DRAFT'?control('start','启动')+control('stop','取消任务'):'')+
+        (['RUNNING','QUEUED','RETRY_WAIT'].includes(j.status)?control('stop','停止'):'')+
+        (['STOPPED','PARTIAL_SUCCESS','RETRY_WAIT'].includes(j.status)?control('resume','恢复采集'):'')+
+        (['RUNNING','STOPPING','QUEUED'].includes(j.status)?control('resume','检查并恢复中断任务'):'')
+    }))
+}
 export async function accountPage(name,key,user,provider) {
   if (name==='admin') {
     if (user.role!=='admin') return empty('仅管理员可访问。')
     const a=await member('admin')
+    const batch=await member('admin/tasks').catch(()=>null)
     return heading('管理员后台','核对原始依据后处理。审核结果和账号管理操作会记入审计日志。')+
       '<div class="grid three-columns">'+['注册账号','已授权门户','论文收藏'].map((k,i)=>line(k,'<strong>'+a.counts[i]+'</strong>')).join('')+'</div>'+
       line('认领审核 · '+a.claims.length,list(a.claims,c=>'<h3>'+esc(c.title)+'</h3><p>申请人 '+esc(c.name)+' · '+esc(c.created)+' UTC</p><p>'+esc(c.note)+'</p>'+
@@ -50,6 +75,7 @@ export async function accountPage(name,key,user,provider) {
       line('纠错处理',list(a.feedback,f=>'<p>'+esc(f.title)+' · '+esc(f.name)+'</p><p>'+esc(f.note)+'</p>'+link('work/'+id(f.wid),'查看原文记录')+form('admin/reply',field('id',f.id)+reason()+button('回复并结案'))))+
       line('近期用户 · 最多 100 人',list(a.users,u=>esc(u.nickname)+' · '+esc(u.name)+' '+tag(u.role==='admin'?'管理员':u.enabled?'正常':'已停用')+
         (u.role==='admin'?'':form('admin/toggle',field('username',u.name)+field('enabled',u.enabled)+button(u.enabled?'停用账号':'恢复账号'),'inline'))))+
+      '<div id="task-list">'+collection(batch)+'</div>'+
       line('最近操作',list(a.audit,r=>esc(r.created+' UTC · '+r.actor+' · '+r.action+' · '+r.target)))
   }
   if (name==='claim') {
