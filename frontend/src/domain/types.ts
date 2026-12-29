@@ -218,7 +218,7 @@ export interface CollabEdge {
   workIds: string[]
 }
 
-export interface CollabFilter {
+export interface CollabFilter extends Partial<StatsFilter> {
   fieldIds: string[]
   institutionIds: string[]
 }

@@ -56,14 +56,20 @@ const parsed = computed(() => {
 const invalid = computed(() => Object.keys(parsed.value.errors).length > 0)
 const draft = reactive({ types: [] as WorkType[], from: '', to: '' })
 
+function loadCollaborations(): void {
+  const filter = { ...parsed.value.filter, fieldIds: [], institutionIds: [] }
+  void collabs.run((signal) => api.getCollaborations(filter, { signal }))
+}
+
 function loadAll(): void {
+  collabs.reset()
   if (invalid.value) return
   const f = parsed.value.filter
   void types.run((signal) => api.getTypeDistribution(f, { signal }))
   void institutions.run((signal) => api.getInstitutionRanking(f, { signal }))
   void fields.run((signal) => api.getFieldDistribution(f, { signal }))
   void hotspots.run((signal) => api.getHotspots(f, { signal }))
-  void collabs.run((signal) => api.getCollaborations({ fieldIds: [], institutionIds: [] }, { signal }))
+  if (f.types.length || f.yearFrom !== null || f.yearTo !== null) loadCollaborations()
 }
 
 watch(
@@ -133,7 +139,7 @@ function barWidth(share: number | null): string {
     <div v-else class="stats-board">
       <section class="panel" aria-labelledby="stats-types">
         <h2 id="stats-types">成果类型分布</h2>
-        <LoadStateView :state="types.state.value" :show-spinner="types.showSpinner.value" @retry="loadAll">
+        <LoadStateView :state="types.state.value" :show-spinner="types.showSpinner.value" @retry="types.run((signal) => api.getTypeDistribution(parsed.filter, { signal }))">
           <template v-if="types.state.value.data">
             <div class="table-scroll">
               <table>
@@ -157,7 +163,7 @@ function barWidth(share: number | null): string {
 
       <section class="panel" aria-labelledby="stats-inst">
         <h2 id="stats-inst">机构排名</h2>
-        <LoadStateView :state="institutions.state.value" :show-spinner="institutions.showSpinner.value" @retry="loadAll">
+        <LoadStateView :state="institutions.state.value" :show-spinner="institutions.showSpinner.value" @retry="institutions.run((signal) => api.getInstitutionRanking(parsed.filter, { signal }))">
           <template v-if="institutions.state.value.data">
             <p v-if="institutions.state.value.data.rows.length === 0" class="muted">无数据。</p>
             <div v-else class="table-scroll">
@@ -182,7 +188,7 @@ function barWidth(share: number | null): string {
 
       <section class="panel" aria-labelledby="stats-fields">
         <h2 id="stats-fields">领域分布</h2>
-        <LoadStateView :state="fields.state.value" :show-spinner="fields.showSpinner.value" @retry="loadAll">
+        <LoadStateView :state="fields.state.value" :show-spinner="fields.showSpinner.value" @retry="fields.run((signal) => api.getFieldDistribution(parsed.filter, { signal }))">
           <template v-if="fields.state.value.data">
             <p v-if="fields.state.value.data.rows.length === 0" class="muted">无数据。</p>
             <div v-else class="table-scroll">
@@ -207,7 +213,11 @@ function barWidth(share: number | null): string {
 
       <section class="panel" aria-labelledby="stats-collab">
         <h2 id="stats-collab">合作关系（合作次数最多的前 10 对）</h2>
-        <LoadStateView :state="collabs.state.value" :show-spinner="collabs.showSpinner.value" @retry="loadAll">
+        <div v-if="collabs.state.value.status === 'idle'">
+          <p>可在上方限定年份或成果类型。全部年份的合作关系可能需要较长时间。</p>
+          <button type="button" @click="loadCollaborations">加载全部合作关系</button>
+        </div>
+        <LoadStateView :state="collabs.state.value" :show-spinner="collabs.showSpinner.value" @retry="loadCollaborations">
           <template v-if="collabs.state.value.data">
             <p v-if="collabs.state.value.data.edges.length === 0" class="muted">无数据。</p>
             <div v-else class="table-scroll">
@@ -224,7 +234,7 @@ function barWidth(share: number | null): string {
                 </tbody>
               </table>
             </div>
-            <p class="small muted">合作关系不受上方类型与年份范围影响。</p>
+            <p v-if="collabs.state.value.data.truncated" class="small muted">当前接口仅返回部分合作关系，本表展示返回结果中合作次数最多的前 10 对。</p>
             <StatsMetaNote :meta="collabs.state.value.data" unknown-label="无作者信息" />
           </template>
         </LoadStateView>
@@ -232,7 +242,7 @@ function barWidth(share: number | null): string {
 
       <section class="panel stats-wide" aria-labelledby="stats-hot">
         <h2 id="stats-hot">领域热点（按年份）</h2>
-        <LoadStateView :state="hotspots.state.value" :show-spinner="hotspots.showSpinner.value" @retry="loadAll">
+        <LoadStateView :state="hotspots.state.value" :show-spinner="hotspots.showSpinner.value" @retry="hotspots.run((signal) => api.getHotspots(parsed.filter, { signal }))">
           <template v-if="hotspots.state.value.data">
             <p v-if="hotspots.state.value.data.years.length === 0" class="muted">无数据。</p>
             <div v-for="year in hotspots.state.value.data.years" :key="year.year" class="card year-panel">

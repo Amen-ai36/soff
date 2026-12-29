@@ -122,7 +122,7 @@ export function hotspots(dataset: MockDataset, filter: StatsFilter): Hotspots {
 
 export function collaborations(dataset: MockDataset, filter: CollabFilter): Collaborations {
   const scope = dataset.works.filter((w) =>
-    matchesWorkFilters(w, { types: [], yearFrom: null, yearTo: null, fieldIds: filter.fieldIds, institutionIds: filter.institutionIds }),
+    matchesWorkFilters(w, { ...filter, types: filter.types ?? [], yearFrom: filter.yearFrom ?? null, yearTo: filter.yearTo ?? null }),
   )
   const edges = new Map<string, CollabEdge>()
   const nodeIds = new Set<string>()

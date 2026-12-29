@@ -79,7 +79,7 @@ export function workQueryParams(q: WorkQuery): Record<string, QueryValue> {
   }
 }
 
-function statsParams(f: StatsFilter): Record<string, QueryValue> {
+function statsParams(f: Partial<StatsFilter>): Record<string, QueryValue> {
   return { type: f.types, year_from: f.yearFrom, year_to: f.yearTo }
 }
 
@@ -320,7 +320,7 @@ export class HttpApiClient implements ApiClient {
   }
 
   getCollaborations(filter: CollabFilter, options?: RequestOptions): Promise<Collaborations> {
-    const params = { field_ids: filter.fieldIds, institution_ids: filter.institutionIds }
+    const params = { ...statsParams(filter), field_ids: filter.fieldIds, institution_ids: filter.institutionIds }
     return this.get(`/stats/collaborations${buildQuery(params)}`, options)
   }
 
