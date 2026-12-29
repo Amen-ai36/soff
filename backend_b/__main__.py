@@ -21,6 +21,17 @@ from .identity import add_user
 from .import_etl import stream
 
 
+def proxy_options(cloud):
+    """Only enable behind a local, exclusive Nginx which replaces the inbound client header."""
+    mode = os.getenv("SOFF_LOCAL_NGINX", "0")
+    if mode == "0":
+        return {}
+    if mode != "1" or not cloud:
+        raise ValueError("Trusted client address requires the dedicated cloud proxy.")
+    return {"trusted_proxy": "127.0.0.1", "trusted_proxy_count": 1,
+            "trusted_proxy_headers": {"x-forwarded-for"}, "clear_untrusted_proxy_headers": True}
+
+
 def frozen_input():
     return os.environ["SOFF_SHARED_MANIFEST"], os.environ["SOFF_SHARED_SHA256"], os.environ["SOFF_B_SHA256"]
 
@@ -126,7 +137,8 @@ def main():
                     if db.execute("SELECT 1 FROM evidence WHERE payload IS NOT NULL LIMIT 1").fetchone():
                         raise ValueError("Legacy local proof must be migrated before serving.")
                     app.extensions["css"].check(db, current)
-            serve(app, host="127.0.0.1", port=args.port, threads=8, max_request_body_size=11 * 1024 * 1024)
+            serve(app, host="127.0.0.1", port=args.port, threads=8, max_request_body_size=11 * 1024 * 1024,
+                  **proxy_options(cloud))
         return
     if args.command == "create-user":
         password = getpass.getpass("New password: ")

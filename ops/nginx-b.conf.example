@@ -1,0 +1,13 @@
+# Use a separate hostname and certificate after validating the upstream release.
+server {
+    listen 443 ssl;
+    server_name b.example.invalid;
+    ssl_certificate /etc/soff-b/tls/fullchain.pem;
+    ssl_certificate_key /etc/soff-b/tls/privkey.pem;
+    root /srv/soff-b/current/frontend/dist;
+    index index.html;
+    location = /ready { return 404; }
+    location = /health { return 404; }
+    include /srv/soff-b/current/frontend/deploy/soff-b-api.inc;
+    location / { try_files $uri $uri/ /index.html; }
+}

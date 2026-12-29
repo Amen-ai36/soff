@@ -1,0 +1,90 @@
+name: B candidate verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [b]
+  pull_request:
+    branches: [b]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      es:
+        image: docker.elastic.co/elasticsearch/elasticsearch-oss:7.10.2
+        env:
+          discovery.type: single-node
+          ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+        ports:
+          - "127.0.0.1:19262:9200"
+        options: >-
+          --health-cmd "curl -fsS http://127.0.0.1:9200/"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 0ea94a04ce6dbd1ae444d823eacee5689b6e9cb9
+          path: contract-source
+          sparse-checkout: docs/deliverables/04-component-design/models/openapi.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install test dependencies
+        run: |
+          python -m pip install -r backend_b/requirements.txt coverage==7.18.1 jsonschema==4.26.0 psutil==7.2.2
+          npm ci --prefix frontend --no-audit --no-fund
+      # The role test checks the address inside PostgreSQL as well as the client.
+      # Bind only to the disposable Linux runner's loopback interface.
+      - name: Start isolated loopback PostgreSQL
+        run: |
+          docker run --detach --name team-b-pg --network host \
+            -e POSTGRES_USER=teamtest -e POSTGRES_HOST_AUTH_METHOD=trust \
+            -e "POSTGRES_INITDB_ARGS=--locale=C --encoding=UTF8" \
+            postgres:17 -c listen_addresses=127.0.0.1 -c port=55462
+          for i in {1..45}; do
+            if docker exec team-b-pg pg_isready -q -h 127.0.0.1 -p 55462 -U teamtest -d postgres; then
+              break
+            fi
+            sleep 2
+          done
+          docker exec team-b-pg psql -X -h 127.0.0.1 -p 55462 -U teamtest -d postgres \
+            -Atc 'SELECT host(inet_server_addr())' | grep -Fx 127.0.0.1
+      - name: Verify API, ETL, role separation, contract and frontend
+        env:
+          SOFF_TEST_DATABASE_URL: host=127.0.0.1 port=55462 dbname=postgres user=teamtest
+          SOFF_OPENAPI: contract-source/docs/deliverables/04-component-design/models/openapi.json
+          SOFF_TEST_CREATE_ROLES: '1'
+          SOFF_TEST_ES_PORT: '19262'
+          SOFF_DISPOSABLE: 'yes'
+        run: python -B scripts/verify_b.py "$RUNNER_TEMP/b-evidence"
+      - name: Stop the disposable database
+        if: always()
+        run: |
+          if docker container inspect team-b-pg > /dev/null 2>&1; then
+            docker stop team-b-pg
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: b-verification
+          path: |
+            ${{ runner.temp }}/b-evidence/summary.json
+            ${{ runner.temp }}/b-evidence/coverage.log
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b-web-http
+          path: frontend/dist
+          if-no-files-found: error

@@ -1,0 +1,25 @@
+[Unit]
+Description=SOFF B verified backend
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=900
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=soff-b
+Group=soff-b
+WorkingDirectory=/srv/soff-b/current
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=/etc/soff-b/web.env
+ExecStart=/srv/soff-b/venv/bin/python -m backend_b serve --formal --port 8088
+Restart=on-failure
+RestartSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
