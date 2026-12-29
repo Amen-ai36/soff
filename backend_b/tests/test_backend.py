@@ -143,6 +143,16 @@ class BackendTests(unittest.TestCase):
             self.assertEqual(db.execute("SELECT count(*) n FROM b_object_receipt").fetchone()["n"], 0)
         self.assertEqual(obs.delete_object.call_count, 2)
 
+    def test_public_search_rejects_unknown_parameters(self):
+        c = self.app.test_client()
+        for route, key in (("works", "unexpected"), ("works", "name"), ("scholars", "q")):
+            with self.subTest(route=route, key=key):
+                response = c.get(f"{API}/{route}?{key}=unexpected")
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.json["code"], "INVALID_INPUT")
+                self.assertEqual(response.json["field_errors"][0]["field"], key)
+        self.assertEqual(c.get(API + "/works?type=paper&type=award").status_code, 200)
+
     def test_catalog_filters_pagination_shared_version_and_counts(self):
         c = self.app.test_client()
         first = c.get(API + "/works?q=Ｇｒａｐｈ&page_size=1").json

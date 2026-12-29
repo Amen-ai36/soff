@@ -152,6 +152,8 @@ def create_app(dsn, origin, *, demo=False, etl_path=None, scanner=None, sources_
     @api.get("/works")
     @browser_api.get("/works")
     def works():
+        if not browser():
+            only(request.args, "q sort type year_from year_to institution_ids field_ids query_context page page_size")
         version = release()
         result = catalog.search(g.db, version, request.args, css=search_client)
         if not browser():
@@ -171,6 +173,8 @@ def create_app(dsn, origin, *, demo=False, etl_path=None, scanner=None, sources_
     @api.get("/scholars")
     @browser_api.get("/scholars")
     def scholars():
+        if not browser():
+            only(request.args, "name institution_ids field_ids query_context page page_size")
         result = catalog.search(g.db, release(), request.args, scholars=True)
         if not browser():
             result["items"] = [catalog.public_scholar(s) for s in result["items"]]
