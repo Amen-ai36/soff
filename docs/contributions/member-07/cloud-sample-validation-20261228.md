@@ -110,9 +110,11 @@
 - 桶内现有成员 7 测试对象 7 个：上述 6 个 + 一个 35 字节探测对象 `dev/b/datasets/m7-probe-20261228.txt`（Delete 403，需控制台或有删除权限的账号清理）。
 - 与 `obs-access.md`/SPEC 的设计差异：`etl_b/obs.py` 的对象键为 `{OBS_PREFIX}raw/...`、`{OBS_PREFIX}batches/...`，按 `soff-b.env` 的 `dev/b/` 会被 403；本次把 `OBS_PREFIX` 设为 `dev/b/datasets/` 才落在允许前缀内。若要按设计使用 `dev/b/raw/`、`dev/b/batches/`，需组长/成员 1 扩展委托策略或提供 B 组受限 AK/SK，并按 `soff-obs@a` 模式建 `/etc/soff-obs/b.env` 与 `soff-obs@b.timer`。
 
+**2026-12-29 对照 A 组补齐 `soff-obs@b` 定时归档**：按 `soff-obs@a` 的做法新增 `/etc/soff-obs/b.env`（仅 `ETL_DB_PATH=/opt/soff-m7-20261226/var/crossref-1m/etl.sqlite3`，权限 0600），执行 `soff-obs@b.service`（`/opt/soff-obs/archive.py b`，`security_provider_policy='ECS'`，沿用同一实例委托，无 AK/SK 落盘；共享模板单元与 A 组目录/服务未改动）。脚本读取 B 组 ETL 库 `data_version` 活动版本（`task=T42a373b277b9`、`version=1`、`canonical_real=1,006,537`、`canonical_simulated=0`）的 `snapshot` 全量 1,006,537 行，导出为 159 个 gzip 分片（`dev/b/datasets/bda5abda5f3648fabba611be6ab6b22a/part-000000.jsonl.gz` …），全部分片成功后才提交 `dev/b/datasets/bda5abda5f3648fabba611be6ab6b22a/manifest.json`（`committed … 159 parts`，退出码 0，约 1 分钟）；状态回执写入 `/var/lib/soff-obs-b/96100b25…`（键 + 清单 SHA-256 `b51941ef…`）。再次运行 0 秒退出、不重复上传（已有回执即跳过）。随后启用 `soff-obs@b.timer`（与 `soff-obs@a.timer` 同一模板，每小时 :30，下一次 17:31）。仍受同一实例委托限制：只能 PutObject 到 `dev/b/datasets/*`，不能 List/Get/Delete，回读校验与清理仍需控制台账号或 IAM 权限（A 组同样如此）。
+
 ## 6. 未完成 / 阻塞
 
-1. **OBS**：已用 ECS 实例委托临时凭据把 1,000 条样本任务的 1 个原始文件 + 5 个批次回执真实上传到 `dev/b/datasets/...`（PUT 200，6 个对象）；但委托只有 `dev/b/datasets/*` 的 PutObject 权限，不能回读、列表或删除，且与设计的 `dev/b/raw/`、`dev/b/batches/` 前缀不一致；B 组受限 AK/SK 与 `soff-obs@b` 定时任务仍未就位，回读校验与清理未做；桶内有 7 个成员 7 测试对象待清理。
+1. **OBS**：2026-12-29 已对照 A 组补齐 `/etc/soff-obs/b.env` 并启用 `soff-obs@b.timer`，`/opt/soff-obs/archive.py b` 用 ECS 实例委托临时凭据把 B 组全量 1,006,537 条快照归档到 `dev/b/datasets/bda5abda5f3648fabba611be6ab6b22a/`（159 个分片 + `manifest.json`，退出码 0，重复运行幂等；见 §5.3）；此前用 `etl_b obs-upload` 上传的 1,000 条样本（6 个对象）在 `dev/b/datasets/raw/…`、`dev/b/datasets/batches/…`。委托只有 `dev/b/datasets/*` 的 PutObject 权限，不能回读、列表或删除，且与设计的 `dev/b/raw/`、`dev/b/batches/` 前缀不一致；回读校验、清理与 B 组受限 AK/SK 仍未完成；桶内有 7 个成员 7 测试对象待清理。
 2. **受限业务账号未就绪**：RDS 用实例管理员账号、CSS 用 `admin` 账号完成样本与全量验证；B 组受限账号/权限待成员 5、10 或资源负责人提供（ECS `/etc/soff-cloud/` 无 B 组业务账号文件）。
 3. **候选 ES 映射不兼容（已由成员 8 修正）**：`wildcard` 类型在 CSS 7.10.2 不支持；成员 8 在 `95c5138` 已把 `title_norm`/`keywords_norm`/`abstract_norm` 改为 `keyword`，全量索引按该映射创建成功。
 4. **规模**：已分批做到 1,000 → 10,000 → 100,000 → 全量 1,006,537 条（§5.2）；剩余为受限账号复跑与发布窗口确认（成员 1、6、8）。

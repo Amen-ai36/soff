@@ -19,7 +19,7 @@
 7. [交接与人工待办](review-and-handoff.md)：还需本人、成员2、成员1/6和测试负责人完成的事项。
 8. [展示讲稿](speaking-notes.md)、[AI使用说明](ai-use-record.md)。
 
-实施与验证阶段材料（2026-12）：[B 组云端小样本联调记录](cloud-sample-validation-20261228.md)（真实样本 1,000 → 10,000 → 100,000 → 全量 1,006,537 条发布与索引对账、OBS 真实上传）、[数据归档说明](data-archive.md)（含 ROR v2.17 别名表批准与 `manifest-v2.json`）、[B 组统一测试记录](b-group-unified-test-20261229.md)、[ETL 实现说明与数据质量](etl-implementation-b.md)。
+实施与验证阶段材料（2026-12）：[B 组云端小样本联调记录](cloud-sample-validation-20261228.md)（真实样本 1,000 → 10,000 → 100,000 → 全量 1,006,537 条发布与索引对账、OBS 真实上传）、[数据归档说明](data-archive.md)（含 ROR v2.17 别名表批准与 `manifest-v2.json`）、[B 组统一测试记录](b-group-unified-test-20261229.md)、[统一测试数据候选核对与交接](joint-data-verification-20261229.md)、[ETL 实现说明与数据质量](etl-implementation-b.md)。
 
 ## 已完成和未完成的区别
 

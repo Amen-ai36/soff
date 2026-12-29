@@ -379,3 +379,39 @@
 | 过程记录 | 合并后 `backend_b` 新增 `test_joint.py`、`test_roles.py` 与迁移 003；云端只读对账未重跑（云端库仍为迁移 [1, 2]）。合并提交 `79b19f1` 已推送，PR #26 更新。 |
 | 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
 | 遗留问题 | 云端库迁移 003 与联合验收（成员 8 `joint-validation.md`）由成员 8/10 推进；其余遗留同 B-M7-019。 |
+
+
+## B-M7-021 对照 A 组启用 B 组 OBS 定时归档（`soff-obs@b`）
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-29 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 按成员 7 授权"对照 A 组的完成"解决 B 组 OBS 归档：检查 A 组 `soff-obs@a` 的配置方式，为 B 组补齐 `/etc/soff-obs/b.env` 并启用 `soff-obs@b.timer`，完成全量快照归档 |
+| 对应 SPEC | SPEC-M7-OBS §6；不改 `etl_b` 代码，不改公共 API/实体/依赖 |
+| 提示词 | [prompts/B-M7-021.md](prompts/B-M7-021.md) 为意图摘要，非逐字记录 |
+| 生成范围 | ECS 运维配置：新增 `/etc/soff-obs/b.env`（仅 `ETL_DB_PATH`，0600）；执行并启用 `soff-obs@b.service`/`soff-obs@b.timer`（共享模板 `/etc/systemd/system/soff-obs@.service` 未改动，A 组目录与服务未触碰）；文档更新 `cloud-sample-validation-20261228.md` §5.3/§6、`SPEC-M7-OBS.md` §6、`etl-implementation-b.md`、`etl_b/README.md`；本记录与提示词摘要 |
+| 测试命令 | `systemctl start soff-obs@b.service`；`journalctl -u soff-obs@b.service`；重复执行验证幂等；`systemctl enable --now soff-obs@b.timer`；`systemctl list-timers "soff-obs*"` |
+| 测试结果 | 首次运行退出码 0：`committed dev/b/datasets/bda5abda5f3648fabba611be6ab6b22a/manifest.json 159 parts`（1,006,537 条真实快照，0 模拟）；回执 `/var/lib/soff-obs-b/96100b25…`（清单 SHA-256 `b51941ef…`）；重复运行 0 秒退出且不重复上传；`soff-obs@b.timer` 已启用（下一次 17:31）。 |
+| 过程记录 | A 组 `soff-obs@a.timer` 用模板 `soff-obs@.timer`（每小时 :30）+ `/etc/soff-obs/a.env`（`ETL_DB_PATH`）；B 组原先只有 disabled 的 timer 且无 `b.env`。按同一方式补 `b.env` 指向 `/opt/soff-m7-20261226/var/crossref-1m/etl.sqlite3`；确认 B 库 `data_version` 仅一个 active 版本（`T42a373b277b9`，1,006,537/0）、`snapshot` 1,006,537 行且 `public` JSON 含匹配 `work_id` 与 `simulated`，与 `archive.py` b 模式兼容。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | 实例委托仅允许 `dev/b/datasets/*` 的 PutObject：回读、列表、删除仍 403，无法在无控制台账号时验证桶内对象或清理 7 个测试对象；B 组受限 AK/SK 与 `dev/b/raw/`、`dev/b/batches/` 设计前缀仍待组长/成员 1 提供；人工审查（B-M7-001、003、005～021）待成员 7 本人完成。 |
+
+
+## B-M7-022 统一测试数据候选 `soff-scale-1m-v1` 核对与交接
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-29 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 按成员 7 授权完成"统一数据"环节：核对成员 2 在 `origin/a` `28373e4` 的候选 `soff-scale-1m-v1` 清单与 B 派生清单，复跑 B 组冒烟夹具，给出冒烟差异意见，写出冻结请求与交接记录 |
+| 对应 SPEC | `phase-1-joint-baseline.md` 1.3、`SPEC-SCALE-001.md`、`ab-comparison-status-20261229.md`；不改 `etl_b` 代码与公共契约 |
+| 提示词 | [prompts/B-M7-022.md](prompts/B-M7-022.md) 为意图摘要，非逐字记录 |
+| 生成范围 | 新增 `docs/contributions/member-07/joint-data-verification-20261229.md`；更新 `docs/contributions/member-07/README.md` 链接；本记录与提示词摘要 |
+| 测试命令 | `etl_b.sources.load_manifest` 解析 `manifest.json` / `manifest-b.json`；重算来源计数、字段白名单、`converted_files` 摘要；本机复跑 `etl_b.fixtures convert` + `etl_b create/run/report`（`soff-smoke-v1`）；`python -B -m unittest discover -s etl_b/tests -t . -q` |
+| 测试结果 | `manifest.json` SHA-256 `a77a8113…`、`manifest-b.json` SHA-256 `3007c47d…`（`converted_from_manifest_sha256` 匹配）；B 解析器接受 `manifest-b.json`（epo 字段映射为 `patent` 并派生 `year`），`manifest.json` 因 epo 字段不在 B 白名单按预期拒绝；计数 1,000,069（paper 1,000,000 / project 25 / award 36 / patent 8，模拟 0）；成员 2 记录的 10k/100k/full/replay 摘要与清单一致；B 冒烟复跑 read 8 / valid 5 / quarantine 2 / review 1 / public 5，与 `smoke.json` 一致；`etl_b` 247 项通过。 |
+| 过程记录 | 成员 7 未持有原始输入包 `soff-scale-1m-v1.zip`（SHA-256 `58424431…`，仓库外受控），未独立重跑百万正文；B 百万本地结果为成员 2 在 B 提交 `e5f8a02`、规则 `b-etl-1` 下的记录。冒烟差异：`SIM-001-A1` 按 B 专利号规则判 `INVALID_PATENT_NO`（意见：保留规则、不改夹具）；`&amp;`/`&` 标题 B 不做 HTML 实体解码转 `TITLE_CONFLICT`（意见：`b-etl-1` 维持，若要解码按新规则版本）。已向成员 1、6 提出冻结请求，并向成员 8/5/10 交接 B 活动快照（Crossref 1,006,537）与共同输入差异。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | 成员 1、6 冻结确认与冒烟预期；成员 2 交接原始输入包供独立复跑；成员 8/5/10 受限账号发布共同输入并逐 ID 对账；OBS 组内受限回读仍 403；人工审查（B-M7-001、003、005～022）待成员 7 本人完成。 |
