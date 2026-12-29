@@ -415,3 +415,21 @@
 | 过程记录 | 成员 7 未持有原始输入包 `soff-scale-1m-v1.zip`（SHA-256 `58424431…`，仓库外受控），未独立重跑百万正文；B 百万本地结果为成员 2 在 B 提交 `e5f8a02`、规则 `b-etl-1` 下的记录。冒烟差异：`SIM-001-A1` 按 B 专利号规则判 `INVALID_PATENT_NO`（意见：保留规则、不改夹具）；`&amp;`/`&` 标题 B 不做 HTML 实体解码转 `TITLE_CONFLICT`（意见：`b-etl-1` 维持，若要解码按新规则版本）。已向成员 1、6 提出冻结请求，并向成员 8/5/10 交接 B 活动快照（Crossref 1,006,537）与共同输入差异。 |
 | 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
 | 遗留问题 | 成员 1、6 冻结确认与冒烟预期；成员 2 交接原始输入包供独立复跑；成员 8/5/10 受限账号发布共同输入并逐 ID 对账；OBS 组内受限回读仍 403；人工审查（B-M7-001、003、005～022）待成员 7 本人完成。 |
+
+
+## B-M7-023 OBS 备份类上传验证（`etl_b obs-upload --backup`）与文档收尾
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-29 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 按成员 7"能解决的都解决"授权，补齐 OBS 备份类上传验证并更新文档 |
+| 对应 SPEC | SPEC-M7-OBS §6；不改 `etl_b` 代码、公共契约与依赖 |
+| 提示词 | [prompts/B-M7-023.md](prompts/B-M7-023.md) 为意图摘要，非逐字记录 |
+| 生成范围 | ECS 上一次 `etl_b obs-upload Tef6452616dec --backup`（`OBS_PREFIX=dev/b/datasets/`，实例委托临时凭据，不落盘）；文档更新 `cloud-sample-validation-20261228.md` §5.3、`SPEC-M7-OBS.md` §6、`etl-implementation-b.md` §9、`etl_b/README.md`；本记录与提示词摘要 |
+| 测试命令 | `python3 -B -m etl_b obs-upload Tef6452616dec --backup`（ECS，`PYTHONPATH=/opt/soff-m7-20261226/full-publish/code`，`ETL_DB_PATH` 指向 1,000 条样本库）；`python -B -m unittest discover -s etl_b/tests -t . -q` |
+| 测试结果 | 备份上传成功：`dev/b/datasets/backups/b/20261229T091125Z.sqlite3`，5,894,144 字节，SHA-256 `4e0a39f755da2823cf137b9e82a846f43bc47d24fbd0ba56e533306d5672cf45`；`etl_b` 247 项通过。 |
+| 过程记录 | 实例委托只允许 `dev/b/datasets/*` PutObject，因此原始文件（`dev/b/datasets/raw/…`）、批次回执（`dev/b/datasets/batches/…`）、备份（`dev/b/datasets/backups/…`）三类都只能在 `dev/b/datasets/` 前缀内验证；设计前缀 `dev/b/raw/`、`dev/b/batches/` 仍 403。PR #27（统一数据核对记录）已由他人合入 `b`（`243903a`）。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | OBS 回读/列表/删除仍 403（成员 7 无法解决，需控制台账号或 IAM 授权）；7 个测试对象待清理；原始输入包交接、成员 1/6 冻结与冒烟预期、100 条查询集确认仍待他人；人工审查（B-M7-001、003、005～023）待成员 7 本人完成。 |
