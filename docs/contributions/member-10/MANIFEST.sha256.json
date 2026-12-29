@@ -1,0 +1,206 @@
+{
+  "source_branch": "member-10",
+  "source_commit": "af18706",
+  "files": [
+    {
+      "path": "README_交付说明.md",
+      "size_bytes": 2631,
+      "sha256": "9607d49ab75823f7f68e0063ca25a8e4a707560850bee8dcee05dcd1dd50c379"
+    },
+    {
+      "path": "docs/contributions/member-10/README.md",
+      "size_bytes": 19285,
+      "sha256": "e159e66588cfebc63e13c9cee9744695751ced21e7b4de550a932ec02d91b2dc"
+    },
+    {
+      "path": "docs/contributions/member-10/analysis/01-core-business-class-model.md",
+      "size_bytes": 8524,
+      "sha256": "9e81724a1bb6d6d5c6e216a2417994a0b80ce5502356bbc8d471705b581c1c9f"
+    },
+    {
+      "path": "docs/contributions/member-10/analysis/02-key-use-case-sequence-models.md",
+      "size_bytes": 7559,
+      "sha256": "1d28e979bed3a8704604aaba4c450aaaa0b03a043816f083f88a5c7f6ca520c0"
+    },
+    {
+      "path": "docs/contributions/member-10/analysis/03-requirement-model-traceability.md",
+      "size_bytes": 6473,
+      "sha256": "f9e5ce921f5820bf83fd32d71600614accfef5f48899b239482d2286b42d4c1a"
+    },
+    {
+      "path": "docs/contributions/member-10/analysis/README.md",
+      "size_bytes": 848,
+      "sha256": "b312434a6291f82d226206749c764d92fde95e22e04de5d4d997cbbb1b23c4de"
+    },
+    {
+      "path": "docs/contributions/member-10/architecture/01-b-deployment-and-operations.md",
+      "size_bytes": 8477,
+      "sha256": "9afbdd72d2841e3d60de2956d55159f2903814b90e0706933a7baa6c0f1b68a7"
+    },
+    {
+      "path": "docs/contributions/member-10/architecture/02-b-codearts-pipeline-and-test-environment.md",
+      "size_bytes": 8115,
+      "sha256": "7c6563f2756c5c1ff920d7c02922a4d99e6b3ffbda0faeec86262d6c2edc62db"
+    },
+    {
+      "path": "docs/contributions/member-10/architecture/03-ab-ops-comparison-and-handoff.md",
+      "size_bytes": 4237,
+      "sha256": "62cb94d0923e357bd530d5d5f42587c78bff66a7d49d4ab8162a398bcea6124a"
+    },
+    {
+      "path": "docs/contributions/member-10/architecture/README.md",
+      "size_bytes": 1910,
+      "sha256": "e7a38a61b92cb64ed6de951f94be3b145191c15f048b891bfac2caf5f3645560"
+    },
+    {
+      "path": "docs/contributions/member-10/architecture/diagrams/b-deployment-topology.puml",
+      "size_bytes": 2196,
+      "sha256": "38ba630c7f916af5372bd67a50c2b9952031d8f35f83ecbc0c3382bc3ea3e4b6"
+    },
+    {
+      "path": "docs/contributions/member-10/component-design/01-component-testability-review.md",
+      "size_bytes": 6478,
+      "sha256": "25c5bf91acd2f9125f6cab7d06c686e8d1ad3ba71f5a4066d0bcbf54e4b7cd54"
+    },
+    {
+      "path": "docs/contributions/member-10/component-design/02-design-review-record.md",
+      "size_bytes": 2052,
+      "sha256": "f02c617054cf71e00032342b508c47f7f8c80638d76e067d2d6a0b0ce95b70af"
+    },
+    {
+      "path": "docs/contributions/member-10/component-design/03-component-test-evidence-plan.md",
+      "size_bytes": 3223,
+      "sha256": "a5b7ffb91a0bfa0314fabfd3bada062f32812c895f6c539eff1e4c9418a089a6"
+    },
+    {
+      "path": "docs/contributions/member-10/component-design/04-ab-component-quality-merge-checklist.md",
+      "size_bytes": 2445,
+      "sha256": "9c34e319f528366cf9faa35e95c9ae08d834b9bd859eda1a13b6243ff6c83eb9"
+    },
+    {
+      "path": "docs/contributions/member-10/component-design/README.md",
+      "size_bytes": 1573,
+      "sha256": "61632ce7e404969167247cdfa4511ec27920bfaf0442abcb7ef47e10ad968044"
+    },
+    {
+      "path": "docs/contributions/member-10/component-design/templates/review-issue-log.csv",
+      "size_bytes": 147,
+      "sha256": "705be630c80da8b0f0c93bffd44a7ef143777f9d9fe10a43dfe4e4521747a93a"
+    },
+    {
+      "path": "docs/contributions/member-10/component-design/templates/test-evidence-register.csv",
+      "size_bytes": 207,
+      "sha256": "e0a3fa0ad33cba5476f8b0ffd71aa7bbe532b445a92a3eda7382578572c9c170"
+    },
+    {
+      "path": "docs/contributions/member-10/handoff/AI辅助工作声明.md",
+      "size_bytes": 3888,
+      "sha256": "1fcb525c2bb6f3085624dacdce5db06b9ccc15f890b0da868d3c3fc9681e3865"
+    },
+    {
+      "path": "docs/contributions/member-10/handoff/提交前核查清单.md",
+      "size_bytes": 5611,
+      "sha256": "c6a3d43830642a9d1c9e4416a8599b36816717dbae1bc65f7b2880c86f2d54dc"
+    },
+    {
+      "path": "docs/contributions/member-10/implementation/README.md",
+      "size_bytes": 4053,
+      "sha256": "752104a4db4b1fd880462d99cf6f2008ad3d38828fd1fa740f36247012bdd7bb"
+    },
+    {
+      "path": "docs/contributions/member-10/implementation/SPEC-M10-VERIFY-B-001.md",
+      "size_bytes": 1307,
+      "sha256": "246bf9d73c630999a3f19d3e72e17fd2ae8b0788c44903ece81229524088dbfe"
+    },
+    {
+      "path": "docs/contributions/member-10/implementation/__pycache__/verify_b.cpython-313.pyc",
+      "size_bytes": 8635,
+      "sha256": "25c8341e198c0e54db649a61972c837b001cff7bcbec375b8236cdf9f4fcf8b6"
+    },
+    {
+      "path": "docs/contributions/member-10/implementation/nginx-soff-b-m10-read.conf",
+      "size_bytes": 908,
+      "sha256": "89920dac1282efe09a062e0c7672a44f7cf93b4fb76b9598d2360b572a68d480"
+    },
+    {
+      "path": "docs/contributions/member-10/implementation/verification-evidence.json",
+      "size_bytes": 3505,
+      "sha256": "b2ed4de7990b9220c131c90d10d2274e9d8ae6547b9f8fbb96cfb15e669c6230"
+    },
+    {
+      "path": "docs/contributions/member-10/implementation/verify_b.py",
+      "size_bytes": 5300,
+      "sha256": "e3c7f07da2c582e3f55d44f94941adafdbcc1b7d3a4fd1444e6fcb7a107d44b9"
+    },
+    {
+      "path": "docs/contributions/member-10/manifest.json",
+      "size_bytes": 855,
+      "sha256": "2fa9802794f17561acacffc556176e9120dafc84ca9015729fb069b9e42e8f60"
+    },
+    {
+      "path": "docs/contributions/member-10/references/资料入口与使用边界.md",
+      "size_bytes": 2601,
+      "sha256": "9a445a699148aa72007f8431db51158a72b96d7be03ebf8f2542b75e250b2161"
+    },
+    {
+      "path": "docs/contributions/member-10/requirements/需求建模交付核查.md",
+      "size_bytes": 4282,
+      "sha256": "9402c0440a408598f46f5f4c6805565e63a177f33ecd735a605dd24dd6fa72f6"
+    },
+    {
+      "path": "docs/contributions/member-10/requirements/需求追踪与验收核查表.csv",
+      "size_bytes": 4903,
+      "sha256": "bcacc0af939d924d8cca23812007f3542a9d2ab87add790d9219ee38ea749251"
+    },
+    {
+      "path": "docs/contributions/member-10/research/证据登记表.csv",
+      "size_bytes": 3447,
+      "sha256": "63fbdbd10f72025e3011fd3b0599c039ee7e3e3fa94fdb532ba9b45eb64ded1d"
+    },
+    {
+      "path": "docs/contributions/member-10/research/调研证据质量核查.md",
+      "size_bytes": 6398,
+      "sha256": "44cefdf1cbb95c6836bcf4ffd38c83c7ced6c87b0cc3e186e6c4e9a2f2291f68"
+    },
+    {
+      "path": "docs/contributions/member-10/slides/需求建模汇报内容提纲.md",
+      "size_bytes": 2856,
+      "sha256": "45b4e65535381a65be3bcd7fdd332f61363162ec219a4d9aeb1f7010c8ee02b1"
+    },
+    {
+      "path": "docs/contributions/member-10/slides/需求调研汇报内容提纲.md",
+      "size_bytes": 2879,
+      "sha256": "96488ebdeec256c7acb3c3da368517253c1784af38757aab0aeb58e190d1c6e5"
+    },
+    {
+      "path": "docs/deliverables/05-implementation/implementation-review.md",
+      "size_bytes": 4083,
+      "sha256": "b3e7e90ac482ee2326e8e09f046894bb91af77461d95be19ad9d4313bbad368e"
+    },
+    {
+      "path": "docs/deliverables/06-defense/README.md",
+      "size_bytes": 1376,
+      "sha256": "17ec031a593e59560628d7ca6dbdd7bea8cc1bee88ac41b83ddb408b1df83d67"
+    },
+    {
+      "path": "docs/deliverables/06-defense/defense-run-of-show.md",
+      "size_bytes": 3990,
+      "sha256": "c2858f182042ac6d7b153014e97d6943e8e270fdbfabfbf2cf587105e998aa16"
+    },
+    {
+      "path": "docs/deliverables/06-defense/deployment-runbook.md",
+      "size_bytes": 8486,
+      "sha256": "8fbadd01f66eab24315eda40c0be5574ccb4f9f6ef74d15104dd85c96ee52cd4"
+    },
+    {
+      "path": "docs/deliverables/06-defense/final-test-report.md",
+      "size_bytes": 11232,
+      "sha256": "9fbcc37c0f7818790fb1b08699d6773b2d6cd9d5a0d2a4f9e362841e70d32ebe"
+    },
+    {
+      "path": "docs/deliverables/06-defense/model-comparison-and-integration.md",
+      "size_bytes": 7105,
+      "sha256": "ea38a84b7d0e084e585e1b8448de3250666b139e009f9a99e3ba2c2c5fb6d4d6"
+    }
+  ]
+}
