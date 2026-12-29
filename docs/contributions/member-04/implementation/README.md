@@ -1,6 +1,6 @@
 # 成员 4 · A 组前端联调
 
-[云端并发实测、HTTPS 状态和复测步骤](integration/https-load-1228.md) · [验收规范](integration/SPEC-M4-008.md)
+[12 月 29 日公网 HTTPS 验收与续期](integration/https-1229.md) · [12 月 28 日云端并发实测](integration/https-load-1228.md) · [验收规范](integration/SPEC-M4-008.md)
 
 [12 月 28 日云端验收复核](integration/cloud-1228.md) · 答辩入口新增 DBLP 百万真实论文与合作证据。以下 12 月 24 日的记录保留当时的样本范围。
 
