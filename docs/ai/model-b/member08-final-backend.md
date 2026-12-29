@@ -24,3 +24,7 @@ AI 参与范围包括审阅公共 OpenAPI 和成员 7/9 已有代码、编写后
 ## 2026-12-30 联合数据发布
 
 [B-M8-CSS-004](prompts/B-M8-CSS-004.md) 记录受限身份下的别名查询修复和回归验证。[联合数据发布验收](../../contributions/member-08/implementation/release-20261230/README.md) 记录 RDS 和 CSS 对 1,000,069 条真实成果的核对结果，公网仍保留演示站。
+
+## 2026-12-30 课程只读演示
+
+[B-M8-COURSE-005](prompts/B-M8-COURSE-005.md) 记录前端子路径适配、只读网关和测量工具。[课程站验收](../../contributions/member-08/implementation/course-20261230/README.md) 记录随后接入正式版本的受限演示、浏览器联调与公网测量，保留原共享首页。

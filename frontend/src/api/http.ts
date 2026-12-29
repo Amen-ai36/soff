@@ -35,9 +35,10 @@ import { ApiError, abortError } from './errors'
 import { keysToCamel, keysToSnake, toCamel } from './naming'
 import type { ApiClient, RequestOptions } from './port'
 
-const B_API_BASE = '/api/v1/b'
+const B_API_BASE = `${import.meta.env.BASE_URL}api/v1/b`
 
 export const DEFAULT_TIMEOUT_MS = 10_000
+const COLLABORATION_TIMEOUT_MS = 40_000
 
 type QueryValue = string | number | null | undefined | readonly (string | number)[]
 
@@ -122,6 +123,7 @@ export class HttpApiClient implements ApiClient {
   readonly mode = 'http' as const
   private readonly baseUrl: string
   private readonly timeoutMs: number
+  private readonly collaborationTimeoutMs: number
   private readonly fetchImpl: typeof fetch
   private readonly csrfHeaders: () => Record<string, string>
   private readonly useSessionCsrf: boolean
@@ -131,6 +133,7 @@ export class HttpApiClient implements ApiClient {
   constructor(options: HttpOptions = {}) {
     this.baseUrl = (options.baseUrl ?? B_API_BASE).replace(/\/$/, '')
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
+    this.collaborationTimeoutMs = options.timeoutMs ?? COLLABORATION_TIMEOUT_MS
     this.fetchImpl = options.fetchImpl ?? ((input, init) => globalThis.fetch(input, init))
     this.csrfHeaders = options.csrfHeaders ?? readMetaCsrf
     this.useSessionCsrf = options.csrfHeaders === undefined && this.baseUrl === B_API_BASE
@@ -146,7 +149,8 @@ export class HttpApiClient implements ApiClient {
     const timer = setTimeout(() => {
       timedOut = true
       controller.abort()
-    }, this.timeoutMs)
+    }, method === 'GET' && path.split('?')[0] === '/stats/collaborations'
+      ? this.collaborationTimeoutMs : this.timeoutMs)
 
     try {
       const headers: Record<string, string> = { Accept: 'application/json' }

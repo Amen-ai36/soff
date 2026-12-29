@@ -106,6 +106,20 @@ describe('LoginView', () => {
 })
 
 describe('CollabExploreView', () => {
+  it('只改端点复用当前图，改变范围重新取数', async () => {
+    const api = new MockApiClient()
+    const requests = vi.spyOn(api, 'getCollaborations')
+    const { router, wrapper } = await mountRoute('/explore/collab?from=A02', api)
+    expect(requests).toHaveBeenCalledTimes(1)
+    await router.push('/explore/collab?from=A02&to=A05')
+    await settle()
+    expect(wrapper.findAll('ol li')).toHaveLength(3)
+    expect(requests).toHaveBeenCalledTimes(1)
+    await router.push('/explore/collab?from=A02&to=A05&field=F01')
+    await settle()
+    expect(requests).toHaveBeenCalledTimes(2)
+    expect(requests.mock.calls[1]![0].fieldIds).toEqual(['F01'])
+  })
   it('显示路径及每一步的共同成果；标注候选功能', async () => {
     const { wrapper } = await mountRoute('/explore/collab?from=A02&to=A05', new MockApiClient())
     expect(wrapper.text()).toContain('候选功能')

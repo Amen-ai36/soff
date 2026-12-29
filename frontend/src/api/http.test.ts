@@ -1,5 +1,5 @@
 // HTTP 实现：请求构造、命名转换、错误归类、超时与取消（架构文档 02 第 2～5、7、8 节）。
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { emptyWorkQuery } from '../domain/searchQuery'
 import { ApiError } from './errors'
 import { HttpApiClient, buildQuery } from './http'
@@ -162,6 +162,26 @@ describe('HttpApiClient', () => {
         init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
       })) as typeof fetch
     expect((await failureOf(new HttpApiClient({ fetchImpl: hang, timeoutMs: 10 }).getFacets())).kind).toBe('TIMEOUT')
+  })
+
+  it('仅合作图默认允许 40 秒，保留调用者设置和一般请求的 10 秒限制', async () => {
+    vi.useFakeTimers()
+    try {
+      const hang = fakeFetch((_url, init) => new Promise<Response>((_, reject) =>
+        init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))))
+      const api = new HttpApiClient({ fetchImpl: hang.fn })
+      const graph = failureOf(api.getCollaborations({ fieldIds: ['F01'], institutionIds: [] }))
+      const ordinary = failureOf(api.getFacets())
+      const custom = failureOf(new HttpApiClient({ fetchImpl: hang.fn, timeoutMs: 100 })
+        .getCollaborations({ fieldIds: [], institutionIds: [] }))
+      await vi.advanceTimersByTimeAsync(100)
+      expect((await custom).kind).toBe('TIMEOUT')
+      await vi.advanceTimersByTimeAsync(9900)
+      expect((await ordinary).kind).toBe('TIMEOUT')
+      expect(hang.calls[0]!.init.signal?.aborted).toBe(false)
+      await vi.advanceTimersByTimeAsync(30000)
+      expect((await graph).kind).toBe('TIMEOUT')
+    } finally { vi.useRealTimers() }
   })
 
   it('调用方取消时抛出 AbortError，而不是错误种类', async () => {

@@ -12,7 +12,7 @@ import './styles/main.css'
 const api = createClient(import.meta.env, window.location)
 const session = createSessionStore(api)
 const features = enabledFeatures()
-const router = createAppRouter({ history: createWebHistory(), features, session })
+const router = createAppRouter({ history: createWebHistory(import.meta.env.BASE_URL), features, session })
 
 if (import.meta.env.VITE_READ_ONLY === 'true') {
   router.beforeEach(to => /^\/(login|me|admin)(\/|$)|\/(claim|maintain)$/.test(to.path) ? '/' : true)

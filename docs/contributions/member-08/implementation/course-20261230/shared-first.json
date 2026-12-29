@@ -1,0 +1,38 @@
+{
+  "at": "2026-12-30T01:48:38.1601278+08:00",
+  "scope": "Team demonstration origin via default Windows HTTPS client, default trust, no redirects. Anonymous GET. Selected fields only.",
+  "checks": [
+    {
+      "path": "/",
+      "status": 200,
+      "ms": 203,
+      "sha256": "e9f16148deb59428",
+      "length": 733,
+      "type": "text/html"
+    },
+    {
+      "path": "/api/v1/b/catalog-status",
+      "status": 404,
+      "ms": 43,
+      "sha256": "3013ad54d1f79d1e",
+      "length": 55,
+      "type": "application/json"
+    },
+    {
+      "path": "/api/v1/b/works?page_size=1",
+      "status": 404,
+      "ms": 46,
+      "sha256": "3013ad54d1f79d1e",
+      "length": 55,
+      "type": "application/json"
+    },
+    {
+      "path": "/api/v1/b/stats/types",
+      "status": 404,
+      "ms": 45,
+      "sha256": "3013ad54d1f79d1e",
+      "length": 55,
+      "type": "application/json"
+    }
+  ]
+}

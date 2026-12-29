@@ -1,0 +1,285 @@
+{"op": "stats", "ok": true, "status": 200, "start_s": 0.5558, "ms": 77.509, "worker": 9, "query_index": 9}
+{"op": "search", "ok": true, "status": 200, "start_s": 1.60075, "ms": 152.25, "worker": 0, "query_index": 10, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 2.66113, "ms": 138.173, "worker": 1, "query_index": 11, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 3.717, "ms": 151.931, "worker": 2, "query_index": 12, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 4.77413, "ms": 545.314, "worker": 3, "query_index": 13, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 5.81834, "ms": 116.901, "worker": 4, "query_index": 14, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 6.87382, "ms": 584.357, "worker": 5, "query_index": 15, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 7.92332, "ms": 525.205, "worker": 6, "query_index": 16, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 8.96839, "ms": 124.655, "worker": 7, "query_index": 17, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 10.01889, "ms": 559.139, "worker": 8, "query_index": 18, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 11.08977, "ms": 132.323, "worker": 9, "query_index": 19, "hit": true, "detail_skipped": false}
+{"op": "detail", "ok": true, "status": 200, "start_s": 12.13323, "ms": 79.804, "worker": 0, "query_index": 10}
+{"op": "detail", "ok": true, "status": 200, "start_s": 13.18861, "ms": 84.737, "worker": 1, "query_index": 11}
+{"op": "detail", "ok": true, "status": 200, "start_s": 14.24518, "ms": 101.705, "worker": 2, "query_index": 12}
+{"op": "detail", "ok": true, "status": 200, "start_s": 15.30234, "ms": 83.397, "worker": 3, "query_index": 13}
+{"op": "detail", "ok": true, "status": 200, "start_s": 16.35424, "ms": 90.759, "worker": 4, "query_index": 14}
+{"op": "detail", "ok": true, "status": 200, "start_s": 17.40161, "ms": 81.241, "worker": 5, "query_index": 15}
+{"op": "detail", "ok": true, "status": 200, "start_s": 18.45379, "ms": 102.598, "worker": 6, "query_index": 16}
+{"op": "detail", "ok": true, "status": 200, "start_s": 19.50554, "ms": 119.417, "worker": 7, "query_index": 17}
+{"op": "detail", "ok": true, "status": 200, "start_s": 20.54856, "ms": 81.055, "worker": 8, "query_index": 18}
+{"op": "detail", "ok": true, "status": 200, "start_s": 21.62201, "ms": 75.636, "worker": 9, "query_index": 19}
+{"op": "stats", "ok": true, "status": 200, "start_s": 22.67518, "ms": 99.166, "worker": 0, "query_index": 10}
+{"op": "stats", "ok": true, "status": 200, "start_s": 23.71476, "ms": 79.537, "worker": 1, "query_index": 11}
+{"op": "stats", "ok": true, "status": 200, "start_s": 24.78606, "ms": 82.12, "worker": 2, "query_index": 12}
+{"op": "stats", "ok": true, "status": 200, "start_s": 25.83, "ms": 102.376, "worker": 3, "query_index": 13}
+{"op": "stats", "ok": true, "status": 200, "start_s": 26.88382, "ms": 87.514, "worker": 4, "query_index": 14}
+{"op": "stats", "ok": true, "status": 200, "start_s": 27.93886, "ms": 82.087, "worker": 5, "query_index": 15}
+{"op": "stats", "ok": true, "status": 200, "start_s": 28.99419, "ms": 106.985, "worker": 6, "query_index": 16}
+{"op": "stats", "ok": true, "status": 200, "start_s": 30.03613, "ms": 82.95, "worker": 7, "query_index": 17}
+{"op": "stats", "ok": true, "status": 200, "start_s": 31.08353, "ms": 79.174, "worker": 8, "query_index": 18}
+{"op": "stats", "ok": true, "status": 200, "start_s": 32.15373, "ms": 80.03, "worker": 9, "query_index": 19}
+{"op": "search", "ok": true, "status": 200, "start_s": 33.20697, "ms": 530.799, "worker": 0, "query_index": 20, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 34.24379, "ms": 575.619, "worker": 1, "query_index": 21, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 35.32713, "ms": 151.242, "worker": 2, "query_index": 22, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 36.36916, "ms": 544.922, "worker": 3, "query_index": 23, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 37.41105, "ms": 588.753, "worker": 4, "query_index": 24, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 38.46768, "ms": 528.683, "worker": 5, "query_index": 25, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 39.53559, "ms": 577.14, "worker": 6, "query_index": 26, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 40.57557, "ms": 567.58, "worker": 7, "query_index": 27, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 41.61606, "ms": 578.924, "worker": 8, "query_index": 28, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 42.69442, "ms": 151.71, "worker": 9, "query_index": 29, "hit": true, "detail_skipped": false}
+{"op": "detail", "ok": true, "status": 200, "start_s": 43.73685, "ms": 79.918, "worker": 0, "query_index": 20}
+{"op": "detail", "ok": true, "status": 200, "start_s": 44.77668, "ms": 83.052, "worker": 1, "query_index": 21}
+{"op": "detail", "ok": true, "status": 200, "start_s": 45.85315, "ms": 87.061, "worker": 2, "query_index": 22}
+{"op": "detail", "ok": true, "status": 200, "start_s": 46.89826, "ms": 87.516, "worker": 3, "query_index": 23}
+{"op": "detail", "ok": true, "status": 200, "start_s": 47.93904, "ms": 105.175, "worker": 4, "query_index": 24}
+{"op": "detail", "ok": true, "status": 200, "start_s": 49.00036, "ms": 81.487, "worker": 5, "query_index": 25}
+{"op": "detail", "ok": true, "status": 200, "start_s": 50.07684, "ms": 109.682, "worker": 6, "query_index": 26}
+{"op": "detail", "ok": true, "status": 200, "start_s": 51.10247, "ms": 112.405, "worker": 7, "query_index": 27}
+{"op": "detail", "ok": true, "status": 200, "start_s": 52.15293, "ms": 84.738, "worker": 8, "query_index": 28}
+{"op": "detail", "ok": true, "status": 200, "start_s": 53.22743, "ms": 86.866, "worker": 9, "query_index": 29}
+{"op": "stats", "ok": true, "status": 200, "start_s": 54.27201, "ms": 94.67, "worker": 0, "query_index": 20}
+{"op": "stats", "ok": true, "status": 200, "start_s": 55.31712, "ms": 109.287, "worker": 1, "query_index": 21}
+{"op": "stats", "ok": true, "status": 200, "start_s": 56.38726, "ms": 109.037, "worker": 2, "query_index": 22}
+{"op": "stats", "ok": true, "status": 200, "start_s": 57.43628, "ms": 83.94, "worker": 3, "query_index": 23}
+{"op": "stats", "ok": true, "status": 200, "start_s": 58.47961, "ms": 101.779, "worker": 4, "query_index": 24}
+{"op": "stats", "ok": true, "status": 200, "start_s": 59.53521, "ms": 82.998, "worker": 5, "query_index": 25}
+{"op": "stats", "ok": true, "status": 200, "start_s": 60.60874, "ms": 76.237, "worker": 6, "query_index": 26}
+{"op": "stats", "ok": true, "status": 200, "start_s": 61.63013, "ms": 89.885, "worker": 7, "query_index": 27}
+{"op": "stats", "ok": true, "status": 200, "start_s": 62.68971, "ms": 100.021, "worker": 8, "query_index": 28}
+{"op": "stats", "ok": true, "status": 200, "start_s": 63.76066, "ms": 81.942, "worker": 9, "query_index": 29}
+{"op": "search", "ok": true, "status": 200, "start_s": 64.80412, "ms": 544.731, "worker": 0, "query_index": 30, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 65.85187, "ms": 584.623, "worker": 1, "query_index": 31, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 66.92506, "ms": 539.368, "worker": 2, "query_index": 32, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 67.9639, "ms": 585.392, "worker": 3, "query_index": 33, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 69.01847, "ms": 531.721, "worker": 4, "query_index": 34, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 70.07032, "ms": 599.176, "worker": 5, "query_index": 35, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 71.14194, "ms": 523.844, "worker": 6, "query_index": 36, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 72.16889, "ms": 583.766, "worker": 7, "query_index": 37, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 73.22205, "ms": 556.316, "worker": 8, "query_index": 38, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 74.28973, "ms": 604.135, "worker": 9, "query_index": 39, "hit": true, "detail_skipped": false}
+{"op": "detail", "ok": true, "status": 200, "start_s": 75.33161, "ms": 78.489, "worker": 0, "query_index": 30}
+{"op": "detail", "ok": true, "status": 200, "start_s": 76.38605, "ms": 81.573, "worker": 1, "query_index": 31}
+{"op": "detail", "ok": true, "status": 200, "start_s": 77.45729, "ms": 79.321, "worker": 2, "query_index": 32}
+{"op": "detail", "ok": true, "status": 200, "start_s": 78.49468, "ms": 93.398, "worker": 3, "query_index": 33}
+{"op": "detail", "ok": true, "status": 200, "start_s": 79.55222, "ms": 117.503, "worker": 4, "query_index": 34}
+{"op": "detail", "ok": true, "status": 200, "start_s": 80.61113, "ms": 109.284, "worker": 5, "query_index": 35}
+{"op": "detail", "ok": true, "status": 200, "start_s": 81.67037, "ms": 85.58, "worker": 6, "query_index": 36}
+{"op": "detail", "ok": true, "status": 200, "start_s": 82.69764, "ms": 92.74, "worker": 7, "query_index": 37}
+{"op": "detail", "ok": true, "status": 200, "start_s": 83.74869, "ms": 93.958, "worker": 8, "query_index": 38}
+{"op": "detail", "ok": true, "status": 200, "start_s": 84.82398, "ms": 109.206, "worker": 9, "query_index": 39}
+{"op": "stats", "ok": true, "status": 200, "start_s": 85.86215, "ms": 81.872, "worker": 0, "query_index": 30}
+{"op": "stats", "ok": true, "status": 200, "start_s": 86.91868, "ms": 98.602, "worker": 1, "query_index": 31}
+{"op": "stats", "ok": true, "status": 200, "start_s": 87.99053, "ms": 78.103, "worker": 2, "query_index": 32}
+{"op": "stats", "ok": true, "status": 200, "start_s": 89.03075, "ms": 81.124, "worker": 3, "query_index": 33}
+{"op": "stats", "ok": true, "status": 200, "start_s": 90.08628, "ms": 103.898, "worker": 4, "query_index": 34}
+{"op": "stats", "ok": true, "status": 200, "start_s": 91.14321, "ms": 76.395, "worker": 5, "query_index": 35}
+{"op": "stats", "ok": true, "status": 200, "start_s": 92.20267, "ms": 102.757, "worker": 6, "query_index": 36}
+{"op": "stats", "ok": true, "status": 200, "start_s": 93.23104, "ms": 106.759, "worker": 7, "query_index": 37}
+{"op": "stats", "ok": true, "status": 200, "start_s": 94.27688, "ms": 103.228, "worker": 8, "query_index": 38}
+{"op": "stats", "ok": true, "status": 200, "start_s": 95.35622, "ms": 81.897, "worker": 9, "query_index": 39}
+{"op": "search", "ok": true, "status": 200, "start_s": 96.39708, "ms": 571.702, "worker": 0, "query_index": 40, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 97.45225, "ms": 597.435, "worker": 1, "query_index": 41, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 98.52212, "ms": 157.627, "worker": 2, "query_index": 42, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 99.56571, "ms": 181.096, "worker": 3, "query_index": 43, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 100.62521, "ms": 576.946, "worker": 4, "query_index": 44, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 101.68435, "ms": 167.244, "worker": 5, "query_index": 45, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 102.73774, "ms": 604.486, "worker": 6, "query_index": 46, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 103.76434, "ms": 991.386, "worker": 7, "query_index": 47, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 104.8077, "ms": 589.48, "worker": 8, "query_index": 48, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 105.88465, "ms": 1077.375, "worker": 9, "query_index": 49, "hit": true, "detail_skipped": false}
+{"op": "detail", "ok": true, "status": 200, "start_s": 106.93297, "ms": 78.096, "worker": 0, "query_index": 40}
+{"op": "detail", "ok": true, "status": 200, "start_s": 107.98458, "ms": 90.884, "worker": 1, "query_index": 41}
+{"op": "detail", "ok": true, "status": 200, "start_s": 109.05978, "ms": 76.335, "worker": 2, "query_index": 42}
+{"op": "detail", "ok": true, "status": 200, "start_s": 110.10112, "ms": 92.706, "worker": 3, "query_index": 43}
+{"op": "detail", "ok": true, "status": 200, "start_s": 111.15963, "ms": 87.059, "worker": 4, "query_index": 44}
+{"op": "detail", "ok": true, "status": 200, "start_s": 112.22448, "ms": 83.932, "worker": 5, "query_index": 45}
+{"op": "detail", "ok": true, "status": 200, "start_s": 113.2694, "ms": 115.856, "worker": 6, "query_index": 46}
+{"op": "detail", "ok": true, "status": 200, "start_s": 114.29962, "ms": 113.666, "worker": 7, "query_index": 47}
+{"op": "detail", "ok": true, "status": 200, "start_s": 115.34328, "ms": 83.498, "worker": 8, "query_index": 48}
+{"op": "detail", "ok": true, "status": 200, "start_s": 116.42449, "ms": 87.234, "worker": 9, "query_index": 49}
+{"op": "stats", "ok": true, "status": 200, "start_s": 117.46528, "ms": 99.791, "worker": 0, "query_index": 40}
+{"op": "stats", "ok": true, "status": 200, "start_s": 118.52515, "ms": 86.341, "worker": 1, "query_index": 41}
+{"op": "stats", "ok": true, "status": 200, "start_s": 119.59756, "ms": 125.344, "worker": 2, "query_index": 42}
+{"op": "stats", "ok": true, "status": 200, "start_s": 120.63438, "ms": 116.373, "worker": 3, "query_index": 43}
+{"op": "stats", "ok": true, "status": 200, "start_s": 121.70035, "ms": 105.106, "worker": 4, "query_index": 44}
+{"op": "stats", "ok": true, "status": 200, "start_s": 122.76199, "ms": 104.747, "worker": 5, "query_index": 45}
+{"op": "stats", "ok": true, "status": 200, "start_s": 123.80411, "ms": 101.823, "worker": 6, "query_index": 46}
+{"op": "stats", "ok": true, "status": 200, "start_s": 124.83308, "ms": 82.23, "worker": 7, "query_index": 47}
+{"op": "stats", "ok": true, "status": 200, "start_s": 125.87761, "ms": 85.835, "worker": 8, "query_index": 48}
+{"op": "stats", "ok": true, "status": 200, "start_s": 126.96589, "ms": 99.686, "worker": 9, "query_index": 49}
+{"op": "search", "ok": true, "status": 200, "start_s": 127.99582, "ms": 623.935, "worker": 0, "query_index": 50, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 129.05575, "ms": 625.505, "worker": 1, "query_index": 51, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 130.12659, "ms": 189.122, "worker": 2, "query_index": 52, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 131.17286, "ms": 983.35, "worker": 3, "query_index": 53, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 132.23225, "ms": 1121.014, "worker": 4, "query_index": 54, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 133.29623, "ms": 189.526, "worker": 5, "query_index": 55, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 134.33296, "ms": 180.846, "worker": 6, "query_index": 56, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 135.36672, "ms": 952.611, "worker": 7, "query_index": 57, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 136.41095, "ms": 623.843, "worker": 8, "query_index": 58, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 137.50501, "ms": 1071.256, "worker": 9, "query_index": 59, "hit": true, "detail_skipped": false}
+{"op": "detail", "ok": true, "status": 200, "start_s": 138.53157, "ms": 84.188, "worker": 0, "query_index": 50}
+{"op": "detail", "ok": true, "status": 200, "start_s": 139.59228, "ms": 107.275, "worker": 1, "query_index": 51}
+{"op": "detail", "ok": true, "status": 200, "start_s": 140.66412, "ms": 98.37, "worker": 2, "query_index": 52}
+{"op": "detail", "ok": true, "status": 200, "start_s": 141.70304, "ms": 111.247, "worker": 3, "query_index": 53}
+{"op": "detail", "ok": true, "status": 200, "start_s": 142.76196, "ms": 91.693, "worker": 4, "query_index": 54}
+{"op": "detail", "ok": true, "status": 200, "start_s": 143.83269, "ms": 80.32, "worker": 5, "query_index": 55}
+{"op": "detail", "ok": true, "status": 200, "start_s": 144.87087, "ms": 92.039, "worker": 6, "query_index": 56}
+{"op": "detail", "ok": true, "status": 200, "start_s": 145.90442, "ms": 87.721, "worker": 7, "query_index": 57}
+{"op": "detail", "ok": true, "status": 200, "start_s": 146.94424, "ms": 78.812, "worker": 8, "query_index": 58}
+{"op": "detail", "ok": true, "status": 200, "start_s": 148.03497, "ms": 82.39, "worker": 9, "query_index": 59}
+{"op": "stats", "ok": true, "status": 200, "start_s": 149.06643, "ms": 106.197, "worker": 0, "query_index": 50}
+{"op": "stats", "ok": true, "status": 200, "start_s": 150.1314, "ms": 74.761, "worker": 1, "query_index": 51}
+{"op": "stats", "ok": true, "status": 200, "start_s": 151.19902, "ms": 76.525, "worker": 2, "query_index": 52}
+{"op": "stats", "ok": true, "status": 200, "start_s": 152.23047, "ms": 78.514, "worker": 3, "query_index": 53}
+{"op": "stats", "ok": true, "status": 200, "start_s": 153.30008, "ms": 100.552, "worker": 4, "query_index": 54}
+{"op": "stats", "ok": true, "status": 200, "start_s": 154.36043, "ms": 99.672, "worker": 5, "query_index": 55}
+{"op": "stats", "ok": true, "status": 200, "start_s": 155.40326, "ms": 78.821, "worker": 6, "query_index": 56}
+{"op": "stats", "ok": true, "status": 200, "start_s": 156.44384, "ms": 80.125, "worker": 7, "query_index": 57}
+{"op": "stats", "ok": true, "status": 200, "start_s": 157.47534, "ms": 78.247, "worker": 8, "query_index": 58}
+{"op": "stats", "ok": true, "status": 200, "start_s": 158.57143, "ms": 79.609, "worker": 9, "query_index": 59}
+{"op": "search", "ok": true, "status": 200, "start_s": 159.59997, "ms": 151.947, "worker": 0, "query_index": 60, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 160.67252, "ms": 1093.486, "worker": 1, "query_index": 61, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 161.7295, "ms": 610.574, "worker": 2, "query_index": 62, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 162.75845, "ms": 608.496, "worker": 3, "query_index": 63, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 163.84167, "ms": 1066.991, "worker": 4, "query_index": 64, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 164.88832, "ms": 1023.358, "worker": 5, "query_index": 65, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 165.93326, "ms": 593.081, "worker": 6, "query_index": 66, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 166.97784, "ms": 598.921, "worker": 7, "query_index": 67, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 168.00851, "ms": 1036.686, "worker": 8, "query_index": 68, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 169.09804, "ms": 1007.232, "worker": 9, "query_index": 69, "hit": true, "detail_skipped": false}
+{"op": "detail", "ok": true, "status": 200, "start_s": 170.13388, "ms": 91.014, "worker": 0, "query_index": 60}
+{"op": "detail", "ok": true, "status": 200, "start_s": 171.20628, "ms": 113.58, "worker": 1, "query_index": 61}
+{"op": "detail", "ok": true, "status": 200, "start_s": 172.26271, "ms": 92.433, "worker": 2, "query_index": 62}
+{"op": "detail", "ok": true, "status": 200, "start_s": 173.29126, "ms": 88.886, "worker": 3, "query_index": 63}
+{"op": "detail", "ok": true, "status": 200, "start_s": 174.37374, "ms": 81.884, "worker": 4, "query_index": 64}
+{"op": "detail", "ok": true, "status": 200, "start_s": 175.41848, "ms": 99.895, "worker": 5, "query_index": 65}
+{"op": "detail", "ok": true, "status": 200, "start_s": 176.46926, "ms": 110.351, "worker": 6, "query_index": 66}
+{"op": "detail", "ok": true, "status": 200, "start_s": 177.51772, "ms": 84.425, "worker": 7, "query_index": 67}
+{"op": "detail", "ok": true, "status": 200, "start_s": 178.53497, "ms": 85.998, "worker": 8, "query_index": 68}
+{"op": "detail", "ok": true, "status": 200, "start_s": 179.62789, "ms": 114.649, "worker": 9, "query_index": 69}
+{"op": "stats", "ok": true, "status": 200, "start_s": 180.66654, "ms": 84.405, "worker": 0, "query_index": 60}
+{"op": "stats", "ok": true, "status": 200, "start_s": 181.73602, "ms": 104.661, "worker": 1, "query_index": 61}
+{"op": "stats", "ok": true, "status": 200, "start_s": 182.79728, "ms": 106.503, "worker": 2, "query_index": 62}
+{"op": "stats", "ok": true, "status": 200, "start_s": 183.83217, "ms": 86.223, "worker": 3, "query_index": 63}
+{"op": "stats", "ok": true, "status": 200, "start_s": 184.91497, "ms": 105.503, "worker": 4, "query_index": 64}
+{"op": "stats", "ok": true, "status": 200, "start_s": 185.946, "ms": 80.944, "worker": 5, "query_index": 65}
+{"op": "stats", "ok": true, "status": 200, "start_s": 187.00827, "ms": 102.627, "worker": 6, "query_index": 66}
+{"op": "stats", "ok": true, "status": 200, "start_s": 188.05342, "ms": 101.521, "worker": 7, "query_index": 67}
+{"op": "stats", "ok": true, "status": 200, "start_s": 189.07256, "ms": 82.021, "worker": 8, "query_index": 68}
+{"op": "stats", "ok": true, "status": 200, "start_s": 190.15987, "ms": 101.488, "worker": 9, "query_index": 69}
+{"op": "search", "ok": true, "status": 200, "start_s": 191.19331, "ms": 552.085, "worker": 0, "query_index": 70, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 192.26768, "ms": 546.198, "worker": 1, "query_index": 71, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 193.32494, "ms": 561.416, "worker": 2, "query_index": 72, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 194.36816, "ms": 520.879, "worker": 3, "query_index": 73, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 195.44419, "ms": 562.175, "worker": 4, "query_index": 74, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 196.48533, "ms": 544.364, "worker": 5, "query_index": 75, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 197.54379, "ms": 602.558, "worker": 6, "query_index": 76, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 198.59174, "ms": 546.369, "worker": 7, "query_index": 77, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 199.61037, "ms": 538.658, "worker": 8, "query_index": 78, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 200.7002, "ms": 547.643, "worker": 9, "query_index": 79, "hit": true, "detail_skipped": false}
+{"op": "detail", "ok": true, "status": 200, "start_s": 201.73119, "ms": 109.398, "worker": 0, "query_index": 70}
+{"op": "detail", "ok": true, "status": 200, "start_s": 202.79599, "ms": 103.258, "worker": 1, "query_index": 71}
+{"op": "detail", "ok": true, "status": 200, "start_s": 203.85504, "ms": 76.174, "worker": 2, "query_index": 72}
+{"op": "detail", "ok": true, "status": 200, "start_s": 204.9006, "ms": 89.756, "worker": 3, "query_index": 73}
+{"op": "detail", "ok": true, "status": 200, "start_s": 205.97829, "ms": 106.806, "worker": 4, "query_index": 74}
+{"op": "detail", "ok": true, "status": 200, "start_s": 207.01594, "ms": 84.667, "worker": 5, "query_index": 75}
+{"op": "detail", "ok": true, "status": 200, "start_s": 208.07111, "ms": 260.81, "worker": 6, "query_index": 76}
+{"op": "detail", "ok": true, "status": 200, "start_s": 209.12473, "ms": 148.865, "worker": 7, "query_index": 77}
+{"op": "detail", "ok": true, "status": 200, "start_s": 210.15119, "ms": 150.949, "worker": 8, "query_index": 78}
+{"op": "detail", "ok": true, "status": 200, "start_s": 211.24049, "ms": 80.058, "worker": 9, "query_index": 79}
+{"op": "stats", "ok": true, "status": 200, "start_s": 212.2657, "ms": 78.164, "worker": 0, "query_index": 70}
+{"op": "stats", "ok": true, "status": 200, "start_s": 213.3323, "ms": 82.124, "worker": 1, "query_index": 71}
+{"op": "stats", "ok": true, "status": 200, "start_s": 214.38359, "ms": 79.232, "worker": 2, "query_index": 72}
+{"op": "stats", "ok": true, "status": 200, "start_s": 215.43632, "ms": 85.767, "worker": 3, "query_index": 73}
+{"op": "stats", "ok": true, "status": 200, "start_s": 216.5067, "ms": 83.994, "worker": 4, "query_index": 74}
+{"op": "stats", "ok": true, "status": 200, "start_s": 217.55392, "ms": 76.271, "worker": 5, "query_index": 75}
+{"op": "stats", "ok": true, "status": 200, "start_s": 218.61124, "ms": 80.714, "worker": 6, "query_index": 76}
+{"op": "stats", "ok": true, "status": 200, "start_s": 219.65902, "ms": 84.465, "worker": 7, "query_index": 77}
+{"op": "stats", "ok": true, "status": 200, "start_s": 220.68439, "ms": 83.913, "worker": 8, "query_index": 78}
+{"op": "stats", "ok": true, "status": 200, "start_s": 221.78235, "ms": 83.806, "worker": 9, "query_index": 79}
+{"op": "search", "ok": true, "status": 200, "start_s": 222.79623, "ms": 592.33, "worker": 0, "query_index": 80, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 223.86618, "ms": 1138.682, "worker": 1, "query_index": 81, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 224.92451, "ms": 151.714, "worker": 2, "query_index": 82, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 225.96477, "ms": 177.651, "worker": 3, "query_index": 83, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 227.03533, "ms": 506.549, "worker": 4, "query_index": 84, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 228.09098, "ms": 1065.626, "worker": 5, "query_index": 85, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 229.14249, "ms": 591.233, "worker": 6, "query_index": 86, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 230.19327, "ms": 514.719, "worker": 7, "query_index": 87, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 231.21448, "ms": 563.99, "worker": 8, "query_index": 88, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 232.31996, "ms": 1068.838, "worker": 9, "query_index": 89, "hit": true, "detail_skipped": false}
+{"op": "detail", "ok": true, "status": 200, "start_s": 233.32966, "ms": 85.125, "worker": 0, "query_index": 80}
+{"op": "detail", "ok": true, "status": 200, "start_s": 234.39436, "ms": 84.951, "worker": 1, "query_index": 81}
+{"op": "detail", "ok": true, "status": 200, "start_s": 235.4662, "ms": 87.482, "worker": 2, "query_index": 82}
+{"op": "detail", "ok": true, "status": 200, "start_s": 236.49191, "ms": 80.037, "worker": 3, "query_index": 83}
+{"op": "detail", "ok": true, "status": 200, "start_s": 237.56328, "ms": 79.566, "worker": 4, "query_index": 84}
+{"op": "detail", "ok": true, "status": 200, "start_s": 238.62525, "ms": 106.298, "worker": 5, "query_index": 85}
+{"op": "detail", "ok": true, "status": 200, "start_s": 239.67653, "ms": 101.212, "worker": 6, "query_index": 86}
+{"op": "detail", "ok": true, "status": 200, "start_s": 240.72648, "ms": 83.166, "worker": 7, "query_index": 87}
+{"op": "detail", "ok": true, "status": 200, "start_s": 241.75397, "ms": 78.996, "worker": 8, "query_index": 88}
+{"op": "detail", "ok": true, "status": 200, "start_s": 242.85262, "ms": 78.071, "worker": 9, "query_index": 89}
+{"op": "stats", "ok": true, "status": 200, "start_s": 243.86019, "ms": 78.373, "worker": 0, "query_index": 80}
+{"op": "stats", "ok": true, "status": 200, "start_s": 244.92949, "ms": 82.295, "worker": 1, "query_index": 81}
+{"op": "stats", "ok": true, "status": 200, "start_s": 245.99767, "ms": 78.369, "worker": 2, "query_index": 82}
+{"op": "stats", "ok": true, "status": 200, "start_s": 247.02564, "ms": 79.277, "worker": 3, "query_index": 83}
+{"op": "stats", "ok": true, "status": 200, "start_s": 248.09686, "ms": 81.416, "worker": 4, "query_index": 84}
+{"op": "stats", "ok": true, "status": 200, "start_s": 249.16346, "ms": 79.286, "worker": 5, "query_index": 85}
+{"op": "stats", "ok": true, "status": 200, "start_s": 250.21272, "ms": 105.796, "worker": 6, "query_index": 86}
+{"op": "stats", "ok": true, "status": 200, "start_s": 251.25553, "ms": 92.172, "worker": 7, "query_index": 87}
+{"op": "stats", "ok": true, "status": 200, "start_s": 252.2878, "ms": 85.295, "worker": 8, "query_index": 88}
+{"op": "stats", "ok": true, "status": 200, "start_s": 253.38524, "ms": 83.479, "worker": 9, "query_index": 89}
+{"op": "search", "ok": true, "status": 200, "start_s": 254.38763, "ms": 497.973, "worker": 0, "query_index": 90, "hit": false, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 255.46624, "ms": 539.702, "worker": 1, "query_index": 91, "hit": false, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 256.53387, "ms": 521.14, "worker": 2, "query_index": 92, "hit": false, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 257.55405, "ms": 528.353, "worker": 3, "query_index": 93, "hit": false, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 258.6361, "ms": 535.629, "worker": 4, "query_index": 94, "hit": false, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 259.70216, "ms": 529.92, "worker": 5, "query_index": 95, "hit": false, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 260.74225, "ms": 497.346, "worker": 6, "query_index": 96, "hit": false, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 261.78305, "ms": 630.331, "worker": 7, "query_index": 97, "hit": false, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 262.8181, "ms": 502.326, "worker": 8, "query_index": 98, "hit": false, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 263.91464, "ms": 143.688, "worker": 9, "query_index": 99, "hit": false, "detail_skipped": false}
+{"op": "detail", "ok": true, "status": 200, "start_s": 264.91954, "ms": 84.633, "worker": 0, "query_index": 90}
+{"op": "detail", "ok": true, "status": 200, "start_s": 265.99601, "ms": 78.185, "worker": 1, "query_index": 91}
+{"op": "detail", "ok": true, "status": 200, "start_s": 267.06584, "ms": 80.419, "worker": 2, "query_index": 92}
+{"op": "detail", "ok": true, "status": 200, "start_s": 268.09013, "ms": 78.736, "worker": 3, "query_index": 93}
+{"op": "detail", "ok": true, "status": 200, "start_s": 269.17737, "ms": 106.887, "worker": 4, "query_index": 94}
+{"op": "detail", "ok": true, "status": 200, "start_s": 270.23352, "ms": 86.096, "worker": 5, "query_index": 95}
+{"op": "detail", "ok": true, "status": 200, "start_s": 271.26973, "ms": 105.173, "worker": 6, "query_index": 96}
+{"op": "detail", "ok": true, "status": 200, "start_s": 272.31274, "ms": 78.405, "worker": 7, "query_index": 97}
+{"op": "detail", "ok": true, "status": 200, "start_s": 273.35685, "ms": 81.534, "worker": 8, "query_index": 98}
+{"op": "detail", "ok": true, "status": 200, "start_s": 274.44333, "ms": 100.85, "worker": 9, "query_index": 99}
+{"op": "stats", "ok": true, "status": 200, "start_s": 275.45282, "ms": 78.174, "worker": 0, "query_index": 90}
+{"op": "stats", "ok": true, "status": 200, "start_s": 276.52498, "ms": 80.124, "worker": 1, "query_index": 91}
+{"op": "stats", "ok": true, "status": 200, "start_s": 277.59993, "ms": 78.578, "worker": 2, "query_index": 92}
+{"op": "stats", "ok": true, "status": 200, "start_s": 278.62442, "ms": 105.626, "worker": 3, "query_index": 93}
+{"op": "stats", "ok": true, "status": 200, "start_s": 279.70775, "ms": 74.139, "worker": 4, "query_index": 94}
+{"op": "stats", "ok": true, "status": 200, "start_s": 280.76536, "ms": 81.799, "worker": 5, "query_index": 95}
+{"op": "stats", "ok": true, "status": 200, "start_s": 281.81071, "ms": 108.922, "worker": 6, "query_index": 96}
+{"op": "stats", "ok": true, "status": 200, "start_s": 282.85111, "ms": 88.421, "worker": 7, "query_index": 97}
+{"op": "stats", "ok": true, "status": 200, "start_s": 283.88471, "ms": 92.114, "worker": 8, "query_index": 98}
+{"op": "stats", "ok": true, "status": 200, "start_s": 284.98462, "ms": 75.07, "worker": 9, "query_index": 99}
+{"op": "search", "ok": true, "status": 200, "start_s": 285.99336, "ms": 127.583, "worker": 0, "query_index": 0, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 287.05452, "ms": 135.471, "worker": 1, "query_index": 1, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 288.12897, "ms": 128.268, "worker": 2, "query_index": 2, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 289.15823, "ms": 150.775, "worker": 3, "query_index": 3, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 290.24875, "ms": 117.065, "worker": 4, "query_index": 4, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 291.30654, "ms": 158.944, "worker": 5, "query_index": 5, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 292.34916, "ms": 119.425, "worker": 6, "query_index": 6, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 293.39112, "ms": 154.301, "worker": 7, "query_index": 7, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 294.412, "ms": 145.644, "worker": 8, "query_index": 8, "hit": true, "detail_skipped": false}
+{"op": "search", "ok": true, "status": 200, "start_s": 295.52057, "ms": 134.405, "worker": 9, "query_index": 9, "hit": true, "detail_skipped": false}
+{"op": "detail", "ok": true, "status": 200, "start_s": 296.53254, "ms": 103.175, "worker": 0, "query_index": 0}
+{"op": "detail", "ok": true, "status": 200, "start_s": 297.59069, "ms": 81.637, "worker": 1, "query_index": 1}
+{"op": "detail", "ok": true, "status": 200, "start_s": 298.66562, "ms": 109.37, "worker": 2, "query_index": 2}
+{"op": "detail", "ok": true, "status": 200, "start_s": 299.69879, "ms": 89.335, "worker": 3, "query_index": 3}

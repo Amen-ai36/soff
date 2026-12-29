@@ -1,0 +1,31 @@
+{
+  "repo": "508619f6eff6d38295eebd186098d1346f8057aa",
+  "frontend_patch_sha256": "f01135778bf1efc96cadcd485b3151d00a978d3831d8351dcb89519a3d749105",
+  "course_build": {
+    "b-course/index.html": "4125a238cfc1a3cd9c46085120152a1ca7945fb04d1d7008ed2dc191a26bb75f",
+    "b-course/assets/AdminReviewView-CmmqVJpR.js": "b38017cee2da192df1310281d0d495bd1adbeeb4ae555c8bca5c5bca7328777e",
+    "b-course/assets/AdminTasksView-7-lnM515.js": "6c3356cd66f197c26634b4c69d6cec56d620ed781bcba5c61c7a079aa606c0d5",
+    "b-course/assets/ClaimApplyView-DtSx5DVy.js": "5671f5fdc368e02e334d2e44db88b26bc52e132ce8eaa9d25571dc1a53a6010d",
+    "b-course/assets/claimForm-CMqSLVuu.js": "80708abfc67ee29f62ececa2a3cce02c45b80651c41fed2c70f9dd2f3ec87d8f",
+    "b-course/assets/CollabExploreView-CcR6YTnr.js": "19e8523fddc9cce1317ece8b1d18ef52b89a9c0d1c970762eb1c83a3b53afe07",
+    "b-course/assets/display-WCNfkXe_.js": "e530b555b021a8ecc593f3a9fa8b460bee0bf0829fce4909b576dacb3ef24447",
+    "b-course/assets/HomeView-B9rMjsIy.js": "3b32b19fdc682a62bbe3c0275bca7f0e8774607e209df0295d1c50f30f4866fb",
+    "b-course/assets/index-BeF1Rwcs.js": "9156991644e722a3c8118537d5257096a5cd5677c7ded3faace147247fe6123b",
+    "b-course/assets/index-DVQK_3n_.css": "2eba186dfa052f3c6894409f390a64cc89316151c2e030d3c76b9ac38a3b9919",
+    "b-course/assets/LoginView-CgjI6fYq.js": "211adaba8bf45c63fca26a0843bbc58f7389152eefd26d1b173e2c1acce76e09",
+    "b-course/assets/MyClaimsView-dFVHr0Hi.js": "0934299b3e21d3922850b27289adc0dfe09502a237268cf51fdedeec5e133e2f",
+    "b-course/assets/NotFoundView-hieGE9kA.js": "06b6555a4492c25c76d1c45bc01742aecfbbe462607a04be783ee80c8a5056f9",
+    "b-course/assets/PaginationBar-4uCUFZ3k.js": "07311a594dcfe00f59a2d9a120bd8adc465765a0fba7b5026c95473505ddde26",
+    "b-course/assets/portalEntry-D_s1Z4MX.js": "b0e30ede7a1aa6716de2eca9ca5dad990a08d6fb46ba75f24537d5b7744ac22b",
+    "b-course/assets/PortalMaintainView-gDHGS1tl.js": "9945d8d5feadf7bda28253daa10f91c25971130b74bea701e2a662a861692a19",
+    "b-course/assets/ScholarPortalView-CxNUzLWA.js": "66ef31ba15a7337c871071eb289349789fdce45b55776239e22107cda26ae085",
+    "b-course/assets/ScholarSearchView-CdASQrkY.js": "94c71b62c9863d66ab8ede63af0d8e02f6766c13c29c7d76220a771550b19800",
+    "b-course/assets/StatsView-EdM4vozc.js": "d675017fc7acd3c1ebd7edd6feb182d4f79dc0100757b01f0c076029dba02082",
+    "b-course/assets/useAsync-BsXdqm0J.js": "acb6019f23e5bff8905c6c4a40ebbcd475d14741769d1a52d4d0e9c690290f2e",
+    "b-course/assets/useSubmit-76OwApua.js": "2ffbd997f337d6bb44502214fdb2086ed29b88c0fed1ef5ce77217d3ecd576b8",
+    "b-course/assets/vue-router-D3vajNqf.js": "77b524bc7c3aa6e6cf405c57d91e0b0b588415c0ca3e8db9ef52e64a76daff9b",
+    "b-course/assets/WorkCard-tKwZSHMz.js": "6eee1aca08e5f097c0932ea7a57a6434cbb9aea0316eb6a0f64bc1828076f142",
+    "b-course/assets/WorkDetailView-DiigsF-x.js": "7374f8b3b49fb70235bae4e371b7b0b364747464bc2bf5bfc61843b9884e539c",
+    "b-course/assets/WorkSearchView-DjnmHbe8.js": "93520ee53207708b76eba82318f8ceea1e064ec55bfaf3955de2b2e31105bfd8"
+  }
+}

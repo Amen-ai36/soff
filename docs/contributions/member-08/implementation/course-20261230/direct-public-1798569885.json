@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "transport": "direct Edge HTTPS, native challenge, no request substitution",
+  "width": 390,
+  "home": true,
+  "search": true,
+  "first_id_matches": true,
+  "version": "dv_2271609fb58a436fa53526c11269db26",
+  "protocol": "TLS 1.3",
+  "requests": 15,
+  "failed": 0,
+  "assets": 9,
+  "api": 4,
+  "external": 0
+}

@@ -40,8 +40,13 @@ watch(
     draft.to = to.value
     draft.field = fieldIds.value[0] ?? ''
     draft.inst = institutionIds.value[0] ?? ''
-    load()
   },
+  { immediate: true },
+)
+// 仅改变路径端点时，使用当前页已加载的图。筛选条件变化仍会取消旧请求并重新取数。
+watch(
+  () => route.name === 'collab' ? JSON.stringify([fieldIds.value, institutionIds.value]) : null,
+  key => { if (key !== null) load() },
   { immediate: true },
 )
 void runFacets((signal) => api.getFacets({ signal }))

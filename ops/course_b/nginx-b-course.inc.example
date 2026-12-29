@@ -1,0 +1,47 @@
+# SPEC-M8-COURSE. Include inside the approved TLS site only.
+# Substitute all four placeholders. The private include sets X-Soff-Check.
+location = /b-course { return 302 /b-course/; }
+location = /b-course/api { return 404; }
+location ^~ /b-course/ {
+    satisfy all;
+    auth_basic "B course group";
+    auth_basic_user_file <ABSOLUTE_COURSE_HTPASSWD>;
+    limit_except GET { deny all; }
+    if ($request_method != GET) { return 403; }
+    root <RESTRICTED_STATIC_PARENT>;
+    access_log off;
+    autoindex off;
+    disable_symlinks on;
+    add_header Cache-Control "private, no-store" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'" always;
+
+    location ^~ /b-course/assets/ { try_files $uri =404; }
+    location ^~ /b-course/api/ {
+        if ($request_method != GET) { return 403; }
+        if ($uri !~ "^/b-course/api/v1/(b/(catalog-status|facets|session|stats/(types|institutions|fields|collaborations|hotspots))|(b/)?works(/[A-Za-z0-9_-]{1,96})?|(b/)?scholars(/[A-Za-z0-9_-]{1,96}/portal)?|statistics/distributions)$") { return 403; }
+        proxy_pass_request_headers off;
+        proxy_pass_request_body off;
+        proxy_set_header Host $host;
+        proxy_set_header Accept application/json;
+        proxy_set_header Content-Length "";
+        proxy_set_header Authorization "";
+        proxy_set_header Cookie "";
+        proxy_set_header Forwarded "";
+        proxy_set_header X-Forwarded-For "";
+        proxy_set_header X-Real-IP "";
+        include <ABSOLUTE_PROXY_HEADER_INCLUDE>;
+        proxy_hide_header Set-Cookie;
+        proxy_hide_header WWW-Authenticate;
+        proxy_hide_header Location;
+        proxy_ignore_headers X-Accel-Redirect;
+        proxy_intercept_errors off;
+        proxy_cache off;
+        proxy_next_upstream off;
+        proxy_connect_timeout 3s;
+        proxy_read_timeout 45s;
+        proxy_pass http://127.0.0.1:<LOOPBACK_PORT>/api/;
+    }
+    try_files /b-course/index.html =404;
+}

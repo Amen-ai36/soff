@@ -1,0 +1,60 @@
+{
+  "passed": true,
+  "scope": "course-internal-only",
+  "public_https_verified": true,
+  "transport": "public HTTPS, course-restricted, direct system-trust TLS with IP verification",
+  "freeze_sha256": "fc10cb697a791d942b6cadade56d92c8e7dbcf5caa97d2718a4295cdca5433ec",
+  "receipt_sha256": "755e87fa1a76a46d72079ff9656e2163c584c52f286d887dac5c8db83392b6e5",
+  "workers": 10,
+  "worker_max_rps": 0.095,
+  "warmup_seconds_planned": 30,
+  "measure_seconds_planned": 300,
+  "p95_limits_ms": {
+    "search": 2000,
+    "detail": 2000,
+    "stats": 3000
+  },
+  "percentiles": "nearest rank, successful requests only",
+  "precheck": true,
+  "postcheck": true,
+  "started_utc": "2026-12-29T18:37:44.900959+00:00",
+  "requests": 285,
+  "seconds": 300,
+  "rps": 0.95,
+  "failures": 0,
+  "statuses": {
+    "200": 285
+  },
+  "coverage_percent": 100,
+  "completed_queries": 100,
+  "search": {
+    "success": 100,
+    "p50_ms": 545.314,
+    "p95_ms": 1068.838,
+    "p99_ms": 1121.014
+  },
+  "detail": {
+    "success": 94,
+    "p50_ms": 87.234,
+    "p95_ms": 117.503,
+    "p99_ms": 260.81
+  },
+  "stats": {
+    "success": 91,
+    "p50_ms": 83.94,
+    "p95_ms": 108.922,
+    "p99_ms": 125.344
+  },
+  "overall": {
+    "success": 285,
+    "p50_ms": 102.757,
+    "p95_ms": 630.331,
+    "p99_ms": 1093.486
+  },
+  "within_limits": true,
+  "warmup_requests": 29,
+  "workers_completed": 10,
+  "finished_utc": "2026-12-29T18:43:22.916759+00:00",
+  "anonymous_401_verified": true,
+  "mode": "paced_public_https"
+}

@@ -1,0 +1,25 @@
+{
+  "mode": "one_wave_type_statistics",
+  "scope": "course-internal-only",
+  "transport": "public HTTPS, course-restricted, direct system-trust TLS with IP verification",
+  "receipt_sha256": "755e87fa1a76a46d72079ff9656e2163c584c52f286d887dac5c8db83392b6e5",
+  "freeze_sha256": "fc10cb697a791d942b6cadade56d92c8e7dbcf5caa97d2718a4295cdca5433ec",
+  "workers": 30,
+  "anonymous_check": "prior verified run",
+  "started_utc": "2026-12-29T18:44:30.941499+00:00",
+  "finished_utc": "2026-12-29T18:44:31.315855+00:00",
+  "seconds": 0.373,
+  "samples": 30,
+  "stats": {
+    "success": 30,
+    "p50_ms": 245.748,
+    "p95_ms": 360.154,
+    "p99_ms": 369.247
+  },
+  "statuses": {
+    "200": 30
+  },
+  "public_https_verified": true,
+  "p95_limit_ms": 3000,
+  "passed": true
+}

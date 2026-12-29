@@ -1,0 +1,82 @@
+{
+  "scope": "local shared TLS fixture, isolated sample only",
+  "started": "2026-12-30T02:18:45+08:00",
+  "cloud": false,
+  "public_https": false,
+  "production_frontend": true,
+  "mode": "read-only",
+  "real": 1000,
+  "simulated": 0,
+  "anonymous_denied": 4,
+  "write_and_private_denied": 6,
+  "same_version_apis": 5,
+  "assets": 25,
+  "ui": {
+    "runtime": "Node + jsdom",
+    "node": "v24.24.0",
+    "mode": "production/http",
+    "served_assets_unmodified": true,
+    "real": 1000,
+    "simulated": 0,
+    "requests": [
+      {
+        "path": "/b-course/api/v1/b/session",
+        "status": 401
+      },
+      {
+        "path": "/b-course/api/v1/b/catalog-status",
+        "status": 200
+      },
+      {
+        "path": "/b-course/api/v1/b/facets",
+        "status": 200
+      },
+      {
+        "path": "/b-course/api/v1/b/works",
+        "status": 200,
+        "page_size": "1",
+        "page": "1",
+        "has_context": false
+      },
+      {
+        "path": "/b-course/api/v1/b/works",
+        "status": 200,
+        "page_size": "1",
+        "page": "2",
+        "has_context": true
+      },
+      {
+        "path": "/b-course/api/v1/b/stats/types",
+        "status": 200
+      },
+      {
+        "path": "/b-course/api/v1/b/stats/institutions",
+        "status": 200
+      },
+      {
+        "path": "/b-course/api/v1/b/stats/hotspots",
+        "status": 200
+      },
+      {
+        "path": "/b-course/api/v1/b/stats/fields",
+        "status": 200
+      },
+      {
+        "path": "/b-course/api/v1/b/stats/collaborations",
+        "status": 200
+      }
+    ],
+    "first_and_second_titles_match": true,
+    "distinct_second_page": true,
+    "context_reused": true,
+    "stats_panels_same_version": 5,
+    "version_sha256_16": "1a9fb9e6c289ad4d"
+  },
+  "reloads": 2,
+  "syntax_checks": 4,
+  "default_fixture_unchanged": true,
+  "rollback_ok": true,
+  "ended": "2026-12-30T02:18:57+08:00",
+  "cleanup": true,
+  "passed": true
+}

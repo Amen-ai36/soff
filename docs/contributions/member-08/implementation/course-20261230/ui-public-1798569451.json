@@ -1,0 +1,86 @@
+{
+  "passed": true,
+  "browser": "Edge",
+  "requests": 29,
+  "blocked": 0,
+  "api": {
+    "session": 1,
+    "catalog": 1,
+    "works": 3,
+    "facets": 2,
+    "detail": 1,
+    "portal": 1,
+    "collaborations": 2,
+    "types": 1,
+    "institutions": 1,
+    "fields": 1,
+    "hotspots": 1
+  },
+  "version_checked": [
+    "works",
+    "portal",
+    "facets",
+    "collaborations",
+    "types",
+    "hotspots",
+    "institutions",
+    "fields"
+  ],
+  "checks": [
+    "read_only_live",
+    "keyword_search",
+    "pagination",
+    "work_detail",
+    "scholar_portal",
+    "collaboration_path",
+    "stats_types",
+    "stats_hotspots",
+    "stats_institutions",
+    "stats_fields",
+    "stats_collaborations"
+  ],
+  "errors": [],
+  "times_ms": {
+    "session": [
+      46
+    ],
+    "catalog": [
+      83
+    ],
+    "works": [
+      118,
+      133,
+      125
+    ],
+    "detail": [
+      79
+    ],
+    "portal": [
+      89
+    ],
+    "facets": [
+      3491,
+      3986
+    ],
+    "collaborations": [
+      17461,
+      21015
+    ],
+    "types": [
+      104
+    ],
+    "hotspots": [
+      7215
+    ],
+    "institutions": [
+      8017
+    ],
+    "fields": [
+      8124
+    ]
+  },
+  "real": 1000069,
+  "simulated": 0,
+  "version": "dv_2271609fb58a436fa53526c11269db26",
+  "elapsed_ms": 40928
+}
