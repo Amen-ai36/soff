@@ -1,0 +1,170 @@
+{
+  "converted_files": [
+    {
+      "path": "nsf.jsonl",
+      "sha256": "3d86730b462d02a46b78e982f6be19601c53b0e5dafe4bc9d744373b039f5a9e"
+    },
+    {
+      "path": "nobel.jsonl",
+      "sha256": "ab14b44388375a3bb2086c96a3601b256e9b276711bffcb82f86511e2d67b807"
+    },
+    {
+      "path": "epo.jsonl",
+      "sha256": "73e5508bf3a0a7d56e45cc6a95d7bda7b6a0657bf00a9bcdfd17719f9acea6ba"
+    },
+    {
+      "path": "dblp.jsonl",
+      "sha256": "e20a59ef3a8e85b5dfac3346682264956cd81ee5f618365393bd11163f724c22"
+    }
+  ],
+  "converted_from_manifest_sha256": "a77a811388a3db272d31b287abce06470247069e29785edc5abd0e3bed5bee28",
+  "dataset_version": "soff-scale-1m-v1",
+  "input_rule": "m2-joint-1",
+  "real": 1000069,
+  "scope": "soff-scale-1m-v1",
+  "simulated": 0,
+  "sources": [
+    {
+      "acquired_at": "2026-12-07T08:25:44.136185+00:00",
+      "approved": true,
+      "format": "jsonl",
+      "id": "nsf",
+      "is_simulated": false,
+      "license_ref": "NSF-Award-Search-Public-Domain",
+      "license_url": "https://www.nsf.gov/funding/award-search#additional-information",
+      "original_sha256": "6ba38b3a539c8c46406361d86aa5e12cbf92d28a10bd297b06cf6519f7598470",
+      "path": "nsf.jsonl",
+      "policy": {
+        "access": true,
+        "collect": true,
+        "display_fields": [
+          "title",
+          "publication_date",
+          "funder",
+          "funder_award_id",
+          "year"
+        ],
+        "store": true,
+        "store_fields": [
+          "title",
+          "publication_date",
+          "funder",
+          "funder_award_id",
+          "year"
+        ]
+      },
+      "records": 25,
+      "sha256": "3d86730b462d02a46b78e982f6be19601c53b0e5dafe4bc9d744373b039f5a9e",
+      "type": "project",
+      "url": "https://api.nsf.gov/services/v1/awards.json"
+    },
+    {
+      "acquired_at": "2026-12-07T08:25:47.422530+00:00",
+      "approved": true,
+      "format": "jsonl",
+      "id": "nobel",
+      "is_simulated": false,
+      "license_ref": "Nobel-Prize-API-CC0-1.0",
+      "license_url": "https://www.nobelprize.org/about/terms-of-use-for-api-nobelprize-org-and-data-nobelprize-org/",
+      "original_sha256": "a5d16d0f6263e7ca19db7e94860992ce6385c70a19e69874cbd3cc2d846831a1",
+      "path": "nobel.jsonl",
+      "policy": {
+        "access": true,
+        "collect": true,
+        "display_fields": [
+          "award_no",
+          "category",
+          "notice_id",
+          "publication_date",
+          "title",
+          "year",
+          "award_year"
+        ],
+        "store": true,
+        "store_fields": [
+          "award_no",
+          "category",
+          "notice_id",
+          "publication_date",
+          "title",
+          "year",
+          "award_year"
+        ]
+      },
+      "records": 36,
+      "sha256": "ab14b44388375a3bb2086c96a3601b256e9b276711bffcb82f86511e2d67b807",
+      "type": "award",
+      "url": "https://api.nobelprize.org/2.1/nobelPrizes"
+    },
+    {
+      "acquired_at": "2026-12-07T08:26:02.623632+00:00",
+      "approved": true,
+      "format": "jsonl",
+      "id": "epo",
+      "is_simulated": false,
+      "license_ref": "EPO-EPS-Official-Publication-Course",
+      "license_url": "https://www.epo.org/en/terms-of-use/terms-and-conditions-use-website-european-patent-office",
+      "original_sha256": "1d5a680dd5ed09b5409081a4a0ac2c72f63211f04c2ad653166234b79b9238f7",
+      "path": "epo.jsonl",
+      "policy": {
+        "access": true,
+        "collect": true,
+        "display_fields": [
+          "publication_date",
+          "title",
+          "year",
+          "patent"
+        ],
+        "store": true,
+        "store_fields": [
+          "publication_date",
+          "title",
+          "year",
+          "patent"
+        ]
+      },
+      "records": 8,
+      "sha256": "73e5508bf3a0a7d56e45cc6a95d7bda7b6a0657bf00a9bcdfd17719f9acea6ba",
+      "type": "patent",
+      "url": "https://data.epo.org/publication-server/rest/v1.2/patents"
+    },
+    {
+      "acquired_at": "2026-12-25T07:12:02.400956+00:00",
+      "approved": true,
+      "format": "jsonl",
+      "id": "dblp",
+      "input_prefix_bytes": 139984915,
+      "input_prefix_sha256": "8eb60dc02b60a3150627234664fc5bf57a9b15b89d5c5aef6ccbabaa90ef9adc",
+      "is_simulated": false,
+      "license_ref": "DBLP-CC0-1.0",
+      "license_url": "https://dblp.org/faq/Under%2Bwhat%2Blicense%2Bis%2Bthe%2Bdata%2Bfrom%2Bdblp%2Breleased.html",
+      "original_sha256": "d4df77f177ab40c944a285dff12d950f10e8ae2d4bb51599a4c816e2e25e83b5",
+      "path": "dblp.jsonl",
+      "policy": {
+        "access": true,
+        "collect": true,
+        "display_fields": [
+          "title",
+          "doi",
+          "publication_date",
+          "authors",
+          "year"
+        ],
+        "store": true,
+        "store_fields": [
+          "title",
+          "doi",
+          "publication_date",
+          "authors",
+          "year"
+        ]
+      },
+      "records": 1000000,
+      "sha256": "e20a59ef3a8e85b5dfac3346682264956cd81ee5f618365393bd11163f724c22",
+      "type": "paper",
+      "url": "https://dblp.uni-trier.de/xml/dblp.xml.gz"
+    }
+  ],
+  "status": "candidate",
+  "version": 1
+}

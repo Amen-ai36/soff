@@ -1,0 +1,60 @@
+{
+  "status": "frozen",
+  "date": "2026-12-29",
+  "scope": "course-internal-only",
+  "dataset_version": "soff-scale-1m-v1",
+  "query_version": "soff-queries-100-v1",
+  "rules": {"input": "m2-joint-1", "a": "a-etl-2", "b": "b-etl-1"},
+  "sha256": {
+    "manifest.json": "a77a811388a3db272d31b287abce06470247069e29785edc5abd0e3bed5bee28",
+    "manifest-b.json": "3007c47dc8d6752235ebbcd4a255f32f8afa125cc656e5e5b8d05f3417e0779b",
+    "queries.json": "268ce91831055c9029f676e9983e72d27c28b4f2232e0b348d825c15ff1295c1"
+  },
+  "archive_sha256": "58424431ef9a146a32ed9d11a8956dc82f88e32f7f7876895f97a106d3eb64fd",
+  "ordered_source_sha256": "e62d2fe3d737860c5d209dd373a12109a7af5ecb096e251f02d8650dbe6206fa",
+  "b_manifest_fingerprint": "ee427b6435649babdec7deaae530ece2e9647f5449d8489f398c56878369e276",
+  "b_queries_sha256": "b68faf87ecb71e778f1400affa5e9aaf367ab401cebf4d16b1963e749561d527",
+  "real": 1000069,
+  "simulated": 0,
+  "by_type": {"paper": 1000000, "project": 25, "award": 36, "patent": 8},
+  "calibration_only": {
+    "10000": {
+      "manifest.json": "4b0e5965a06055d817c768c4df1c46e08bbd4d8deb85eeae9dcd76b139aaad7b",
+      "manifest-b.json": "b17486103f796402c5c10744634eebc40d392e95243ccae1d0cf41d381b1991d"
+    },
+    "100000": {
+      "manifest.json": "db89d9b6c335325dd5179b1bdf28e1bda4e884da1853f5c3f061ba52c0ca3361",
+      "manifest-b.json": "a047e13e6617afbee21184689e00075333938ef79cf3543cbb91346de5e8f811"
+    }
+  },
+  "workload": {
+    "concurrency": 10, "warmup_seconds": 30, "measure_seconds": 300,
+    "search": "/api/v1/works", "page": 1, "page_size": 20, "sort": "relevance",
+    "detail": "/api/v1/works/{work_id}",
+    "stats": "/api/v1/statistics/distributions", "dimension": "type"
+  },
+  "probes": {
+    "filters": [
+      {"type": "paper", "year_from": 2018, "year_to": 2020},
+      {"type": "patent", "year_from": 2026, "year_to": 2026},
+      {"type": "project", "year_from": 2026, "year_to": 2026},
+      {"type": "award", "year_from": 2020, "year_to": 2025}
+    ],
+    "homonyms": [[[285, 1], [302, 2]], [[271, 2], [332, 3]]]
+  },
+  "calibration": {
+    "title_hits": [
+      32748, 5146, 89608, 11161, 16075, 59670, 22621, 7707, 64868, 59909,
+      50259, 12251, 19427, 3424, 7014, 18906, 16593, 8498, 1121, 17679,
+      18891, 15293, 11348, 20451, 39504, 12890, 14097, 40302, 11524, 8178,
+      18242, 4902, 4126, 1134, 8141, 17143, 15791, 18526, 43121, 16514,
+      9225, 10023, 8379, 825, 1226, 1880, 2739, 1990, 447, 1267,
+      486, 977, 3240, 3181, 297, 1692, 1830, 31, 2343, 998,
+      358, 485, 607, 2104, 807, 1588, 626, 814, 703, 1791,
+      420, 93, 787, 1399, 3705, 8023, 13918, 2898, 59, 1518,
+      927, 32748, 32748, 194, 829, 799, 4201, 1329, 4812, 1941,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    ],
+    "filter_totals": [142306, 8, 25, 36]
+  }
+}
