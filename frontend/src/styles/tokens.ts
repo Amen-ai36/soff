@@ -1,20 +1,20 @@
 // 颜色令牌。与 styles/main.css 中的 CSS 变量一一对应，测试检查两者一致并检查对比度（UI9-A11Y-05）。
 
 export const COLORS = {
-  text: '#1f2933',
-  muted: '#52606d',
+  text: '#1d2b36',
+  muted: '#536873',
   background: '#ffffff',
-  surface: '#f5f7fa',
-  border: '#7b8794',
-  primary: '#1d4ed8',
+  surface: '#eef3f5',
+  border: '#71848e',
+  primary: '#115f59',
   onPrimary: '#ffffff',
-  danger: '#b42318',
-  warningText: '#8a4b00',
-  warningBg: '#fff7e6',
-  simulatedText: '#5b21b6',
-  simulatedBg: '#ede9fe',
-  successText: '#166534',
-  successBg: '#dcfce7',
+  danger: '#a6322b',
+  warningText: '#70400b',
+  warningBg: '#fff3db',
+  simulatedText: '#5c408e',
+  simulatedBg: '#eee8f8',
+  successText: '#145f3c',
+  successBg: '#e7f4eb',
 } as const
 
 export type ColorName = keyof typeof COLORS

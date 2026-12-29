@@ -75,12 +75,15 @@ async function logout(): Promise<void> {
 
 <style scoped>
 .site-header {
-  border-bottom: 1px solid var(--color-surface);
-  background: var(--color-background);
+  border-bottom: 1px solid #274b56;
+  background: #173b47;
+  color: #f3f7f8;
 }
 
 .header-row {
   justify-content: space-between;
+  gap: 12px 20px;
+  min-height: 68px;
   padding-top: var(--space-2);
   padding-bottom: var(--space-2);
 }
@@ -88,20 +91,115 @@ async function logout(): Promise<void> {
 .brand {
   font-weight: 700;
   text-decoration: none;
-  color: var(--color-text);
+  color: #ffffff;
+  white-space: nowrap;
+  font-size: 1.05rem;
 }
 
-nav a[aria-current='page'],
-nav a.router-link-active {
+.header-row nav {
+  gap: 4px;
+}
+
+.header-row nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 7px 10px;
+  border-radius: 5px;
+  color: #e0eaed;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.header-row nav a:hover {
+  color: #fff;
+  background: #254e59;
+}
+
+.header-row nav a[aria-current='page'],
+.header-row nav a.router-link-active {
   font-weight: 700;
+  color: #fff;
+  background: #2a5a61;
+  box-shadow: inset 0 -2px #e2ad55;
+}
+
+.header-row nav .muted {
+  color: #c2d2d5;
+}
+
+.user-area {
+  gap: 8px;
+  color: #e0eaed;
+}
+
+.user-area a {
+  color: #fff;
+}
+
+.user-area button {
+  min-height: 36px;
+  border-color: #91aaaf;
+  color: #fff;
+  background: #244d57;
+}
+
+.user-area button:hover {
+  background: #315e66;
 }
 
 .mock-banner {
   margin: 0;
-  padding: var(--space-1) var(--space-3);
+  padding: 9px var(--space-3);
   text-align: center;
   font-size: 0.875rem;
   background: var(--color-simulated-bg);
   color: var(--color-simulated-text);
+  border-bottom: 1px solid #ddd5ef;
+}
+
+@media (max-width: 900px) {
+  .header-row {
+    align-items: center;
+  }
+
+  .header-row nav {
+    order: 3;
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 2px 0 4px;
+    scrollbar-width: thin;
+  }
+
+  .header-row nav a {
+    flex: 0 0 auto;
+  }
+
+  .user-area {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 520px) {
+  .header-row {
+    gap: 4px 10px;
+  }
+
+  .brand {
+    font-size: 0.98rem;
+  }
+
+  .user-area {
+    gap: 6px;
+  }
+
+  .user-area .small {
+    display: none;
+  }
+
+  .mock-banner {
+    text-align: left;
+  }
 }
 </style>
