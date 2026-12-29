@@ -18,6 +18,16 @@ const task = (row) => ({
   processed: row.checkpoint,
   published: row.published,
 })
+export function courseFields(row) {
+  const fields = {
+    paper: [['DOI','doi']],
+    patent: [['专利局','patent_office'],['公开号','publication_number']],
+    project: [['资助方','funder'],['项目编号','funder_award_id']],
+    award: [['公告编号','notice_id'],['奖项类别','category'],['奖项编号','award_no']],
+  }[row.type]
+  if (!Array.isArray(fields)) throw Error('不支持的成果类型')
+  return fields.map(([title,key])=>[title,row[key] ?? '未提供'])
+}
 function work(row) {
   if (row.is_simulated !== false) throw Error('真实范围返回模拟或未标记成果，已停止展示。')
   return {
@@ -32,6 +42,8 @@ function work(row) {
     version: row.data_version || row.source_version,
     source: row.source_id,
     updatedAt: row.publication_date,
+    attributes: Object.hasOwn(types,row.type) ? courseFields(row) : [],
+    license: row.license_ref,
     abstract: row.doi ? 'DOI ' + row.doi : '',
     simulated: row.is_simulated,
   }
@@ -39,7 +51,7 @@ function work(row) {
 
 export function createRealProvider(config) {
   let token = ''
-  let release = ''
+  let release = config.course ? config.scope : ''
   const stale = () => Object.assign(Error('数据版本已变化，请重新加载当前页面。'), { status:409, stale:true })
   if (!['/api/v1', '/sample-api'].includes(config.base)) throw Error('请使用同源接口')
   // Only concurrent public reads on this provider may share a response.
@@ -54,10 +66,10 @@ export function createRealProvider(config) {
   }
   const send = async (path, options) => {
     if (config.readOnly && options.method) throw Error('公开样本只读')
-    const dbRead = config.directory && !options.method && /^\/(works|statistics|scholars)(?:[/?]|$)/.test(path)
+    const dbRead = (config.directory || config.course) && !options.method && /^\/(works|statistics|scholars)(?:[/?]|$)/.test(path)
     const reference = dbRead && /^(?:\/works[/?]|\/statistics\?)/.test(path)
     if (reference && release) path += (path.includes('?')?'&':'?')+'data_version='+encodeURIComponent(release)
-    const response = await fetch(config.base + path, {
+    const response = await (config.courseFetch || fetch)(config.base + path, {
       ...options,
       redirect: 'error',
       cache: 'no-store',
@@ -86,7 +98,7 @@ export function createRealProvider(config) {
       if (version) {
         if (typeof version !== 'string' || (release && version !== release)) throw stale()
         release=version
-      } else if (!/^\/(works|scholars)\/[^/?]+(?:\?|$)/.test(path)) {
+      } else if (config.course || !/^\/(works|scholars)\/[^/?]+(?:\?|$)/.test(path)) {
         throw Error('当前发布版本缺失，请稍后重试。')
       }
     }

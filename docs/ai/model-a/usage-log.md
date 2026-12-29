@@ -229,3 +229,7 @@ Codex GPT-6，用户要求评估 1,000 并发。按 SPEC-M4-012 实现本机独�
 ## 2026-12-29 · M4-013
 
 Codex GPT-6，用户要求独立优化 A 组云端读性能，避免影响协作。依据 SPEC-M4-013，新增只读请求合并、批次复核、TLS 配置生成和隔离测试。修正部署目录权限后验证原路回退。5 项单测及独立网络分档测试通过。见[方法和边界](../../contributions/member-04/implementation/integration/public_read/README.md)。公网千并发及团队复核尚未完成。
+
+## 2026-12-30 · M4-014
+
+Codex GPT-6，用户委托四类页面真实联调并核对所有分支。依据 SPEC-M4-014，在成员 4 独立课程入口复用真实请求和视图，检查分支差异及访问权限。前端 30 项测试通过，浏览器核对四类检索、详情、返回、统计及移动端。见[受控联调记录](../../contributions/member-04/implementation/integration/course/README.md)。与统一冻结版分别统计，待团队复核。

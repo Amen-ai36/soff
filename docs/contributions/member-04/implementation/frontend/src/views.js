@@ -51,7 +51,7 @@ export function searchForm(q, people, home = false, orgs = {}, real = false, dir
 export function card(w) {
   return `<article class="result-card"><div class="result-heading"><h3><a href="#work/${enc(w.id)}">${esc(w.title)}</a></h3><span class="badge">${esc(w.type)}</span></div>
     <p>${label(w.year, '年份未知')} · ${label(w.source)} ${w.simulated ? ' · 模拟' : ''}</p>
-    <p class="small muted">${label(w.institution, '机构未提供')} · ${label(w.field, '领域未提供')}</p></article>`
+    <p class="small muted">${w.courseSummary ? esc(w.courseSummary) : label(w.institution, '机构未提供')+' · '+label(w.field, '领域未提供')}</p></article>`
 }
 export function person(p) {
   return `<article class="result-card"><h3><a href="#scholar/${enc(p.id)}">${esc(p.name)}</a></h3>
