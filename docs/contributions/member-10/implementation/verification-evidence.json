@@ -1,0 +1,60 @@
+{
+  "date": "2026-12-28",
+  "claims": "Member 10 reproduced results. Candidate snapshots and local environment only.",
+  "public_baseline": "542711f8c46f12b062dccc658f63084514daf827",
+  "openapi": "0.3.0-joint-baseline",
+  "environment": {
+    "os": "Windows",
+    "python": "3.11.9",
+    "sqlite": "3.45.1",
+    "node": "24.14.1",
+    "npm": "11.11.0",
+    "test_postgresql": "17.8",
+    "test_elasticsearch_oss": "7.10.2"
+  },
+  "a": {
+    "revision": "68fa0b53e2fe59524d216a6a9610b3b152e21d7b",
+    "passed": {"etl": 30, "backend": 21, "frontend": 22, "verifier": 3},
+    "coverage_lines": {"sources.py": [107, 129], "normalize.py": [123, 132], "pipeline.py": [347, 373]},
+    "simulated_capacity": {"canonical_simulated": 10000, "canonical_real": 0, "seconds": 1.651},
+    "verifier_package": {"file": "soff-a-candidate.zip", "sha256": "ec9ae33fa36e4a5da8d33ead1568b956588ded2e8c323480791050548ea246c2"}
+  },
+  "b": {
+    "revision": "95c51389aa4251e21f320119b83e79ef6fcdbe4a",
+    "verification_spec": "SPEC-M10-VERIFY-B-001",
+    "basic_verification": "passed",
+    "integration_verification": "passed",
+    "passed": {"etl": 247, "frontend": 240, "postgresql_elasticsearch_backend": 16},
+    "integration_skipped": 0,
+    "public_read_operations_checked": 9,
+    "etl_coverage_lines": {"clean.py": [210, 236], "resolve.py": [52, 58], "pipeline.py": [224, 234], "total": [2334, 2604]},
+    "integration_coverage_lines": {"catalog.py": [315, 343], "db.py": [75, 83], "app.py": [226, 256], "css.py": [160, 187], "cloud.py": [56, 69], "total": [1290, 1654]},
+    "simulated_capacity": {"input": 12000, "valid": 11880, "quarantine": 120, "duplicate": 1080, "canonical_simulated": 10800, "canonical_real": 0, "seconds": [3.02, 3.89, 3.18], "ledger_errors": 0},
+    "http_frontend_package": {"file": "soff-b-frontend.zip", "sha256": "4eaf3af49e7082a65887f72070338b6fcbb37ea4e4ef7f947de0c0893ffda006"},
+    "loopback_demo": {"frontend_status": 200, "graph_matches": 3, "work_id": "W01", "scholar_portal_status": 200, "stats_denominator": 4, "canonical_real": 0, "canonical_simulated": 4}
+  },
+  "latest_b_joint_verification": {
+    "revision": "f635e0cc28eda67888cb4fae1aadeefee99e853b",
+    "public_baseline": "0ea94a04ce6dbd1ae444d823eacee5689b6e9cb9",
+    "scope": "local isolated PostgreSQL 17.8 and Elasticsearch OSS 7.10.2",
+    "integration_status": "passed",
+    "passed": {"etl": 247, "frontend": 243, "backend": 30},
+    "integration_skipped": 0,
+    "backend_coverage_lines": {"catalog.py": [340, 367], "db.py": [75, 83], "app.py": [236, 266], "css.py": [170, 196], "joint.py": [103, 123], "total": [1503, 1922]},
+    "benchmark_input_rows": 12000,
+    "benchmark_simulated_output": 10800,
+    "benchmark_seconds": 3.55,
+    "frontend_sha256": "8c0d006226471a2e5f8dad99af5a6e250cfd31d0093f33b125c345a9f93b5fc1"
+  },
+  "common_smoke": {
+    "fixture": "soff-smoke-v1",
+    "source": "a@7875bc7:etl/fixtures/manifest.json",
+    "original_manifest_sha256": "5988ee3ec791a4d7f06ac8a65b4c08d57f58e3364efe465210ee9161a1b9a2e6",
+    "b_converted_manifest_sha256": "a56d070dfd895221bad822e407d6a80d7e1addf38bbe2efe998804f7ffbf691f",
+    "actual_input_rows": 8,
+    "documented_input_rows": 7,
+    "canonical_real": 0,
+    "a": {"status": "SUCCEEDED", "canonical_simulated": 6, "by_type": {"paper": 2, "patent": 1, "project": 1, "award": 2}},
+    "b": {"status": "SUCCEEDED", "canonical_simulated": 5, "quarantine": 2, "open_reviews": 1}
+  }
+}
