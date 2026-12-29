@@ -29,6 +29,7 @@ const provider = mock
   : config.mode === 'real'
     ? (await import('./real.js')).createRealProvider(config)
     : (await import('./http.js')).createHttpProvider(config)
+const accounts = config.members ? await import('./member.js') : null
 const gate = createRequestGate()
 const app = document.querySelector('#app')
 let session = null,
@@ -63,11 +64,12 @@ function shell(content) {
     ...((real ? directory : !config.readOnly) ? [['collab', '合作探索']] : []),
   ]
   if (config.sandbox) nav.push(['published', '真实成果'])
-  if (session) nav.push(['claims', '我的认领'])
-  if (authenticated()) nav.push(['admin/review', '审核'], ['admin/tasks', '采集任务'])
+  if (accounts && authenticated()) nav.push(['admin','管理后台'])
+  if (!accounts && session) nav.push(['claims', '我的认领'])
+  if (!accounts && authenticated()) nav.push(['admin/review', '审核'], ['admin/tasks', '采集任务'])
   app.innerHTML = `<header class="site-header"><div class="container header-inner">
     <a class="brand" href="${config.defense ? '/defense.html' : '#home'}">学术成果分享平台</a><nav class="nav-links" aria-label="主导航">${nav.map(([url, name]) => `<a href="#${url}" ${route() === url ? 'aria-current="page"' : ''}>${name}</a>`).join('')}</nav>
-    <div class="session-actions">${config.readOnly ? '' : session ? `<span class="session-name">${esc(session.displayName)}</span>` + action('logout', '退出') : link('login', '登录')}</div></div></header>
+    <div class="session-actions">${accounts ? (session ? link('me','个人中心') + action('logout','退出') : link('login','登录')+link('register','注册')) : config.readOnly ? '' : session ? `<span class="session-name">${esc(session.displayName)}</span>` + action('logout', '退出') : link('login', '登录')}</div></div></header>
     <div class="simulation-banner">${config.defense ? '<a href="/defense.html">返回答辩首页</a> · ' : ''}${real ? 'A 组 · ' + dataset : mock ? '本地模拟演示 · 数据只在本页保留' : config.sandbox ? (route().split('/')[0] === 'published' ? 'A 组联调 · 只读真实成果' : 'A 组联调 · 课程模拟数据 · 请勿输入真实材料') : '在线服务 · 公开数据以来源标记为准'}</div>
     <main class="container main-content" tabindex="-1" id="main"><div id="notice"></div>${content}</main>`
   document.title = (app.querySelector('h1')?.textContent || '首页') + ' · 学术成果分享平台'
@@ -86,6 +88,14 @@ function loginView() {
   )
 }
 async function page(name, id) {
+  if (accounts && ['login','register','me','claims','claim','suggest','maintain','admin'].includes(name)) {
+    if (!session) {
+      if (name === 'login' || name === 'register') return accounts.authPage(name === 'register')
+      returnTo = route()
+      return heading('请先登录','登录后将返回当前操作。')+link('login','去登录')
+    }
+    return accounts.accountPage(name,id,session,provider)
+  }
   if (real && name === 'feedback') return empty('该接口暂不支持在线纠错。')
   const publicPage = directory && ['scholars', 'scholar', 'collab'].includes(name)
   if (config.readOnly && !publicPage && !['home', 'works', 'work', 'stats'].includes(name))
@@ -159,7 +169,7 @@ async function page(name, id) {
       heading(w.title, `${w.type} · ${w.year ?? '年份未知'}${w.simulated ? ' · 模拟' : ''}`) +
       `<div class="two-columns"><article class="card"><h2>成果信息</h2><p>${label(w.abstract, '暂无摘要或 DOI')}</p><p>机构　${label(w.institution)}</p>
       <p>来源　${label(w.source)}</p>${directory && w.version ? `<p class="muted">发布版本　${esc(w.version)}</p>` : ''}<p>${real ? '发表时间' : config.sandbox ? '读取时间' : '更新时间'}　${label(w.updatedAt)}</p><details><summary>成果编号</summary>${esc(w.id)}</details>
-      ${real ? '' : link('feedback/' + enc(id), '提交纠错')} ${link('works', '返回成果')}</article><aside><h2>署名学者</h2>${authors.filter(Boolean).map(person).join('') || empty('暂无可核对的学者信息。')}</aside></div>`
+      ${real ? '' : link('feedback/' + enc(id), '提交纠错')} ${link('works', '返回成果')}${accounts ? accounts.workTools(w,session) : ''}</article><aside><h2>署名学者</h2>${authors.filter(Boolean).map(person).join('') || empty('暂无可核对的学者信息。')}</aside></div>`
     )
     return real ? { html: html + '<div data-related role="status">正在读取相关成果…</div>', work: w } : html
   }
@@ -193,12 +203,14 @@ async function page(name, id) {
         ${approved ? link('maintain/' + enc(id), '维护门户') : config.readOnly ? '' : link('claim/' + enc(id), '申请认领')}</article>`
       )
     }
-    const canEdit = session && (mock || (p.claimed &&
+    const profile = accounts && await accounts.member('portal/'+enc(id))
+    if (profile?.claimed) Object.assign(p,{claimed:true,bio:profile.bio,field:profile.field})
+    const canEdit = accounts ? profile.canEdit : session && (mock || (p.claimed &&
       (await provider.listClaims()).some((c) => c.scholarId === id && c.status === 'APPROVED')))
     return (
       heading(p.name, [p.institution, p.field].filter(Boolean).join(' · ')) +
       `<div class="two-columns"><article><h2>已展示 ${p.rows.length} / ${p.total} 条公开成果</h2>${p.sections ? p.sections.map((s) => `<section class="work-section"><h3>${s.label} · ${Number(s.total)}</h3>${s.items.map(card).join('')}${s.total > s.items.length ? `<button data-action="more" data-id="${esc(id)}" data-context="${esc(s.context)}" data-version="${esc(s.version)}" data-category="${s.category}" data-page="1" data-total="${Number(s.total)}">加载更多${s.label}</button>` : ''}</section>`).join('') : p.rows.map(card).join('') || empty('暂无成果')}</article>
-      <aside class="card"><h2>学者简介</h2><p>${label(p.bio)}</p><details><summary>学者编号</summary>${esc(id)}</details>${p.claimed ? '<p>已认领</p>' : config.readOnly ? '' : link('claim/' + enc(id), '申请认领')}
+      <aside class="card"><h2>学者简介</h2><p>${label(p.bio)}</p><details><summary>学者编号</summary>${esc(id)}</details>${p.claimed ? '<p>已认领</p>' : config.readOnly && !accounts ? '' : link('claim/' + enc(id), '申请认领')}
       ${canEdit ? link('maintain/' + enc(id), '维护门户') : ''} ${link('collab', '合作探索')}</aside></div>`
     )
   }
@@ -362,6 +374,30 @@ async function submit(f, button) {
   const v = Object.fromEntries(new FormData(f))
   const id = decodeURIComponent(route().split('/')[1] || '')
   const version = Number(f.dataset.version)
+  if (accounts && f.dataset.form.startsWith('account-')) {
+    const op=f.dataset.form.slice(8)
+    if (op==='register') {
+      if (v.password!==v.confirm) throw Error('两次密码不一致')
+      delete v.confirm
+    }
+    if (op==='admin/review') v.decision=button.value
+    if (op==='claim') {
+      if (v.proof.size>2097152) throw Error('图片不能超过 2 MiB')
+      message('正在检查证明材料，请稍候…')
+    }
+    const r=await accounts.member(op,v)
+    if (r.user) session=r.user
+    if (op==='nickname') session=(await accounts.member('session')).user
+    if (op==='register'||op==='login') {
+      const dest=returnTo || 'me'
+      returnTo=''
+      return go(dest)
+    }
+    info=op==='claim'?'已提交，等待管理员审核。':op==='save'?'已收藏，可在个人中心查看。':'操作成功。'
+    if (op==='save') {message(info);info='';return}
+    if (op.startsWith('admin/')) return render()
+    return go(op.startsWith('portal/')?'scholar/'+enc(id):'me')
+  }
   switch (f.dataset.form) {
     case 'portal-id':
       if (!v.portal.trim()) throw Error('请输入门户编号')
@@ -412,6 +448,8 @@ async function submit(f, button) {
         institution: v.institution || '',
       }
       if (directory) people = v.object === 'scholars'
+      if (accounts && session && query.keyword && !people)
+        await accounts.member('search',{term:query.keyword}).catch(()=>{})
       return go(v.object)
     case 'login':
       session = await provider.login(v)
@@ -469,6 +507,11 @@ async function submit(f, button) {
 }
 async function click(b) {
   const k = b.dataset.action
+  if (accounts && k==='again') {
+    query={...normalizeQuery({keyword:b.dataset.term}),sort:'relevance'}
+    people=false
+    return go('works')
+  }
   if (k === 'refresh-release') return location.reload()
   if (k === 'more') {
     const { id, category, context, version, total } = b.dataset
@@ -485,7 +528,8 @@ async function click(b) {
     return
   }
   if (k === 'logout') {
-    await provider.logout()
+    if (accounts) await accounts.member('logout',{})
+    else await provider.logout()
     session = null
     returnTo = ''
     lookup.tasks = lookup.review = ''
@@ -512,7 +556,7 @@ async function run(fn, btn) {
   try {
     await fn()
   } catch (e) {
-    if (e.status === 401 && route() !== 'login') {
+    if (e.status === 401 && route() !== 'login' && route() !== 'register' && !btn?.closest('[data-form=account-password]')) {
       session = null
       returnTo = route()
       info = '请重新登录。'
@@ -544,7 +588,7 @@ document.querySelector('.skip-link').onclick = (e) => {
   document.querySelector('main')?.focus()
 }
 try {
-  session = await provider.current()
+  session = accounts ? (await accounts.member('session')).user : await provider.current()
 } catch (e) {
   info = e.message
 }

@@ -59,8 +59,14 @@ try {
   assert.equal(portal.scholar.scholar_id,author)
   await visible('aside h2')
   const claimLinks = await page.locator('a[href^="#claim/"]').count()
-  assert.equal(await page.locator('input[type=password],a[href="#login"]').count(),0)
-  if (!publicSite || process.env.M4_STRICT) assert.equal(claimLinks,0)
+  const accounts = publicSite && base.protocol === 'https:'
+  assert.equal(await page.locator('input[type=password]').count(),0)
+  assert.equal(await page.locator('header a[href="#login"]').count(),accounts ? 1 : 0)
+  assert.equal(await page.locator('header a[href="#register"]').count(),accounts ? 1 : 0)
+  if (accounts) {
+    if (!portal.is_claimed && !(await page.getByText('已认领',{exact:true}).count())) assert.equal(claimLinks,1)
+    assert.equal(await page.locator('a[href="#admin"]').count(),0)
+  } else if (!publicSite || process.env.M4_STRICT) assert.equal(claimLinks,0)
   await go('works')
   await page.fill('#keyword',detail.doi)
   start = performance.now()
@@ -104,5 +110,5 @@ try {
   }
   assert.deepEqual(errors,[])
   console.log('Browser action to visible content (ms)', JSON.stringify(timings))
-  console.log('PASS',publicSite?'ELB':'SSH',first.data_version,first.total,'page 200000, DOI, detail, portal, stats, coauthor evidence, read-only portal claim links',claimLinks)
+  console.log('PASS',publicSite?'ELB':'SSH',first.data_version,first.total,'page 200000, DOI, detail, portal, stats, coauthor evidence, portal claim links',claimLinks)
 }finally{await browser.close()}

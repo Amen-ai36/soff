@@ -1,0 +1,23 @@
+[Unit]
+Description=A member services
+After=network.target
+
+[Service]
+User=soff-accounts
+WorkingDirectory=/opt/soff-accounts/current/integration/accounts
+EnvironmentFile=/etc/soff-accounts.env
+Environment=PYTHONPATH=/opt/soff-accounts/libs
+Environment=ACCOUNT_DB=/var/lib/soff-accounts/business.sqlite
+StateDirectory=soff-accounts
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 -B web.py serve
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+MemoryMax=2G
+
+[Install]
+WantedBy=multi-user.target

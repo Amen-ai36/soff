@@ -12,7 +12,7 @@ async function catalog() {
       if (!response.ok) throw Error('无法读取已发布数据集')
       const data = await response.json()
       if (typeof data?.dblp !== 'boolean') throw Error('数据集配置无效')
-      return data
+      return { ...data, members: response.headers.get('X-Soff-Members') === '1' && location.protocol === 'https:' }
     } catch {
       app.innerHTML = '<main class="container main-content" id="main"><div class="notice error" role="alert">暂时无法读取已发布数据集，请检查网络后重试。 <button type="button" id="retry-catalog">重试</button></div></main>'
       const button = app.querySelector('#retry-catalog')
@@ -20,9 +20,10 @@ async function catalog() {
     }
   }
 }
-const { dblp } = await catalog()
+const { dblp, members } = await catalog()
 export const config = {
   mode: 'real',
+  members: members && dblp && requested !== 'openalex',
   base: '/api/v1',
   scope: dblp && requested !== 'openalex' ? 'dblp-real' : 'openalex-sample',
   directory: dblp && requested !== 'openalex',

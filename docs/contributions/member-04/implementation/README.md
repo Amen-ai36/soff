@@ -1,5 +1,7 @@
 # 成员 4 · A 组前端联调
 
+[HTTPS 注册、个人中心、认领审核及运维](integration/accounts/README.md) · 旧版只读验收记录保留当时的部署状态。
+
 [公网 HTTPS 5 分钟与 30 并发实测、页面恢复验证](integration/public-1229.md)
 
 [12 月 29 日公网 HTTPS 验收与续期](integration/https-1229.md) · [12 月 28 日云端并发实测](integration/https-load-1228.md) · [验收规范](integration/SPEC-M4-008.md)

@@ -195,3 +195,15 @@ main:focus { outline:none; }
   .route-finder form, .showcase { grid-template-columns:minmax(0,1fr); }
   .showcase a { padding:18px; }
 }
+
+.access { display:grid; grid-template-columns: 1fr 1.1fr; align-items:center; gap:48px; max-width:920px; margin:5vh auto; }
+.access .card,.member-section,aside form.card { margin:16px 0; }
+.access label,.member-section label,.auth-card label,aside form.card label { margin:12px 0; }
+.member-section { overflow-wrap:anywhere; }
+.member-row { padding:14px 0; border-top:1px solid #e2e8f0; }
+.member-row img { max-width:100%; max-height:65vh; object-fit:contain; }
+.member-row summary { cursor:pointer; color:#244e78; }
+.member-row button,.member-row .button,.member-section button { margin:5px 4px 0 0; overflow-wrap:anywhere; }
+.inline { display:inline-flex; margin:4px; }
+.session-actions a:last-child { background:#244e78; color:white; }
+@media(max-width:760px){ .access { display:block; margin:0; } .header-inner { flex-wrap:wrap; } .form-actions { flex-wrap:wrap; } }
