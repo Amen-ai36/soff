@@ -22,7 +22,13 @@ python3 -B -m unittest discover -s service/tests -q
 python3 -B -m unittest discover -s docs/contributions/member-04/implementation/integration -q
 ```
 
-B 组本地执行 `python3 -B -m unittest discover -s etl_b/tests -t . -q`。两组共同清单使用 B 分支答辩材料中的 `joint/audit_pair.py` 复算，核对冒烟输入与候选清单的来源摘要。候选清单登记 1,000,069 条真实输入（论文 1,000,000、项目 25、获奖 36、专利 8），状态为 `candidate`。本次核对覆盖清单和已有处理记录，原始百万输入仍需受控交接后复跑。
+B 组本地执行 `python3 -B -m unittest discover -s etl_b/tests -t . -q`。两组共同清单使用 B 分支答辩材料中的 `joint/audit_pair.py` 复算，核对冒烟输入与候选清单的来源摘要。
+
+### 共同输入的最新进度
+
+- **统一百万 ETL 已完成。** A 组本地与 B 组 ECS 隔离 SQLite 活动库处理的是同一候选输入。两组各得到 1,000,069 条真实成果、0 条模拟成果，分为论文 1,000,000、项目 25、获奖 36、专利 8。成员 5 对比两份运行记录，输入及两组快照的来源 ID 与类型摘要一致。本轮比对使用已归档的百万运行记录。 [A 组对账](https://github.com/Amen-ai36/soff/blob/5899227/docs/contributions/member-02/deployment/joint-1229/full-a-audit.json) · [B 组活动库与对账](https://github.com/Amen-ai36/soff/blob/89b2c1f42909a9eea00326ddd8c445d9578c892f/docs/contributions/member-07/joint-active-db-20261229.md)
+- **共同冒烟已复跑。** 以 A 组 `5899227` 和 B 组 `89b2c1f` 的等效 ETL 可执行代码运行 `PYTHONPATH=../b python3 -B -m scripts.joint_audit ../smoke-recheck-final`。两组各读 8 条原始逻辑记录，A 公开 6 条、B 公开 5 条。差异集中在模拟专利号校验和同 DOI 标题的 HTML 实体处理，预期仍待成员 1/6 确认。 [共同冒烟规则与记录](https://github.com/Amen-ai36/soff/tree/5899227/docs/contributions/member-02/deployment/joint-1229)
+- **正式统一接口与性能验收仍无运行记录。** 成员 7 已接收原始输入并完成隔离库对账。100 条查询已有候选文件，数据和查询仍待冻结。共同批次的云端 RDS/CSS 发布、逐 ID 对账和固定查询集的 10 并发 5 分钟测量仍待执行。 [成员 7 交接](https://github.com/Amen-ai36/soff/blob/89b2c1f42909a9eea00326ddd8c445d9578c892f/docs/contributions/member-07/handover-member-06-20261229.md)
 
 ## 供组长引用的验证结论
 
@@ -33,5 +39,5 @@ B 组本地执行 `python3 -B -m unittest discover -s etl_b/tests -t . -q`。两
 ## 下一轮验收
 
 1. 组长确认演示版本、正式材料及写入功能发布窗口后，成员 4/9 提供演示入口，成员 5/10 复跑登录退出、认领材料提交、审核、门户维护和采集任务管理。现有公网仅确认上述只读流程。
-2. 成员 2/7 交接受控原始输入、成员 1/6 冻结清单及 100 条查询，成员 3/8 完成受限角色迁移和发布。随后成员 5/10 在共同数据上按基线复跑，含 RDS/CSS 逐 ID 对账、搜索、详情、统计、资源和回退证据。
+2. 成员 1/6 冻结已交接的共同清单并确认校准后的 100 条查询，成员 3/8 完成共同批次的受限角色迁移和发布。随后成员 5/10 在共同数据上按基线复跑，含 RDS/CSS 逐 ID 对账、搜索、详情、统计、资源和回退证据。
 3. B 组 OBS 复查下一次定时运行，待指定恢复身份具备对应归档的读取权限后，在独立目录完成回读恢复。CES 告警送达仍需从当前通知主题确认接收状态并留一次投递记录。
