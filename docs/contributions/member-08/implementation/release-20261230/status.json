@@ -1,0 +1,109 @@
+{
+  "as_of": "2026-12-30T01:17:16.356234+08:00",
+  "scope": "course-internal-only",
+  "archive_sha256": "d4875551006beb30c71d1f636580f8e312a5a70544490fd0452d3b13f51e775a",
+  "freeze_sha256": "fc10cb697a791d942b6cadade56d92c8e7dbcf5caa97d2718a4295cdca5433ec",
+  "source": {
+    "version": "b-f2c3de79-0001-6ffc715bd826",
+    "real": 1000069,
+    "simulated": 0,
+    "verified_counts": {
+      "paper": 1000000,
+      "project": 25,
+      "award": 36,
+      "patent": 8
+    },
+    "hashes": {
+      "manifest.json": "a77a811388a3db272d31b287abce06470247069e29785edc5abd0e3bed5bee28",
+      "manifest-b.json": "3007c47dc8d6752235ebbcd4a255f32f8afa125cc656e5e5b8d05f3417e0779b"
+    }
+  },
+  "source_checks": {
+    "record_count": 1000069,
+    "outbox_count": 1000069,
+    "database_unchanged": true
+  },
+  "backup": {
+    "copy_verified": true,
+    "original_stable": true,
+    "requires_withdrawal_handoff": true
+  },
+  "migrations": [
+    1,
+    2,
+    3
+  ],
+  "alias_http": [
+    {
+      "time": "2026-12-30T01:00:10.830307+08:00",
+      "web": 403,
+      "indexer": 403
+    },
+    {
+      "time": "2026-12-30T01:05:47.237624+08:00",
+      "web": 200,
+      "indexer": 200
+    }
+  ],
+  "scoped_alias": {
+    "sha256": "04362f01e5172d6bccd0df684e1e89e0f8904f1d8901a1611ad0cf79d1c45d9d",
+    "grants_changed": false
+  },
+  "stages": [
+    {
+      "time": "2026-12-30T01:11:54.484848+08:00",
+      "seconds": 289.29,
+      "stage": "publish",
+      "passed": true,
+      "initial_state": "empty",
+      "state": "pending",
+      "data_version": "dv_2271609fb58a436fa53526c11269db26",
+      "formal_verified": false,
+      "serving_authorized": false
+    },
+    {
+      "time": "2026-12-30T01:16:01.579976+08:00",
+      "seconds": 247.09,
+      "stage": "sync",
+      "passed": true,
+      "initial_state": "pending",
+      "state": "active",
+      "data_version": "dv_2271609fb58a436fa53526c11269db26",
+      "formal_verified": false,
+      "serving_authorized": false
+    },
+    {
+      "time": "2026-12-30T01:17:16.147919+08:00",
+      "seconds": 74.56,
+      "stage": "check",
+      "passed": true,
+      "initial_state": "active",
+      "state": "active",
+      "data_version": "dv_2271609fb58a436fa53526c11269db26",
+      "formal_verified": true,
+      "serving_authorized": false
+    }
+  ],
+  "readback": {
+    "db_count": 1000069,
+    "css_count": 1000069,
+    "search_count": 1000069,
+    "alias_matches": true,
+    "original_stable": true,
+    "public_traffic_changed": false,
+    "verified": true,
+    "demo_after": {
+      "status": 200,
+      "real_count": 10000,
+      "simulation_count": 0,
+      "demo_mode": true
+    },
+    "preview_after": {
+      "status": 200,
+      "real_count": 10000,
+      "simulation_count": 0
+    }
+  },
+  "formal_receipt_verified": true,
+  "independent_web_acceptance": false
+}
