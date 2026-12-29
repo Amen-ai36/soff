@@ -1,0 +1,33 @@
+{
+  "a": {
+    "ordered_source_sha256": "f7b88ecf01142a4fada558f6dbde866df12dede197b9927effe913c3429f8d22",
+    "public_by_type": {
+      "award": 36,
+      "paper": 9931,
+      "patent": 8,
+      "project": 25
+    },
+    "real_source_ids": 10000
+  },
+  "b": {
+    "ordered_source_sha256": "f7b88ecf01142a4fada558f6dbde866df12dede197b9927effe913c3429f8d22",
+    "public_by_type": {
+      "award": 36,
+      "paper": 9931,
+      "patent": 8,
+      "project": 25
+    },
+    "real_source_ids": 10000
+  },
+  "complete": true,
+  "expected": {
+    "award": 36,
+    "paper": 9931,
+    "patent": 8,
+    "project": 25
+  },
+  "input_rows": 10000,
+  "manifest_sha256": "4b0e5965a06055d817c768c4df1c46e08bbd4d8deb85eeae9dcd76b139aaad7b",
+  "ordered_input_sha256": "f7b88ecf01142a4fada558f6dbde866df12dede197b9927effe913c3429f8d22",
+  "same_source_set": true
+}

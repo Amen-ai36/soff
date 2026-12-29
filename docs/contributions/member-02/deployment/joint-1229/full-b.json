@@ -1,0 +1,25 @@
+{
+  "end": "2026-12-29T03:20:02+00:00",
+  "first_batch": 500,
+  "initial_status": "RUNNING",
+  "manifest_sha256": "3007c47dc8d6752235ebbcd4a255f32f8afa125cc656e5e5b8d05f3417e0779b",
+  "result": {
+    "counts": {
+      "duplicate": 0,
+      "filtered": 0,
+      "new": 1000069,
+      "quarantine": 0,
+      "read": 1000069,
+      "review": 0,
+      "unchanged": 0,
+      "updated": 0,
+      "valid": 1000069,
+      "withdrawn": 0
+    },
+    "processed_count": 1000069,
+    "status": "SUCCEEDED"
+  },
+  "rule": "b-etl-1",
+  "same_task": true,
+  "start": "2026-12-29T02:58:52+00:00"
+}

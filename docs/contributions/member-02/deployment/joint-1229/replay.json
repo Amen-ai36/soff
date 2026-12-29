@@ -1,0 +1,12 @@
+{
+  "a": {
+    "public": 10000,
+    "rejected_corruption": true,
+    "unchanged": 10000
+  },
+  "b": {
+    "public": 10000,
+    "rejected_corruption": true,
+    "unchanged": 10000
+  }
+}

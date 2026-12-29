@@ -1,5 +1,7 @@
 # 成员 2 · A 组 ETL 部署记录
 
+[A 组统一数据测试与复跑命令](joint-1229/README.md)记录四类真实数据候选版和统一冒烟结果。
+
 依据 [部署分工](https://github.com/Amen-ai36/soff/blob/09e82c1/docs/deliverables/05-implementation/deployment-testing-optimization-team-plan.md)、[SPEC-DEPLOY-ETL-001](https://github.com/Amen-ai36/soff/blob/09e82c1/docs/deliverables/05-implementation/etl-release-contract.md) 和 [OBS 配置](https://github.com/Amen-ai36/soff/blob/09e82c1/docs/deliverables/05-implementation/obs-access.md)，代码基于 A 组 `4e2d054`。本次运行使用开发环境。ECS 上的部署形式是按需执行的批处理，已有应用和定时备份继续由原服务管理。
 
 ## ECS 执行与归档

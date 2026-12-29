@@ -1,0 +1,18 @@
+{
+  "by_type": {
+    "award": 36,
+    "paper": 1000000,
+    "patent": 8,
+    "project": 25
+  },
+  "canonical": 1000069,
+  "duplicate": 0,
+  "input_digest": "e62d2fe3d737860c5d209dd373a12109a7af5ecb096e251f02d8650dbe6206fa",
+  "manifest_sha256": "a77a811388a3db272d31b287abce06470247069e29785edc5abd0e3bed5bee28",
+  "public": 1000069,
+  "raw": 1000069,
+  "real": 1000069,
+  "simulated": 0,
+  "snapshot_digest": "e62d2fe3d737860c5d209dd373a12109a7af5ecb096e251f02d8650dbe6206fa",
+  "valid": 1000069
+}

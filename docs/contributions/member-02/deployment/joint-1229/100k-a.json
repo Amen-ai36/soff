@@ -1,0 +1,52 @@
+{
+  "end": "2026-12-29T03:03:46+00:00",
+  "first_batch": 500,
+  "initial_status": "STOPPED",
+  "manifest_sha256": "db89d9b6c335325dd5179b1bdf28e1bda4e884da1853f5c3f061ba52c0ca3361",
+  "result": {
+    "attempt": 1,
+    "checkpoint": 100000,
+    "committed_batches": 200,
+    "error": null,
+    "id": "b33e29b970454f678e863eaa809f403c",
+    "input_rows_by_source": {
+      "dblp": 99931,
+      "epo": 8,
+      "nobel": 36,
+      "nsf": 25
+    },
+    "issues": {
+      "R-Q-005": 100000
+    },
+    "published": {
+      "by_type": {
+        "real": {
+          "award": 36,
+          "paper": 99931,
+          "patent": 8,
+          "project": 25
+        },
+        "simulated": {}
+      },
+      "counts": {
+        "CONFLICT": 0,
+        "DELETED": 0,
+        "FAILED": 0,
+        "NEW": 100000,
+        "UNCHANGED": 0,
+        "UPDATED": 0
+      },
+      "real_public_count": 100000,
+      "replay": false,
+      "simulated_count": 0,
+      "snapshot_id": "b33e29b970454f678e863eaa809f403c"
+    },
+    "retry_at": null,
+    "scope": "soff-scale-1m-v1-100000",
+    "status": "SUCCEEDED",
+    "version": 1
+  },
+  "rule": "a-etl-2",
+  "same_task": true,
+  "start": "2026-12-29T03:01:39+00:00"
+}

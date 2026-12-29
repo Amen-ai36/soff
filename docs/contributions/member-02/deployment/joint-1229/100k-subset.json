@@ -1,0 +1,13 @@
+{
+  "b_manifest_sha256": "a047e13e6617afbee21184689e00075333938ef79cf3543cbb91346de5e8f811",
+  "end": "2026-12-29T03:01:39+00:00",
+  "identical_rows": {
+    "dblp": 99931,
+    "epo": 8,
+    "nobel": 36,
+    "nsf": 25
+  },
+  "manifest_sha256": "db89d9b6c335325dd5179b1bdf28e1bda4e884da1853f5c3f061ba52c0ca3361",
+  "start": "2026-12-29T03:01:36+00:00",
+  "total": 100000
+}
