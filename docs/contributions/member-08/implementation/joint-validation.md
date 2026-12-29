@@ -1,5 +1,7 @@
 # 成员 8 · B 后端联合验收准备记录
 
+**12 月 30 日更新**　[云端数据发布验收](release-20261230/README.md) 已通过。下文保留 12 月 29 日的历史准备情况。
+
 2026-12-29，基于 b `e5f8a02` 加本次变更。对照 [main 联合验收表](https://github.com/Amen-ai36/soff/blob/0ea94a0/docs/deliverables/05-implementation/ab-comparison-status-20261229.md) 和 [SPEC-M8-JOINT](joint-acceptance-spec.md)。
 
 **本机回归和百万模拟读取已通过。真实云端验收仍待执行。** 本次没有访问或修改共享云库。B 组需在受限角色下完成同一冻结数据的迁移、发布、查询和逐 ID 对账。下列结果不可用于 A/B 排名、真实数据达标或正式上线签字。

@@ -77,6 +77,13 @@ def checked_hits(result):
     return total["value"], hits["hits"]
 
 
+def _unique_alias_object(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise unavailable()
+    return result
+
+
 class SearchClient:
     def __init__(self, host, port, ca, prefix, user, password):
         self.host, self.port = host, port
@@ -89,7 +96,7 @@ class SearchClient:
     def connect(self):
         return http.client.HTTPSConnection(self.host, self.port, timeout=25, context=self.context)
 
-    def request(self, method, path, body=None, *, absent=False):
+    def request(self, method, path, body=None, *, absent=False, alias_metadata=False):
         binary = isinstance(body, bytes)
         if body is not None and not binary:
             body = json.dumps(body, ensure_ascii=False).encode()
@@ -98,6 +105,14 @@ class SearchClient:
             with closing(self.connect()) as conn:
                 conn.request(method, "/" + path, body, headers)
                 response = conn.getresponse()
+                if alias_metadata:
+                    # Never interpret a denied, missing, partial or ambiguous reply as an empty slot.
+                    if response.status != 200:
+                        raise unavailable()
+                    raw = response.read(1048577)
+                    if len(raw) > 1048576:
+                        raise unavailable()
+                    return json.loads(raw, object_pairs_hook=_unique_alias_object)
                 if absent and response.status == 404:
                     return {}
                 if not 200 <= response.status < 300:
@@ -106,14 +121,40 @@ class SearchClient:
                 if not isinstance(result, dict) or result.get("_shards", {}).get("failed", 0):
                     raise unavailable()
                 return result
-        except (http.client.HTTPException, OSError, ValueError) as exc:
+        except (http.client.HTTPException, OSError, ValueError, RecursionError) as exc:
             raise unavailable() from exc
 
     def targets(self):
-        names = self.request("GET", "_alias/" + self.alias, absent=True)
-        if any(not re.fullmatch(re.escape(self.prefix) + r"idx_[0-9a-f]{32}", key) for key in names):
+        # SPEC-M8-JOINT: only ask for metadata in this deployment. Never retry globally.
+        # The legacy prefix must not expand into slots owned by other deployments.
+        if self.alias != self.prefix + "current":
             raise unavailable()
-        return list(names)
+        if self.prefix == "soff-dev-b-m8-":
+            pattern = self.prefix + "idx_*"
+        elif re.fullmatch(r"soff-dev-b-m8-[a-z][a-z0-9-]{0,23}-", self.prefix):
+            pattern = self.prefix + "*"
+        elif not hasattr(self, "host") and re.fullmatch(r"m8-test-[0-9a-f]{16}-", self.prefix):
+            # Existing isolated loopback test adapter.
+            pattern = self.prefix + "*"
+        else:
+            raise unavailable()
+        path = pattern + "/_alias?expand_wildcards=all&allow_no_indices=true&ignore_unavailable=false"
+        names = self.request("GET", path, alias_metadata=True)
+        if not isinstance(names, dict):
+            raise unavailable()
+        targets = []
+        for name, metadata in names.items():
+            if (not re.fullmatch(re.escape(self.prefix) + r"idx_[0-9a-f]{32}", name)
+                    or not isinstance(metadata, dict) or set(metadata) != {"aliases"}):
+                raise unavailable()
+            # The new index is unaliased until sync() switches over. Older ones remain unaliased.
+            aliases = metadata["aliases"]
+            if aliases == {}:
+                continue
+            if aliases != {self.alias: {}} or targets:
+                raise unavailable()
+            targets.append(name)
+        return targets
 
     def check(self, db, version, *, serving=False):
         row = db.execute("SELECT index_name FROM b_search_job WHERE release_id=%s AND indexed_at IS NOT NULL",
