@@ -1,0 +1,113 @@
+{
+  "commits": {
+    "a": "5899227e66bc8f094920bd6d3adc7814d74f63ce",
+    "b": "eb8a593889f8acf31714b059877aebd242996355",
+    "main": "0ea94a04ce6dbd1ae444d823eacee5689b6e9cb9"
+  },
+  "a": {
+    "steps": [
+      "verifier-tests",
+      "etl_tests",
+      "frontend-tests",
+      "cli_smoke",
+      "capacity-10000",
+      "frontend_http",
+      "package"
+    ],
+    "simulated_capacity": {
+      "python": "3.14.5",
+      "sqlite": "3.50.4",
+      "system": "Windows",
+      "simulated_count": 10000,
+      "real_public_count": 0,
+      "batches": 10,
+      "seconds": 1.756,
+      "sqlite_bytes": 33427456
+    },
+    "ui_tests_passed": 27,
+    "browser": "PASS A HTTP sessions, claim, review, ETL start and publish, maintenance",
+    "recovery": "PASS mobile catalog retry, network retry, nonblocking detail, late response, release refresh",
+    "push_run_id": 52478685077,
+    "push_status": "success",
+    "api": 24,
+    "etl": 30,
+    "integration": 14,
+    "verifier": 3,
+    "archived_https_csv": {
+      "works": {
+        "count": 192,
+        "p95_ms": 787.62
+      },
+      "statistics": {
+        "count": 48,
+        "p95_ms": 134.05
+      }
+    }
+  },
+  "b_base": {
+    "contract_sha256": "ef30981b05bd6b9e58bcb372fab269d65b7b8ed438afabb7d5cf45f7c2477a48",
+    "scope": "ephemeral loopback",
+    "passed": true,
+    "checks": {
+      "etl": {
+        "exit": 0,
+        "seconds": 13.52,
+        "tests": 247
+      },
+      "api": {
+        "exit": 0,
+        "seconds": 72.61,
+        "tests": 30
+      },
+      "coverage": {
+        "exit": 0,
+        "seconds": 0.78
+      },
+      "ui": {
+        "exit": 0,
+        "seconds": 10.3,
+        "tests": 243
+      },
+      "build": {
+        "exit": 0,
+        "seconds": 4.13
+      }
+    }
+  },
+  "b_candidate": {
+    "contract_sha256": "ef30981b05bd6b9e58bcb372fab269d65b7b8ed438afabb7d5cf45f7c2477a48",
+    "scope": "ephemeral loopback",
+    "passed": true,
+    "checks": {
+      "probe": {
+        "exit": 0,
+        "seconds": 0.14,
+        "tests": 3
+      },
+      "etl": {
+        "exit": 0,
+        "seconds": 11.43,
+        "tests": 247
+      },
+      "api": {
+        "exit": 0,
+        "seconds": 41.49,
+        "tests": 32
+      },
+      "coverage": {
+        "exit": 0,
+        "seconds": 0.31
+      },
+      "ui": {
+        "exit": 0,
+        "seconds": 5.08,
+        "tests": 243
+      },
+      "build": {
+        "exit": 0,
+        "seconds": 3.35
+      }
+    }
+  },
+  "scope": "local isolated tests, external workflow history reported separately"
+}

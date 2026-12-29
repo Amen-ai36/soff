@@ -1,0 +1,17 @@
+Name                      Stmts   Miss  Cover
+---------------------------------------------
+backend_b\__init__.py         0      0   100%
+backend_b\__main__.py       171    143    16%
+backend_b\app.py            266     28    89%
+backend_b\catalog.py        367     27    93%
+backend_b\claims.py         205     50    76%
+backend_b\cloud.py           93     18    81%
+backend_b\css.py            196     26    87%
+backend_b\db.py              83      8    90%
+backend_b\identity.py        81     12    85%
+backend_b\import_etl.py      78     10    87%
+backend_b\joint.py          123     20    84%
+backend_b\portals.py        137     29    79%
+backend_b\task_api.py       129     25    81%
+---------------------------------------------
+TOTAL                      1929    396    79%

@@ -1,0 +1,36 @@
+{
+  "search": {
+    "success": 5145,
+    "p50": 221.605,
+    "p95": 329.353,
+    "p99": 377.017
+  },
+  "detail": {
+    "success": 5146,
+    "p50": 166.412,
+    "p95": 265.835,
+    "p99": 308.182
+  },
+  "stats": {
+    "success": 5147,
+    "p50": 162.64,
+    "p95": 262.2,
+    "p99": 301.83
+  },
+  "requests": 15438,
+  "seconds": 300,
+  "rps": 51.46,
+  "failures": 0,
+  "server_error_rate": 0.0,
+  "completed_queries": 100,
+  "statuses": {
+    "200": 15438
+  },
+  "within_limits": true,
+  "data_version": "dv_ffe662d9adf442eb8d7294ae7144edee",
+  "concurrency": 10,
+  "warmup": 30,
+  "simulated": true,
+  "records": 1000000,
+  "queries_sha256": "9f19d5963056bb8634ba7748b9156ed97bc51c6e7754a401c1718d284a1c81e9"
+}

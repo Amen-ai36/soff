@@ -1,0 +1,4 @@
+test_release_rejections (test_check_public_b.Gate.test_release_rejections) ... ok
+test_route_rejections (test_check_public_b.Gate.test_route_rejections) ... ok
+test_success (test_check_public_b.Gate.test_success) ... ok
+Ran 3 tests. OK

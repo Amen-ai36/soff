@@ -1,0 +1,77 @@
+{
+  "local_only": true,
+  "anonymous_per_minute": 60,
+  "stages": [
+    {
+      "stage": "publication",
+      "simulated": 1000000,
+      "real": 0,
+      "seconds": 100.672,
+      "python_peak_mib": 94.6
+    },
+    {
+      "stage": "css-sync",
+      "simulated": 1000000,
+      "real": 0,
+      "seconds": 104.222,
+      "python_peak_mib": 94.6
+    },
+    {
+      "stage": "cold-ready",
+      "simulated": 1000000,
+      "real": 0,
+      "seconds": 0.149,
+      "python_peak_mib": 94.6
+    },
+    {
+      "stage": "denominator",
+      "simulated": 1000000,
+      "real": 0,
+      "seconds": 0.056,
+      "python_peak_mib": 94.6
+    },
+    {
+      "stage": "denominator",
+      "simulated": 1000000,
+      "real": 0,
+      "seconds": 0.054,
+      "python_peak_mib": 94.6
+    },
+    {
+      "stage": "denominator",
+      "simulated": 1000000,
+      "real": 0,
+      "seconds": 0.063,
+      "python_peak_mib": 94.6
+    },
+    {
+      "stage": "total",
+      "simulated": 1000000,
+      "real": 0,
+      "seconds": 0.193,
+      "python_peak_mib": 94.6
+    },
+    {
+      "stage": "total",
+      "simulated": 1000000,
+      "real": 0,
+      "seconds": 0.181,
+      "python_peak_mib": 94.6
+    },
+    {
+      "stage": "total",
+      "simulated": 1000000,
+      "real": 0,
+      "seconds": 0.096,
+      "python_peak_mib": 94.6
+    }
+  ],
+  "host_samples": 298,
+  "cpu_mean_percent": 81.34,
+  "cpu_peak": 100.0,
+  "memory_peak_GiB": 19.08,
+  "host_io_delta_MiB": {
+    "read_bytes": 85.7,
+    "write_bytes": 1927.7
+  }
+}

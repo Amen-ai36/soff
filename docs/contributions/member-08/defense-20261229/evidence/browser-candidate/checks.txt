@@ -1,0 +1,6 @@
+PASS browser collaboration A01 to A02 and W01 provenance
+PASS browser search, simulated data label and published statistics
+PASS browser owner login, multipart upload and claim submission
+PASS browser administrator login, private evidence download and approval
+PASS browser portal grant, profile save and visibility; search still returns the work
+PASS pg_dump/pg_restore: all selected rows match

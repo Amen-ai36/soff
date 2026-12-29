@@ -1,0 +1,77 @@
+{
+  "smoke_input_counts": {
+    "paper-a": 3,
+    "paper-b": 1,
+    "patent": 1,
+    "project": 1,
+    "awards": 2
+  },
+  "smoke": {
+    "a": {
+      "duplicate": 1,
+      "filtered": 0,
+      "new": 6,
+      "quarantine": 1,
+      "read": 8,
+      "review": 0,
+      "unchanged": 0,
+      "updated": 0,
+      "valid": 7,
+      "withdrawn": 0
+    },
+    "b": {
+      "duplicate": 0,
+      "filtered": 0,
+      "new": 5,
+      "quarantine": 2,
+      "read": 8,
+      "review": 1,
+      "unchanged": 0,
+      "updated": 0,
+      "valid": 5,
+      "withdrawn": 0
+    },
+    "b_exceptions": [
+      [
+        "paper-a#3",
+        "[\"EMPTY_TITLE\"]"
+      ],
+      [
+        "patent#1",
+        "[\"INVALID_PATENT_NO\"]"
+      ],
+      [
+        "paper-b/b-1",
+        "[\"TITLE_CONFLICT\"]"
+      ]
+    ],
+    "manifest_sha256": "5988ee3ec791a4d7f06ac8a65b4c08d57f58e3364efe465210ee9161a1b9a2e6",
+    "public_a": 6,
+    "public_b": 5
+  },
+  "simulated_patent": "SIM-001-A1",
+  "same_doi": true,
+  "normalized_equal_without_unescape": false,
+  "normalized_equal_after_unescape": true,
+  "candidate_manifests": {
+    "b_manifest_sha256": "3007c47dc8d6752235ebbcd4a255f32f8afa125cc656e5e5b8d05f3417e0779b",
+    "end": "2026-12-29T03:06:24+00:00",
+    "identical_rows": {
+      "dblp": 1000000,
+      "epo": 8,
+      "nobel": 36,
+      "nsf": 25
+    },
+    "manifest_sha256": "a77a811388a3db272d31b287abce06470247069e29785edc5abd0e3bed5bee28",
+    "start": "2026-12-29T03:05:47+00:00",
+    "total": 1000069
+  },
+  "manifest_status": "candidate",
+  "types": {
+    "award": 36,
+    "paper": 1000000,
+    "patent": 8,
+    "project": 25
+  },
+  "scope": "Recomputed smoke files and manifests. Full-scale values from archived reports; no independent full B source-ID audit."
+}

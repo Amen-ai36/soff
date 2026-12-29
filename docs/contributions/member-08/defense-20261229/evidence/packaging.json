@@ -1,0 +1,27 @@
+{
+  "a": {
+    "base": "5899227e66bc8f094920bd6d3adc7814d74f63ce",
+    "patch_files": 1,
+    "patch_apply_reverse_check": true,
+    "source_files": 125,
+    "zip_sha256": "238d0411682a8a3b862f96605614fcbcb2247ff81634499b95013c987e11fd30"
+  },
+  "b": {
+    "base": "eb8a593889f8acf31714b059877aebd242996355",
+    "patch_files": 13,
+    "patch_apply_reverse_check": true,
+    "source_files": 173,
+    "zip_sha256": "fdd006c083846fadf3c4ded60f9742b021a4a9510ce1005562ec1deb6c59232a",
+    "dist_files": 25,
+    "dist_sha256": "2a4bb0955edfc6ca75e7386badfc3f9ea82810f8b5e50ac18f6a6e3fa8615a6e"
+  },
+  "post_extract_tests": {
+    "a/service": 24,
+    "a/aetl": 30,
+    "a/aint": 14,
+    "a/aui": 27,
+    "b/etl": 247,
+    "b/probe": 3
+  },
+  "notes": "Subset already counted in the main regression. Patches verified on isolated original file bytes. UI exercise uses local demo database."
+}

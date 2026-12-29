@@ -1,0 +1,57 @@
+{
+  "time": "2026-12-29T16:35:57+08:00",
+  "scope": "Team demonstration origin. Anonymous HTTPS GET, system trust, no redirects. Host and response contents omitted. Fields are selected.",
+  "responses": [
+    {
+      "path": "/",
+      "status": 200,
+      "response_sha256_16": "e9f16148deb59428"
+    },
+    {
+      "path": "/api/v1/b/catalog-status",
+      "status": 404,
+      "response_sha256_16": "3013ad54d1f79d1e"
+    },
+    {
+      "path": "/api/v1/b/works?page_size=1",
+      "status": 404,
+      "response_sha256_16": "3013ad54d1f79d1e"
+    },
+    {
+      "path": "/api/v1/b/stats/types",
+      "status": 404,
+      "response_sha256_16": "3013ad54d1f79d1e"
+    },
+    {
+      "path": "/api/v1/works?page_size=1",
+      "status": 200,
+      "response_sha256_16": "1b6677833b709c60",
+      "total": 6,
+      "data_version_sha256_12": null
+    },
+    {
+      "path": "/api/v1/statistics/distributions?dimension=type",
+      "status": 404,
+      "response_sha256_16": "3013ad54d1f79d1e"
+    },
+    {
+      "path": "/api/v1/catalog",
+      "status": 200,
+      "response_sha256_16": "4d95df768d312cb1"
+    },
+    {
+      "path": "/api/v1/works?scope=dblp-real&simulated=false&page_size=1",
+      "status": 200,
+      "response_sha256_16": "f3f9b190285f9717",
+      "total": 1000000,
+      "data_version_sha256_12": "784ab5c56a98"
+    },
+    {
+      "path": "/api/v1/statistics?scope=dblp-real&simulated=false",
+      "status": 200,
+      "response_sha256_16": "8354bbc70dca2b0e",
+      "total": 1000000,
+      "data_version_sha256_12": "784ab5c56a98"
+    }
+  ]
+}

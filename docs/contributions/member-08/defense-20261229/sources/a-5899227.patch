@@ -1,0 +1,42 @@
+diff --git a/.github/workflows/team-a-checks.yml b/.github/workflows/team-a-checks.yml
+new file mode 100644
+--- /dev/null
++++ b/.github/workflows/team-a-checks.yml
+@@ -0,0 +1,37 @@
++name: A supplemental acceptance
++on:
++  workflow_dispatch:
++  push:
++    branches: [a]
++  pull_request:
++    branches: [a]
++permissions:
++  contents: read
++jobs:
++  integration:
++    runs-on: ubuntu-latest
++    timeout-minutes: 15
++    steps:
++      - uses: actions/checkout@v4
++        with:
++          persist-credentials: false
++      - uses: actions/setup-python@v5
++        with:
++          python-version: '3.13'
++      - uses: actions/setup-node@v4
++        with:
++          node-version: '24'
++      - name: Run service, integration and frontend regression
++        run: |
++          python -B -m unittest discover -s service/tests -v
++          python -B -m unittest discover -s docs/contributions/member-04/implementation/integration -v
++          node --test docs/contributions/member-04/implementation/frontend/test/*.test.mjs
++      - name: Archive backend and frontend together
++        run: |
++          git archive --format=zip --output="$RUNNER_TEMP/a-source.zip" HEAD etl service scripts docs/contributions/member-04/implementation/frontend
++          python -m zipfile -t "$RUNNER_TEMP/a-source.zip"
++      - uses: actions/upload-artifact@v4
++        with:
++          name: a-application-source
++          path: ${{ runner.temp }}/a-source.zip
++          if-no-files-found: error

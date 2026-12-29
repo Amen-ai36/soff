@@ -1,0 +1,11 @@
+# Preserve exact evidence bytes on Windows when checking SHA256SUMS.
+* -text
+**/* -text
+*.png binary
+*.pptx binary
+*.md text eol=lf
+*.py text eol=lf
+*.patch text eol=lf
+*.html -text
+evidence/** whitespace=trailing-space,space-before-tab,cr-at-eol
+*.html whitespace=trailing-space,space-before-tab,cr-at-eol
