@@ -1,0 +1,11 @@
+{
+  "id": "soff-capacity-1000-v1",
+  "scope": "isolated-loopback-only",
+  "freeze_sha256": "fc10cb697a791d942b6cadade56d92c8e7dbcf5caa97d2718a4295cdca5433ec",
+  "stages": [10, 50, 100, 250, 500, 750, 1000],
+  "target_concurrency": 1000,
+  "warmup_seconds": 30,
+  "measure_seconds": 300,
+  "p95_ms": {"search": 2000, "detail": 2000, "stats": 3000},
+  "server_error_rate_exclusive": 0.01
+}
