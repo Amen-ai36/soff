@@ -379,3 +379,21 @@
 | 过程记录 | 合并后 `backend_b` 新增 `test_joint.py`、`test_roles.py` 与迁移 003；云端只读对账未重跑（云端库仍为迁移 [1, 2]）。合并提交 `79b19f1` 已推送，PR #26 更新。 |
 | 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
 | 遗留问题 | 云端库迁移 003 与联合验收（成员 8 `joint-validation.md`）由成员 8/10 推进；其余遗留同 B-M7-019。 |
+
+
+## B-M7-021 对照 A 组启用 B 组 OBS 定时归档（`soff-obs@b`）
+
+| 项 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-29 |
+| 成员 | 成员 7（使用者）；AI 为代码智能体 |
+| 模型 | Claude Sonnet 5.6（`claude-sonnet-5-6`），通过 Claude Code 使用 |
+| 任务 | 按成员 7 授权"对照 A 组的完成"解决 B 组 OBS 归档：检查 A 组 `soff-obs@a` 的配置方式，为 B 组补齐 `/etc/soff-obs/b.env` 并启用 `soff-obs@b.timer`，完成全量快照归档 |
+| 对应 SPEC | SPEC-M7-OBS §6；不改 `etl_b` 代码，不改公共 API/实体/依赖 |
+| 提示词 | [prompts/B-M7-021.md](prompts/B-M7-021.md) 为意图摘要，非逐字记录 |
+| 生成范围 | ECS 运维配置：新增 `/etc/soff-obs/b.env`（仅 `ETL_DB_PATH`，0600）；执行并启用 `soff-obs@b.service`/`soff-obs@b.timer`（共享模板 `/etc/systemd/system/soff-obs@.service` 未改动，A 组目录与服务未触碰）；文档更新 `cloud-sample-validation-20261228.md` §5.3/§6、`SPEC-M7-OBS.md` §6、`etl-implementation-b.md`、`etl_b/README.md`；本记录与提示词摘要 |
+| 测试命令 | `systemctl start soff-obs@b.service`；`journalctl -u soff-obs@b.service`；重复执行验证幂等；`systemctl enable --now soff-obs@b.timer`；`systemctl list-timers "soff-obs*"` |
+| 测试结果 | 首次运行退出码 0：`committed dev/b/datasets/bda5abda5f3648fabba611be6ab6b22a/manifest.json 159 parts`（1,006,537 条真实快照，0 模拟）；回执 `/var/lib/soff-obs-b/96100b25…`（清单 SHA-256 `b51941ef…`）；重复运行 0 秒退出且不重复上传；`soff-obs@b.timer` 已启用（下一次 17:31）。 |
+| 过程记录 | A 组 `soff-obs@a.timer` 用模板 `soff-obs@.timer`（每小时 :30）+ `/etc/soff-obs/a.env`（`ETL_DB_PATH`）；B 组原先只有 disabled 的 timer 且无 `b.env`。按同一方式补 `b.env` 指向 `/opt/soff-m7-20261226/var/crossref-1m/etl.sqlite3`；确认 B 库 `data_version` 仅一个 active 版本（`T42a373b277b9`，1,006,537/0）、`snapshot` 1,006,537 行且 `public` JSON 含匹配 `work_id` 与 `simulated`，与 `archive.py` b 模式兼容。 |
+| 人工审查 | **尚未进行。** 成员 7 需审阅本次改动并补充审查人、日期和结论。 |
+| 遗留问题 | 实例委托仅允许 `dev/b/datasets/*` 的 PutObject：回读、列表、删除仍 403，无法在无控制台账号时验证桶内对象或清理 7 个测试对象；B 组受限 AK/SK 与 `dev/b/raw/`、`dev/b/batches/` 设计前缀仍待组长/成员 1 提供；人工审查（B-M7-001、003、005～021）待成员 7 本人完成。 |
