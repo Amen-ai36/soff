@@ -11,13 +11,17 @@ from etl.management import TaskManager
 
 from .scholars import catalog, public_read
 from .cloud import cloud_reader
+from .dblp_distribution import read_distribution
 from .domain import Service, ServiceError, TYPES
 from .etl_admin import handle_etl_admin, is_etl_admin_path
 
 
-def distribution(service, query):
+def distribution(service, query, dblp=None):
+    cloud = os.getenv("SOFF_DBLP_CLOUD") == "1"
     lists = {"type", "institution_ids", "field_ids"}
     allowed = lists | {"dimension", "year_from", "year_to", "simulated", "query_context", "data_version"}
+    if cloud:
+        allowed = (allowed - {"institution_ids", "field_ids"}) | {"scope"}
     if set(query) - allowed or query.get("dimension") != ["type"]:
         raise ServiceError("INVALID_INPUT", "当前只支持成果类型分布")
     for name, values in query.items():
@@ -39,6 +43,19 @@ def distribution(service, query):
         raise ServiceError("INVALID_INPUT", "筛选参数无效")
     filters = (sorted(query.get("type", ())), low, high,
                sorted(query.get("institution_ids", ())), sorted(query.get("field_ids", ())))
+    if cloud:
+        if single("scope", "dblp-real") != "dblp-real" or simulation != "false":
+            raise ServiceError("INVALID_INPUT", "云端统计仅支持 DBLP 真实批次")
+        if not dblp:
+            raise ServiceError("DEPENDENCY_UNAVAILABLE", "未配置云端统计目录")
+        try:
+            with catalog(dblp) as directory:
+                return read_distribution(directory, cloud_reader, filters,
+                                         single("query_context"), single("data_version"))
+        except ServiceError:
+            raise
+        except (sqlite3.Error, OSError, KeyError, AttributeError, ValueError, TypeError, RuntimeError) as exc:
+            raise ServiceError("DEPENDENCY_UNAVAILABLE", "统计发布数据不可用") from exc
     return service.distribution(os.getenv("SOFF_STATS_SCOPE", "demo"), simulation == "true",
                                 filters, single("query_context"), single("data_version"))
 
@@ -142,7 +159,7 @@ class Handler(BaseHTTPRequestHandler):
         if route == "catalog":
             return {"dblp": bool(self.dblp)}
         if route == "statistics/distributions":
-            return distribution(self.service, query)
+            return distribution(self.service, query, self.dblp)
         if route == "scholars" or route.startswith("scholars/") or route == "statistics/cooperations":
             with catalog(self.dblp) as directory:
                 return public_read(directory, self.service, route, query)

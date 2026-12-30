@@ -241,3 +241,7 @@ Codex GPT-6，受用户委托接入团队冻结百万数据，依据 SPEC-M4-015
 ## 2026-12-30 · A-STATS-01
 
 Codex GPT-6，按用户要求优化 A 组统计，复测统一类型分布和原有综合统计。新增发布摘要校验、冻结版统计读取、只读 HTTP 性能测试和独立样本复算。详见[任务记录](prompts/A-STATS-01.md)和[复测证据](../../contributions/member-03/implementation/stats-performance-1230/README.md)。真实冻结版、模拟基准及正式云端判定分别记录，待团队复核。
+
+## 2026-12-30 · A-CLOUD-STATS-02
+
+Codex GPT-6，按委托为 A 组已有云端 DBLP 发布补齐类型统计。限定只读身份和真实版本，复查云端计数与当前发布指针。见[任务记录和离线验证](prompts/A-CLOUD-STATS-02.md)。待人工复核。
