@@ -1,0 +1,225 @@
+{
+  "sha": "91630b11dcde515734292438cbeb590eadc6b06b",
+  "tree": [
+    {
+      "path": "etl/001_local_etl.sql",
+      "sha": "97d178f88cc6dfa722d8f11cc6d7d0f6c63a03ec",
+      "type": "blob"
+    },
+    {
+      "path": "etl/002_deployment.sql",
+      "sha": "debdeccb589b6476527b0042e0b5800949182bcc",
+      "type": "blob"
+    },
+    {
+      "path": "etl/003_postgres.sql",
+      "sha": "aadcd31b1e00975769be44c29796660f70dc3837",
+      "type": "blob"
+    },
+    {
+      "path": "etl/004_real.sql",
+      "sha": "d66fef22bbafffceba26332b5835a59bcafb5ae8",
+      "type": "blob"
+    },
+    {
+      "path": "etl/__init__.py",
+      "sha": "c55ae44b1add56a073c9645e62dd3b9784481c85",
+      "type": "blob"
+    },
+    {
+      "path": "etl/__main__.py",
+      "sha": "f2adfd4d2776655818a867a74d913c546fe10db8",
+      "type": "blob"
+    },
+    {
+      "path": "etl/acceptance.py",
+      "sha": "b22931ce84addc47b204c51b6f272bf5ee1fc6ff",
+      "type": "blob"
+    },
+    {
+      "path": "etl/catalog.py",
+      "sha": "c34540fdcf19ffc3a1ce4822c74acccbd5c78e14",
+      "type": "blob"
+    },
+    {
+      "path": "etl/cloud.py",
+      "sha": "9ca20f43e2898d532444abc374ad8561838a3553",
+      "type": "blob"
+    },
+    {
+      "path": "etl/deployment.py",
+      "sha": "c5861dbdd0e30576b7f04af156de1af1ed439ddc",
+      "type": "blob"
+    },
+    {
+      "path": "etl/index_feed.py",
+      "sha": "15285226692eb75f4de082303cb160f9972d31ac",
+      "type": "blob"
+    },
+    {
+      "path": "etl/management.py",
+      "sha": "c7afb42a3e1e16fed70036a81f2e95a43c207960",
+      "type": "blob"
+    },
+    {
+      "path": "etl/normalize.py",
+      "sha": "234c26a95caca7a44ef19cb83f5b2f50188431c4",
+      "type": "blob"
+    },
+    {
+      "path": "etl/nsf.py",
+      "sha": "868b12853bd786d5b82f90529e2aba1299d06c62",
+      "type": "blob"
+    },
+    {
+      "path": "etl/openalex.py",
+      "sha": "09afd69fa361e4063276f7e2bb5cdaf13328d9bb",
+      "type": "blob"
+    },
+    {
+      "path": "etl/pipeline.py",
+      "sha": "622af2b904a23fdd9e088504db2f364799b341ed",
+      "type": "blob"
+    },
+    {
+      "path": "etl/public_sample.py",
+      "sha": "7a2d7aa7e6e2ab7ca145b18935416adc4bfd4a29",
+      "type": "blob"
+    },
+    {
+      "path": "etl/real.py",
+      "sha": "3f1f3ac810e5cbbad88815accfadc944868836e7",
+      "type": "blob"
+    },
+    {
+      "path": "etl/real_catalog.py",
+      "sha": "cb14d3e46793681c10672ca661b7339f854883bc",
+      "type": "blob"
+    },
+    {
+      "path": "etl/sources.py",
+      "sha": "25c56602865cf1aabf33dba7035c680896271db4",
+      "type": "blob"
+    },
+    {
+      "path": "etl/tests/benchmark.py",
+      "sha": "ce85559f862e892724887d92e34148c3f376b857",
+      "type": "blob"
+    },
+    {
+      "path": "etl/tests/test_acceptance.py",
+      "sha": "4e6bd1c7743d3c96310e7e676bca2401027368f9",
+      "type": "blob"
+    },
+    {
+      "path": "etl/tests/test_deployment.py",
+      "sha": "adea8006ebfc0b7c41f6fb605c46af6f3e9127ee",
+      "type": "blob"
+    },
+    {
+      "path": "etl/tests/test_index_feed.py",
+      "sha": "d758ab7b41cedf910e51cb39105bdaab20968586",
+      "type": "blob"
+    },
+    {
+      "path": "etl/tests/test_nsf.py",
+      "sha": "d0b6f9ece25df1bd84cff6f40c8d6412019aca09",
+      "type": "blob"
+    },
+    {
+      "path": "etl/tests/test_openalex.py",
+      "sha": "b31975f181b100e9ae5fa4bb36eb5709468954fa",
+      "type": "blob"
+    },
+    {
+      "path": "etl/tests/test_pipeline.py",
+      "sha": "f7ace70d3c648e8afa895967fd2d1decd9b952ba",
+      "type": "blob"
+    },
+    {
+      "path": "etl/tests/test_real.py",
+      "sha": "c84f65cc7e1e13b380cc366ac798b64d37289b81",
+      "type": "blob"
+    },
+    {
+      "path": "service/005_dblp_index.sql",
+      "sha": "f1428b623ffaa599845afa8ab200e025643acba5",
+      "type": "blob"
+    },
+    {
+      "path": "service/006_portal.sql",
+      "sha": "035265fea4af55fadb19992bfe02bc2424b0dd23",
+      "type": "blob"
+    },
+    {
+      "path": "service/007_cloud.sql",
+      "sha": "35ee94631bed8825dbdc8ecff8844fab968c8035",
+      "type": "blob"
+    },
+    {
+      "path": "service/__init__.py",
+      "sha": "079080adb2f15a610b6cbcf4b19018b4a78ea814",
+      "type": "blob"
+    },
+    {
+      "path": "service/api.py",
+      "sha": "f75c1fae076cc251373c751b6bf7dd6f7f0b5a29",
+      "type": "blob"
+    },
+    {
+      "path": "service/cloud.py",
+      "sha": "31083ecae48691df9785be0553749fc1a0121b96",
+      "type": "blob"
+    },
+    {
+      "path": "service/domain.py",
+      "sha": "d0ade10488c560d24851b8fc74c5708312bb6fa7",
+      "type": "blob"
+    },
+    {
+      "path": "service/etl_admin.py",
+      "sha": "0f27e6f5ebd3c599fc52036f2069d4aeb41d1bf5",
+      "type": "blob"
+    },
+    {
+      "path": "service/scholars.py",
+      "sha": "b7271bc1ed5770252d2215795c0323205d291a40",
+      "type": "blob"
+    },
+    {
+      "path": "service/tests/test_cloud.py",
+      "sha": "b47397f2d9c0595d32d20d75e37ebe93141e323b",
+      "type": "blob"
+    },
+    {
+      "path": "service/tests/test_dblp_archive.py",
+      "sha": "3e95bde33c0c36789e6bdd301375f778654ea4cd",
+      "type": "blob"
+    },
+    {
+      "path": "service/tests/test_domain.py",
+      "sha": "9965c2861f52ace36b1d29a6b3ab8a219c6a4392",
+      "type": "blob"
+    },
+    {
+      "path": "service/tests/test_etl_admin.py",
+      "sha": "51a1ea48e2de629093e9c7d7d82a08a0f4449dd8",
+      "type": "blob"
+    },
+    {
+      "path": "service/tests/test_etl_http.py",
+      "sha": "1b019a54c88c8bca4155e679879d762f4e09ded0",
+      "type": "blob"
+    },
+    {
+      "path": "service/tests/test_member3_http.py",
+      "sha": "53277038a5ad7d6a2278e319cc783af347d7c202",
+      "type": "blob"
+    },
+    {
+      "path": "service/tests/test_scholars.py",
+      "sha": "9cad1701330099295b7f79ded372c22f85dc912b",
+      "type": "blob"
+    }
+  ]
+}

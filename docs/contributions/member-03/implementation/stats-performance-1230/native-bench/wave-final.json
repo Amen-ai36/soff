@@ -1,0 +1,221 @@
+{
+  "scope": "loopback synthetic HTTP, statistics only, process warmed by one request",
+  "endpoint": "/api/v1/statistics/distributions?dimension=type&simulated=true",
+  "simulated": 1000069,
+  "real": 0,
+  "source": {
+    "tree": "91630b11dcde515734292438cbeb590eadc6b06b",
+    "checked": 44,
+    "changed": {
+      "etl/catalog.py": "fef5b807d665566e6e32f6606e72e34abc2ac67a",
+      "service/api.py": "7a93ee35db0f4b30bc98dafb6978806341604f12",
+      "service/domain.py": "8e15d4521ac599d83970280b9378eda51520bb4b"
+    }
+  },
+  "sqlite": "3.50.4",
+  "python": "3.14.5",
+  "platform": "Windows",
+  "utc": "2026-12-30T02:39:09.806679+00:00",
+  "database_sha256": "b72ff15701ef23ee36db96f77fd195312a27321c309c8791163ec4b9beaaea8f",
+  "database_bytes": 276570112,
+  "response_sha256": "754237daf351830411219b703d79f235e7b3b7a45c2fc1adc116027d04b01903",
+  "summary": {
+    "run": "wave",
+    "samples": 30,
+    "http_200": 30,
+    "incorrect": 0,
+    "errors": 0,
+    "workers": 30,
+    "first_ms": 3.1239,
+    "seconds": 0.02962,
+    "requests_per_second": 1012.8155,
+    "peak_process_rss_bytes": 38834176,
+    "process_cpu_seconds": 0.15625,
+    "p50_ms": 16.0046,
+    "p95_ms": 28.2054,
+    "p99_ms": 28.5225
+  },
+  "percentile_method": "nearest rank on measured GETs, request start through full response body",
+  "samples": [
+    {
+      "start_s": 9.8e-05,
+      "worker": 0,
+      "iteration": 0,
+      "ms": 5.7687
+    },
+    {
+      "start_s": 0.000187,
+      "worker": 1,
+      "iteration": 0,
+      "ms": 15.1378
+    },
+    {
+      "start_s": 0.000237,
+      "worker": 2,
+      "iteration": 0,
+      "ms": 20.1961
+    },
+    {
+      "start_s": 0.000312,
+      "worker": 3,
+      "iteration": 0,
+      "ms": 13.2753
+    },
+    {
+      "start_s": 0.000364,
+      "worker": 7,
+      "iteration": 0,
+      "ms": 8.5037
+    },
+    {
+      "start_s": 0.000409,
+      "worker": 6,
+      "iteration": 0,
+      "ms": 9.1723
+    },
+    {
+      "start_s": 0.000454,
+      "worker": 5,
+      "iteration": 0,
+      "ms": 18.3771
+    },
+    {
+      "start_s": 0.00048,
+      "worker": 8,
+      "iteration": 0,
+      "ms": 12.3429
+    },
+    {
+      "start_s": 0.000533,
+      "worker": 9,
+      "iteration": 0,
+      "ms": 28.2054
+    },
+    {
+      "start_s": 0.000579,
+      "worker": 10,
+      "iteration": 0,
+      "ms": 24.8803
+    },
+    {
+      "start_s": 0.000606,
+      "worker": 12,
+      "iteration": 0,
+      "ms": 12.636
+    },
+    {
+      "start_s": 0.000656,
+      "worker": 11,
+      "iteration": 0,
+      "ms": 27.97
+    },
+    {
+      "start_s": 0.000705,
+      "worker": 13,
+      "iteration": 0,
+      "ms": 26.8187
+    },
+    {
+      "start_s": 0.000739,
+      "worker": 14,
+      "iteration": 0,
+      "ms": 24.6278
+    },
+    {
+      "start_s": 0.000761,
+      "worker": 15,
+      "iteration": 0,
+      "ms": 27.5613
+    },
+    {
+      "start_s": 0.00079,
+      "worker": 16,
+      "iteration": 0,
+      "ms": 20.3295
+    },
+    {
+      "start_s": 0.000822,
+      "worker": 19,
+      "iteration": 0,
+      "ms": 15.1568
+    },
+    {
+      "start_s": 0.000838,
+      "worker": 20,
+      "iteration": 0,
+      "ms": 11.4979
+    },
+    {
+      "start_s": 0.000863,
+      "worker": 18,
+      "iteration": 0,
+      "ms": 16.0046
+    },
+    {
+      "start_s": 0.000885,
+      "worker": 23,
+      "iteration": 0,
+      "ms": 10.1748
+    },
+    {
+      "start_s": 0.000912,
+      "worker": 21,
+      "iteration": 0,
+      "ms": 12.6163
+    },
+    {
+      "start_s": 0.00096,
+      "worker": 24,
+      "iteration": 0,
+      "ms": 28.5225
+    },
+    {
+      "start_s": 0.000994,
+      "worker": 27,
+      "iteration": 0,
+      "ms": 13.6741
+    },
+    {
+      "start_s": 0.001049,
+      "worker": 29,
+      "iteration": 0,
+      "ms": 22.2323
+    },
+    {
+      "start_s": 0.001087,
+      "worker": 28,
+      "iteration": 0,
+      "ms": 15.327
+    },
+    {
+      "start_s": 0.001309,
+      "worker": 17,
+      "iteration": 0,
+      "ms": 17.9354
+    },
+    {
+      "start_s": 0.001361,
+      "worker": 22,
+      "iteration": 0,
+      "ms": 24.9482
+    },
+    {
+      "start_s": 0.001404,
+      "worker": 25,
+      "iteration": 0,
+      "ms": 22.6555
+    },
+    {
+      "start_s": 0.001434,
+      "worker": 26,
+      "iteration": 0,
+      "ms": 15.7778
+    },
+    {
+      "start_s": 0.001759,
+      "worker": 4,
+      "iteration": 0,
+      "ms": 25.6484
+    }
+  ]
+}

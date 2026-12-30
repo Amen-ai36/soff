@@ -1,0 +1,157 @@
+{
+  "scope": "loopback synthetic HTTP, statistics only, process warmed by one request",
+  "endpoint": "/api/v1/statistics?scope=statistics-synthetic-local&simulated=true",
+  "simulated": 1000069,
+  "real": 0,
+  "source": {
+    "tree": "91630b11dcde515734292438cbeb590eadc6b06b",
+    "checked": 44,
+    "changed": {}
+  },
+  "sqlite": "3.50.4",
+  "python": "3.14.5",
+  "platform": "Windows",
+  "utc": "2026-12-30T02:27:40.799958+00:00",
+  "database_sha256": "b72ff15701ef23ee36db96f77fd195312a27321c309c8791163ec4b9beaaea8f",
+  "database_bytes": 276570112,
+  "response_sha256": "6eac96cd429709d007ccab2661d134d6ecf74aa11b211e4de5902d2b2e4cab56",
+  "summary": {
+    "run": "old",
+    "samples": 20,
+    "http_200": 20,
+    "incorrect": 0,
+    "errors": 0,
+    "workers": 1,
+    "first_ms": 6350.2804,
+    "seconds": 154.23723,
+    "requests_per_second": 0.1297,
+    "peak_process_rss_bytes": 1482125312,
+    "process_cpu_seconds": 151.46875,
+    "p50_ms": 7705.8005,
+    "p95_ms": 8232.1231,
+    "p99_ms": 8854.3913
+  },
+  "percentile_method": "nearest rank on measured GETs, request start through full response body",
+  "samples": [
+    {
+      "start_s": 2.5e-05,
+      "worker": 0,
+      "iteration": 0,
+      "ms": 6970.2913
+    },
+    {
+      "start_s": 6.970476,
+      "worker": 0,
+      "iteration": 1,
+      "ms": 6910.373
+    },
+    {
+      "start_s": 13.880928,
+      "worker": 0,
+      "iteration": 2,
+      "ms": 7222.3003
+    },
+    {
+      "start_s": 21.10335,
+      "worker": 0,
+      "iteration": 3,
+      "ms": 7224.4079
+    },
+    {
+      "start_s": 28.327817,
+      "worker": 0,
+      "iteration": 4,
+      "ms": 6986.3515
+    },
+    {
+      "start_s": 35.314459,
+      "worker": 0,
+      "iteration": 5,
+      "ms": 8126.0456
+    },
+    {
+      "start_s": 43.440598,
+      "worker": 0,
+      "iteration": 6,
+      "ms": 8854.3913
+    },
+    {
+      "start_s": 52.295171,
+      "worker": 0,
+      "iteration": 7,
+      "ms": 7697.8915
+    },
+    {
+      "start_s": 59.993149,
+      "worker": 0,
+      "iteration": 8,
+      "ms": 7705.8005
+    },
+    {
+      "start_s": 67.699092,
+      "worker": 0,
+      "iteration": 9,
+      "ms": 7935.7246
+    },
+    {
+      "start_s": 75.634932,
+      "worker": 0,
+      "iteration": 10,
+      "ms": 8225.0587
+    },
+    {
+      "start_s": 83.860186,
+      "worker": 0,
+      "iteration": 11,
+      "ms": 8104.8924
+    },
+    {
+      "start_s": 91.965289,
+      "worker": 0,
+      "iteration": 12,
+      "ms": 7767.1836
+    },
+    {
+      "start_s": 99.732537,
+      "worker": 0,
+      "iteration": 13,
+      "ms": 7870.0669
+    },
+    {
+      "start_s": 107.602702,
+      "worker": 0,
+      "iteration": 14,
+      "ms": 8128.3075
+    },
+    {
+      "start_s": 115.731152,
+      "worker": 0,
+      "iteration": 15,
+      "ms": 7790.4116
+    },
+    {
+      "start_s": 123.521778,
+      "worker": 0,
+      "iteration": 16,
+      "ms": 7546.13
+    },
+    {
+      "start_s": 131.067973,
+      "worker": 0,
+      "iteration": 17,
+      "ms": 7287.2843
+    },
+    {
+      "start_s": 138.355334,
+      "worker": 0,
+      "iteration": 18,
+      "ms": 7649.4035
+    },
+    {
+      "start_s": 146.00488,
+      "worker": 0,
+      "iteration": 19,
+      "ms": 8232.1231
+    }
+  ]
+}

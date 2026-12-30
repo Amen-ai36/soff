@@ -1,0 +1,98 @@
+{
+  "scope": "synthetic isolated HTTP loopback only, type distribution only, no external service",
+  "format": "Each phase has its own monotonic origin. -1 transport, -2 wrong body, -3 interrupted persistence.",
+  "endpoint": "/api/v1/statistics/distributions?dimension=type&simulated=true",
+  "version": "a665eafd6a93dfe20a7328ee6f8b89fe",
+  "simulated": 1000069,
+  "real": 0,
+  "types": {
+    "paper": 1000000,
+    "project": 25,
+    "award": 36,
+    "patent": 8
+  },
+  "workers": 10,
+  "request_mode": "closed loop per worker, no pacing or retry, one persistent loopback connection per worker per phase, checked on each GET. Wall time includes connection setup, latencies exclude initial TCP connect.",
+  "percentile_method": "nearest rank, successful responses, start through HTTP body read",
+  "p95_limit_ms": 3000,
+  "process_note": "server and load driver share the Python process",
+  "database_bytes": 276570112,
+  "database_sha256": "b72ff15701ef23ee36db96f77fd195312a27321c309c8791163ec4b9beaaea8f",
+  "source": {
+    "tree": "91630b11dcde515734292438cbeb590eadc6b06b",
+    "checked": 44,
+    "changed": {
+      "etl/catalog.py": "fef5b807d665566e6e32f6606e72e34abc2ac67a",
+      "service/api.py": "7a93ee35db0f4b30bc98dafb6978806341604f12",
+      "service/domain.py": "8e15d4521ac599d83970280b9378eda51520bb4b"
+    }
+  },
+  "python": "3.14.5",
+  "sqlite": "3.50.4",
+  "platform": "Windows",
+  "response_sha256": "754237daf351830411219b703d79f235e7b3b7a45c2fc1adc116027d04b01903",
+  "warmup": {
+    "phase": "warmup",
+    "started_utc": "2026-12-30T02:33:26.620352+00:00",
+    "finished_utc": "2026-12-30T02:33:56.627268+00:00",
+    "planned_seconds": 30,
+    "elapsed_seconds": 30.0068932,
+    "process_cpu_seconds": 72.109375,
+    "peak_process_rss_bytes": 49262592,
+    "requests": 75057,
+    "statuses": {
+      "200": 75057
+    },
+    "failures": 0,
+    "throughput_success_per_s": 2501.325,
+    "p50_ms": 3.8465,
+    "p95_ms": 5.9326,
+    "p99_ms": 7.0245,
+    "success_by_worker": {
+      "0": 7507,
+      "1": 7562,
+      "2": 7523,
+      "3": 7529,
+      "4": 7516,
+      "5": 7451,
+      "6": 7433,
+      "7": 7513,
+      "8": 7510,
+      "9": 7513
+    },
+    "passed": true
+  },
+  "measure": {
+    "phase": "measure",
+    "started_utc": "2026-12-30T02:33:56.659868+00:00",
+    "finished_utc": "2026-12-30T02:38:56.690432+00:00",
+    "planned_seconds": 300,
+    "elapsed_seconds": 300.0305363,
+    "process_cpu_seconds": 710.109375,
+    "peak_process_rss_bytes": 176234496,
+    "requests": 766499,
+    "statuses": {
+      "200": 766499
+    },
+    "failures": 0,
+    "throughput_success_per_s": 2554.737,
+    "p50_ms": 3.7759,
+    "p95_ms": 5.749,
+    "p99_ms": 6.7729,
+    "success_by_worker": {
+      "0": 76416,
+      "1": 76146,
+      "2": 76233,
+      "3": 77047,
+      "4": 76720,
+      "5": 77042,
+      "6": 76918,
+      "7": 76055,
+      "8": 76767,
+      "9": 77155
+    },
+    "passed": true
+  },
+  "passed": true,
+  "sample_sha256": "84c5c5174ecb7942e5734c4cf5ca44d60508b7c0aee01dac5d3597fcc5d600b3"
+}

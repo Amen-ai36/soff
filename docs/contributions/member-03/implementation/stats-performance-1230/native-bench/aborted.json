@@ -1,0 +1,37 @@
+{
+  "scope": "synthetic-only, loopback, distributions?dimension=type&simulated=true, incomplete attempts, not counted in passing results",
+  "cases": [
+    {
+      "phase": "10x100 short-connection trial after /statistics and type single-thread runs",
+      "snapshot": "a665eafd6a93dfe20a7328ee6f8b89fe",
+      "queue": 5,
+      "planned": 1000,
+      "first_ms": 24.5684,
+      "passed": false,
+      "error": "WinError 10060 (HTTPConnection.connect); incomplete sample file, no controlled failure count. Cause unconfirmed."
+    },
+    {
+      "queue": 128,
+      "client": "one HTTP connection per GET, 10 unpaced workers",
+      "phase": "warmup",
+      "started_utc": "2026-12-30T02:31:44.761985+00:00",
+      "finished_utc": "2026-12-30T02:32:03.246369+00:00",
+      "planned_seconds": 30,
+      "elapsed_seconds": 18.4843605,
+      "process_cpu_seconds": 75.625,
+      "peak_process_rss_bytes": 40431616,
+      "requests": 19134,
+      "statuses": {
+        "200": 19113,
+        "-1": 21
+      },
+      "failures": 21,
+      "throughput_success_per_s": 1034.009,
+      "p50_ms": 9.4579,
+      "p95_ms": 12.07,
+      "p99_ms": 13.8184,
+      "passed": false,
+      "error": "21 connection or HTTP transport errors, stopped after three per worker could trigger abort. Temporary port exhaustion suspected, not confirmed."
+    }
+  ]
+}

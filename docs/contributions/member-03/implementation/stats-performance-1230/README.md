@@ -20,7 +20,16 @@
 
 [校准明细](frozen/preflight.json) · [分位数和状态](frozen/summary.json) · [逐词检索](frozen/search-by-query.json) · [资源记录](frozen/resources.json) · [复算及样本摘要](frozen/verification.json) · [执行文件摘要](frozen/sources.json)
 
-交付包附 `private-run/samples.jsonl.gz`，不含检索原文、身份令牌和记录内容。将其与同目录的三个 JSON 放在一起，在解压目录执行 `python -I -B a/scripts/verify_perf_a.py private-run` 可验证计时顺序、复用规则、分位数、错误和门槛。预热仅保留汇总。
+## 从仓库离线复算
+
+运行环境为 Python 3.11 或更高版本，只用标准库。从仓库根目录依次执行以下命令，无需数据库和服务器账号。第一条核验[真实数据计时样本](frozen/samples.jsonl.gz)的顺序、详情复用、各分位、错误和门槛，第二条复算[本机模拟实验](native-bench/EXPERIMENT.md)。真实数据预热期仅保留汇总。样本不含检索原文、身份令牌或成果内容。
+
+```sh
+python -I -B scripts/verify_perf_a.py docs/contributions/member-03/implementation/stats-performance-1230/frozen
+python -I -B docs/contributions/member-03/implementation/stats-performance-1230/native-bench/verify.py
+```
+
+文中开发分支和提交号对应本地开发历史。若需进一步核对执行文件，可按 [sources.json](frozen/sources.json) 的文件路径逐项计算 SHA-256。压缩的统计样本分别以 [verification.json](frozen/verification.json) 和 [steady.json](native-bench/steady.json) 中的 `sample_sha256` 为准。
 
 ## 接口和适用条件
 

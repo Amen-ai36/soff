@@ -1,0 +1,161 @@
+{
+  "scope": "loopback synthetic HTTP, statistics only, process warmed by one request",
+  "endpoint": "/api/v1/statistics/distributions?dimension=type&simulated=true",
+  "simulated": 1000069,
+  "real": 0,
+  "source": {
+    "tree": "91630b11dcde515734292438cbeb590eadc6b06b",
+    "checked": 44,
+    "changed": {
+      "etl/catalog.py": "fef5b807d665566e6e32f6606e72e34abc2ac67a",
+      "service/api.py": "7a93ee35db0f4b30bc98dafb6978806341604f12",
+      "service/domain.py": "8e15d4521ac599d83970280b9378eda51520bb4b"
+    }
+  },
+  "sqlite": "3.50.4",
+  "python": "3.14.5",
+  "platform": "Windows",
+  "utc": "2026-12-30T02:39:05.585053+00:00",
+  "database_sha256": "b72ff15701ef23ee36db96f77fd195312a27321c309c8791163ec4b9beaaea8f",
+  "database_bytes": 276570112,
+  "response_sha256": "754237daf351830411219b703d79f235e7b3b7a45c2fc1adc116027d04b01903",
+  "summary": {
+    "run": "type",
+    "samples": 20,
+    "http_200": 20,
+    "incorrect": 0,
+    "errors": 0,
+    "workers": 1,
+    "first_ms": 2.5032,
+    "seconds": 0.130914,
+    "requests_per_second": 152.7718,
+    "peak_process_rss_bytes": 34643968,
+    "process_cpu_seconds": 0.03125,
+    "p50_ms": 2.625,
+    "p95_ms": 15.4323,
+    "p99_ms": 23.3586
+  },
+  "percentile_method": "nearest rank on measured GETs, request start through full response body",
+  "samples": [
+    {
+      "start_s": 3.1e-05,
+      "worker": 0,
+      "iteration": 0,
+      "ms": 3.0787
+    },
+    {
+      "start_s": 0.003203,
+      "worker": 0,
+      "iteration": 1,
+      "ms": 1.8054
+    },
+    {
+      "start_s": 0.005043,
+      "worker": 0,
+      "iteration": 2,
+      "ms": 14.2631
+    },
+    {
+      "start_s": 0.019337,
+      "worker": 0,
+      "iteration": 3,
+      "ms": 12.7937
+    },
+    {
+      "start_s": 0.032175,
+      "worker": 0,
+      "iteration": 4,
+      "ms": 23.3586
+    },
+    {
+      "start_s": 0.0556,
+      "worker": 0,
+      "iteration": 5,
+      "ms": 2.8571
+    },
+    {
+      "start_s": 0.058529,
+      "worker": 0,
+      "iteration": 6,
+      "ms": 15.4323
+    },
+    {
+      "start_s": 0.073993,
+      "worker": 0,
+      "iteration": 7,
+      "ms": 14.3338
+    },
+    {
+      "start_s": 0.088365,
+      "worker": 0,
+      "iteration": 8,
+      "ms": 2.0511
+    },
+    {
+      "start_s": 0.090454,
+      "worker": 0,
+      "iteration": 9,
+      "ms": 1.7434
+    },
+    {
+      "start_s": 0.092229,
+      "worker": 0,
+      "iteration": 10,
+      "ms": 8.9939
+    },
+    {
+      "start_s": 0.101288,
+      "worker": 0,
+      "iteration": 11,
+      "ms": 2.0759
+    },
+    {
+      "start_s": 0.103424,
+      "worker": 0,
+      "iteration": 12,
+      "ms": 2.1168
+    },
+    {
+      "start_s": 0.105574,
+      "worker": 0,
+      "iteration": 13,
+      "ms": 2.0467
+    },
+    {
+      "start_s": 0.107672,
+      "worker": 0,
+      "iteration": 14,
+      "ms": 2.2184
+    },
+    {
+      "start_s": 0.109938,
+      "worker": 0,
+      "iteration": 15,
+      "ms": 2.6121
+    },
+    {
+      "start_s": 0.112604,
+      "worker": 0,
+      "iteration": 16,
+      "ms": 2.7102
+    },
+    {
+      "start_s": 0.115349,
+      "worker": 0,
+      "iteration": 17,
+      "ms": 2.625
+    },
+    {
+      "start_s": 0.118008,
+      "worker": 0,
+      "iteration": 18,
+      "ms": 10.8368
+    },
+    {
+      "start_s": 0.128938,
+      "worker": 0,
+      "iteration": 19,
+      "ms": 1.8584
+    }
+  ]
+}

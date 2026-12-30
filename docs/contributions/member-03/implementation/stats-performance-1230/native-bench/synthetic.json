@@ -1,0 +1,51 @@
+{
+  "kind": "isolated-synthetic-only",
+  "rows": 1000069,
+  "summary": {
+    "snapshot_id": "a665eafd6a93dfe20a7328ee6f8b89fe",
+    "replay": false,
+    "counts": {
+      "NEW": 1000069,
+      "UPDATED": 0,
+      "DELETED": 0,
+      "UNCHANGED": 0,
+      "CONFLICT": 0,
+      "FAILED": 0
+    },
+    "real_public_count": 0,
+    "simulated_count": 1000069,
+    "by_type": {
+      "real": {},
+      "simulated": {
+        "award": 36,
+        "paper": 1000000,
+        "patent": 8,
+        "project": 25
+      }
+    }
+  },
+  "fixture": {
+    "scope": "statistics-synthetic-local",
+    "types": {
+      "paper": 1000000,
+      "project": 25,
+      "award": 36,
+      "patent": 8
+    },
+    "simulated": true,
+    "version": "synthetic-1",
+    "field_mod": 17,
+    "institution_mod": 97,
+    "missing_year_mod": 11
+  },
+  "built_seconds": 2.3170842000001812,
+  "utc": "2026-12-30T02:26:54.168589+00:00",
+  "database_bytes": 276570112,
+  "database_sha256": "b72ff15701ef23ee36db96f77fd195312a27321c309c8791163ec4b9beaaea8f",
+  "baseline": {
+    "tree": "91630b11dcde515734292438cbeb590eadc6b06b",
+    "checked": 44,
+    "changed": {}
+  },
+  "sqlite": "3.50.4"
+}
