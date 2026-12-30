@@ -1,0 +1,23 @@
+{"stage": "preflight", "checked": 0, "seconds": 0.67, "source": 1000000, "rds": 1000000, "css": 1000000, "real": 1000000, "simulated": 0, "source_distinct": 1000000, "requested": 1000000, "rds_read_only": true, "rds_tls_verified": true, "css_tls_verified": true, "shards": 1, "profile": "A-DBLP-paper"}
+{"stage": "progress", "checked": 50000, "seconds": 17.916}
+{"stage": "progress", "checked": 100000, "seconds": 30.593}
+{"stage": "progress", "checked": 150000, "seconds": 43.528}
+{"stage": "progress", "checked": 200000, "seconds": 56.238}
+{"stage": "progress", "checked": 250000, "seconds": 69.356}
+{"stage": "progress", "checked": 300000, "seconds": 82.31}
+{"stage": "progress", "checked": 350000, "seconds": 95.049}
+{"stage": "progress", "checked": 400000, "seconds": 107.796}
+{"stage": "progress", "checked": 450000, "seconds": 120.687}
+{"stage": "progress", "checked": 500000, "seconds": 133.331}
+{"stage": "progress", "checked": 550000, "seconds": 145.932}
+{"stage": "progress", "checked": 600000, "seconds": 157.931}
+{"stage": "progress", "checked": 650000, "seconds": 169.315}
+{"stage": "progress", "checked": 700000, "seconds": 178.866}
+{"stage": "progress", "checked": 750000, "seconds": 188.695}
+{"stage": "progress", "checked": 800000, "seconds": 199.296}
+{"stage": "progress", "checked": 850000, "seconds": 209.839}
+{"stage": "progress", "checked": 900000, "seconds": 219.041}
+{"stage": "progress", "checked": 950000, "seconds": 228.929}
+{"stage": "progress", "checked": 1000000, "seconds": 235.82}
+{"stage": "complete", "checked": 1000000, "seconds": 236.089, "passed": true, "full": true, "profile": "A-DBLP-paper", "real": 1000000, "simulated": 0, "shards": 1, "source_digest_matched": true, "version_match": true, "counts_rechecked": true, "rds_fields": 7, "css_fields": 4, "content_matched": 1000000, "matched_ids": 1000000, "reverse_method": "unique_source_plus_inclusion_and_equal_counts", "id_differences": 0, "assumes_immutable_index": true, "independent_reverse_scan": false}
+{"stage": "audit_exit", "code": 0, "stderr_bytes": 0}

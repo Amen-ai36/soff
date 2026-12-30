@@ -1,0 +1,11 @@
+{"phase": "course_probes", "reader": "joint_before", "codes": [200, 200]}
+{"phase": "backup_ready"}
+{"phase": "course_installed"}
+{"phase": "frozen_regression", "queries": 100, "details": 90, "filters": 4, "homonyms": 2, "version_rejection": true}
+{"phase": "course_probes", "reader": "course", "codes": [200, 200, 200, 200, 409, 400, 409, 200, 200]}
+{"phase": "course_probes", "reader": "course_detail", "codes": [200]}
+{"phase": "reader_passed", "reader": "course", "total": 1000069, "two_types": 61, "year_range": 142312, "first_page": 5, "last_page": 4, "detail": true}
+{"phase": "course_probes", "reader": "joint", "codes": [200, 200, 200, 200, 409, 400, 409, 200, 200]}
+{"phase": "course_probes", "reader": "joint_detail", "codes": [200]}
+{"phase": "reader_passed", "reader": "joint", "total": 1000069, "two_types": 61, "year_range": 142312, "first_page": 5, "last_page": 4, "detail": true}
+{"phase": "course_verified", "other_reader_processes": 0, "scope": "soff-scale-1m-v1", "files": {"reader.py": "2e7bdaf075a54213c3a322073c222a125fd6d981ef9895639c8f7757e76e3e3f", "frozen.py": "8745e96299006c5c1841c1533d97a4a3035c0b9f7a3753a4eb571a5685b5141c", "freeze_build.py": "4f4cee64d2e6d812a065d59fa0fbd3b92cb4eac207798d3dc7de01b1b1442a18"}, "source_unchanged": true, "lock": "fc10cb697a791d942b6cadade56d92c8e7dbcf5caa97d2718a4295cdca5433ec", "ts": 1798602267.3947787}

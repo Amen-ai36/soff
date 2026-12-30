@@ -1,0 +1,3 @@
+{"stage": "preflight", "checked": 0, "seconds": 0.442, "rds": 1000069, "css": 1000069, "types": {"paper": 1000000, "project": 25, "award": 36, "patent": 8}, "shards": 1, "requested": 100, "rds_repeatable_read": true, "rds_read_only": true, "rds_tls_verified": true, "css_tls_verified": true}
+{"stage": "stopped", "checked": 0, "seconds": 0.498, "passed": false, "where": "page_comparison", "error": "css_projection"}
+{"stage": "audit_exit", "code": 1, "stderr_bytes": 0}

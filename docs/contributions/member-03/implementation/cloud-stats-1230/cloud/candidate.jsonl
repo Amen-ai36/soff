@@ -1,0 +1,6 @@
+{"phase": "smoke_ok", "endpoint": "api", "legacy_only": true, "total": 1000000, "version": "dblp-real-8eb60dc02b60a315"}
+{"phase": "smoke_ok", "endpoint": "nginx-https", "legacy_only": true, "total": 1000000, "version": "dblp-real-8eb60dc02b60a315"}
+{"phase": "staged", "files": {"service/api.py": "1a0a22215d98d6546e3a438ae2a3ea968a6334568914bed834913d8016892956", "service/domain.py": "98b574024f894075e69dc6445d41e83b285ac6bf370ada47c4d049592dc7170a", "service/dblp_distribution.py": "a046f66bfefcc7a266bd0124de16cd0bd9b8c5a632890941e854efb7c321fb1c", "etl/catalog.py": "b6fc6c5cda4accf20cc97070f20508467e08f2036ce062215c29e19ba103e064"}}
+{"phase": "filters", "range_total": 142306, "errors_checked": 6}
+{"phase": "smoke_ok", "endpoint": "api", "legacy_only": false, "total": 1000000, "version": "dblp-real-8eb60dc02b60a315"}
+{"phase": "stage_passed"}

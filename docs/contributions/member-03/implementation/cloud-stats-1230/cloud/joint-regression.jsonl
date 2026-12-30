@@ -1,0 +1,2 @@
+{"phase": "joint_search", "queries": 100, "nonempty": 90, "filters": 4, "distributions": 4, "calibrated": [142306, 8, 25, 36]}
+{"phase": "joint_regression_passed", "scope": "soff-scale-1m-v1", "query_count": 100, "details": 90, "scope_checks": true, "rds_css_and_snapshot_details_match": true, "ts": 1798602302.059325}

@@ -1,0 +1,69 @@
+{
+  "passed": false,
+  "version": "dblp-real-8eb60dc02b60a315",
+  "requests": 140,
+  "max_requests_in_60s": 55,
+  "phases": {
+    "smoke": {
+      "requests": 5,
+      "success_rate": 1.0,
+      "waves": 0,
+      "passed": true,
+      "stopped_for": null,
+      "elapsed_s": 0.393157,
+      "cooldown_s": null,
+      "counts": {
+        "statistics": 1,
+        "distribution": 1,
+        "works": 2,
+        "detail": 1
+      },
+      "p95_ms": {
+        "detail": 84.9089,
+        "distribution": 71.4067,
+        "statistics": 82.439,
+        "works": 79.2484
+      }
+    },
+    "steady": {
+      "requests": 130,
+      "success_rate": 1.0,
+      "waves": 13,
+      "passed": false,
+      "stopped_for": "p95_works",
+      "elapsed_s": 153.161197,
+      "cooldown_s": 8.945,
+      "counts": {
+        "statistics": 13,
+        "works": 104,
+        "distribution": 13
+      },
+      "p95_ms": {
+        "distribution": 349.0596,
+        "statistics": 411.1316,
+        "works": 606.624
+      }
+    },
+    "post": {
+      "requests": 5,
+      "success_rate": 1.0,
+      "waves": 0,
+      "passed": true,
+      "stopped_for": null,
+      "elapsed_s": 0.372609,
+      "cooldown_s": 26.65,
+      "counts": {
+        "statistics": 1,
+        "distribution": 1,
+        "works": 2,
+        "detail": 1
+      },
+      "p95_ms": {
+        "detail": 67.786,
+        "distribution": 72.6122,
+        "statistics": 102.5528,
+        "works": 82.6114
+      }
+    }
+  }
+}

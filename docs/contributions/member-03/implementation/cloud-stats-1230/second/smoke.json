@@ -1,0 +1,57 @@
+{
+  "phase": "smoke",
+  "started_utc": "2026-12-30T03:32:24.147199+00:00",
+  "finished_utc": "2026-12-30T03:32:24.540431+00:00",
+  "elapsed_s": 0.393157,
+  "requests": 5,
+  "waves": 0,
+  "passed": true,
+  "stopped_for": null,
+  "failures": 0,
+  "errors": {},
+  "statuses": {
+    "200": 5
+  },
+  "rps": 12.7176,
+  "p95_limits_ms": {
+    "works": 2000,
+    "detail": 2000,
+    "statistics": 3000,
+    "distribution": 3000
+  },
+  "per_op": {
+    "works": {
+      "success": 2,
+      "p50_ms": 72.6416,
+      "p95_ms": 79.2484,
+      "p99_ms": 79.2484
+    },
+    "detail": {
+      "success": 1,
+      "p50_ms": 84.9089,
+      "p95_ms": 84.9089,
+      "p99_ms": 84.9089
+    },
+    "statistics": {
+      "success": 1,
+      "p50_ms": 82.439,
+      "p95_ms": 82.439,
+      "p99_ms": 82.439
+    },
+    "distribution": {
+      "success": 1,
+      "p50_ms": 71.4067,
+      "p95_ms": 71.4067,
+      "p99_ms": 71.4067
+    }
+  },
+  "overall": {
+    "success": 5,
+    "p50_ms": 79.2484,
+    "p95_ms": 84.9089,
+    "p99_ms": 84.9089
+  },
+  "version": "dblp-real-8eb60dc02b60a315",
+  "scope": "A DBLP HTTPS read only",
+  "concurrency": 1
+}

@@ -1,0 +1,4 @@
+{"phase": "filters", "range_total": 142306, "errors_checked": 6}
+{"phase": "smoke_ok", "endpoint": "api", "legacy_only": false, "total": 1000000, "version": "dblp-real-8eb60dc02b60a315"}
+{"phase": "smoke_ok", "endpoint": "nginx-https", "legacy_only": false, "total": 1000000, "version": "dblp-real-8eb60dc02b60a315"}
+{"phase": "production_verified", "release": "c87b06a", "api": true, "adapter": true, "tls": true, "renewal_timer": true, "nginx": true, "ts": 1798602446.337129}

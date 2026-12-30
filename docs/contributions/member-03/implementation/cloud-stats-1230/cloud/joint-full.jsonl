@@ -1,0 +1,23 @@
+{"stage": "preflight", "checked": 0, "seconds": 0.444, "rds": 1000069, "css": 1000069, "types": {"paper": 1000000, "project": 25, "award": 36, "patent": 8}, "shards": 1, "requested": 1000069, "rds_repeatable_read": true, "rds_read_only": true, "rds_tls_verified": true, "css_tls_verified": true}
+{"stage": "progress", "checked": 51000, "seconds": 2.938, "batches": 17}
+{"stage": "progress", "checked": 102000, "seconds": 5.449, "batches": 34}
+{"stage": "progress", "checked": 150000, "seconds": 7.82, "batches": 50}
+{"stage": "progress", "checked": 201000, "seconds": 10.309, "batches": 67}
+{"stage": "progress", "checked": 252000, "seconds": 12.837, "batches": 84}
+{"stage": "progress", "checked": 300000, "seconds": 15.111, "batches": 100}
+{"stage": "progress", "checked": 351000, "seconds": 17.633, "batches": 117}
+{"stage": "progress", "checked": 402000, "seconds": 20.019, "batches": 134}
+{"stage": "progress", "checked": 450000, "seconds": 22.395, "batches": 150}
+{"stage": "progress", "checked": 501000, "seconds": 24.949, "batches": 167}
+{"stage": "progress", "checked": 552000, "seconds": 27.467, "batches": 184}
+{"stage": "progress", "checked": 600000, "seconds": 29.836, "batches": 200}
+{"stage": "progress", "checked": 651000, "seconds": 32.379, "batches": 217}
+{"stage": "progress", "checked": 702000, "seconds": 34.964, "batches": 234}
+{"stage": "progress", "checked": 750000, "seconds": 37.364, "batches": 250}
+{"stage": "progress", "checked": 801000, "seconds": 39.831, "batches": 267}
+{"stage": "progress", "checked": 852000, "seconds": 42.345, "batches": 284}
+{"stage": "progress", "checked": 900000, "seconds": 44.677, "batches": 300}
+{"stage": "progress", "checked": 951000, "seconds": 47.121, "batches": 317}
+{"stage": "progress", "checked": 1000069, "seconds": 49.516, "batches": 334}
+{"stage": "complete", "checked": 1000069, "seconds": 49.966, "passed": true, "full": true, "scope": "joint_A_frozen_4_types", "types": {"paper": 1000000, "award": 36, "project": 25, "patent": 8}, "expected_types": {"paper": 1000000, "project": 25, "award": 36, "patent": 8}, "batches": 334, "shards": 1, "counts_rechecked": true, "matched_bodies": 1000069, "matched_ids": 1000069, "id_sha256": "41efc4407f64eb689ae2a72aa8f5898ffde66cf9c99372e7b3db60470e3e57ff", "rds_id_sha256": "41efc4407f64eb689ae2a72aa8f5898ffde66cf9c99372e7b3db60470e3e57ff", "css_id_sha256": "41efc4407f64eb689ae2a72aa8f5898ffde66cf9c99372e7b3db60470e3e57ff", "id_digest_order": "ascending work_id + LF", "independent_reverse_scan": true, "rds_only": 0, "css_only": 0, "unique_ids": true, "source_comparison": "external", "requires_immutable_css_index": true}
+{"stage": "audit_exit", "code": 0, "stderr_bytes": 0}

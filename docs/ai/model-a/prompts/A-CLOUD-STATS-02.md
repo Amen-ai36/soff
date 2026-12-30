@@ -9,4 +9,8 @@
 - `service/tests/test_dblp_distribution.py` 先复现默认误走本地统计的缺口。首轮 9 项中 5 项断言失败、3 项报错、1 项通过。修复后增加旧路由兼容、逐次校验及依赖故障测试。使用本机模拟 RDS 和 CSS 的返回值进行离线测试。
 - 执行 `python -B -m unittest service.tests.test_dblp_distribution service.tests.test_cloud service.tests.test_domain`，新增测试 12 项，合计 24 项通过。三个 Python 文件均通过 Python 3.10 语法解析。
 
-此记录限适配器和离线回归。真实部署、RDS/CSS 逐 ID 对账及公网性能需核对对应环境的单独报告。未变更数据库表、发布指针或四类课程数据公开范围，待团队人工复核。
+## 云端验收与归档
+
+按用户委托部署 A 组统计优化并验证真实公网、RDS 和 CSS。参照 SPEC-M4-009、SPEC-A-STATS-01 与上述云端规范，独立课程读取脚本补齐类型分布分支。首次对账发现 CSS 冗余标题字段，核对其与正文标题一致后重新全量扫描。保留两次提前停止的测量。正式轮 280 次公网读取通过，前后端各项技术证据见[云端验收记录](../../../contributions/member-03/implementation/cloud-stats-1230/README.md)。
+
+为公开归档移除服务端特有标识符，使用受限环境变量并校验格式。复核命令见验收目录的说明。未变更数据库表、发布指针或四类课程数据公开范围，待团队人工复核。

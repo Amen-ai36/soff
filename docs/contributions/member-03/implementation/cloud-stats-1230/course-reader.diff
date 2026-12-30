@@ -1,0 +1,5 @@
+--- a/reader.py
++++ b/reader.py
+@@ -27 +27 @@
+- if path.endswith(('/catalog','/statistics')):
++ if path.endswith(('/catalog','/statistics','/statistics/distributions')):

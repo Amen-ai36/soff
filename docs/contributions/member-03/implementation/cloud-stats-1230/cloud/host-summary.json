@@ -1,0 +1,8 @@
+{
+  "samples": 77,
+  "start": "2026-12-30T03:36:51.225065+00:00",
+  "end": "2026-12-30T03:43:06.661074+00:00",
+  "min_available_mib": 6205,
+  "min_disk_mib": 6064,
+  "peak_interval_cpu": 3.49
+}

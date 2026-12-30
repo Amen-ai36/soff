@@ -1,0 +1,51 @@
+{
+  "phase": "steady",
+  "started_utc": "2026-12-30T03:36:56.135616+00:00",
+  "finished_utc": "2026-12-30T03:41:56.142743+00:00",
+  "elapsed_s": 300.007054,
+  "requests": 240,
+  "waves": 24,
+  "passed": true,
+  "stopped_for": null,
+  "failures": 0,
+  "errors": {},
+  "statuses": {
+    "200": 240
+  },
+  "rps": 0.8,
+  "p95_limits_ms": {
+    "works": 2000,
+    "detail": 2000,
+    "statistics": 3000,
+    "distribution": 3000
+  },
+  "per_op": {
+    "works": {
+      "success": 192,
+      "p50_ms": 295.3839,
+      "p95_ms": 677.6976,
+      "p99_ms": 806.3695
+    },
+    "statistics": {
+      "success": 24,
+      "p50_ms": 144.8238,
+      "p95_ms": 166.6182,
+      "p99_ms": 195.8527
+    },
+    "distribution": {
+      "success": 24,
+      "p50_ms": 81.9495,
+      "p95_ms": 166.4959,
+      "p99_ms": 204.6584
+    }
+  },
+  "overall": {
+    "success": 240,
+    "p50_ms": 217.5149,
+    "p95_ms": 635.4002,
+    "p99_ms": 798.562
+  },
+  "version": "dblp-real-8eb60dc02b60a315",
+  "scope": "A DBLP HTTPS read only",
+  "concurrency": 10
+}

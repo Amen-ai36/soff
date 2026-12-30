@@ -1,0 +1,13 @@
+{"stage": "preflight", "checked": 0, "seconds": 0.799, "rds": 1000000, "css": 1000000, "real": 1000000, "simulated": 0, "requested": 1000000, "rds_read_only": true, "rds_tls_verified": true, "css_tls_verified": true}
+{"stage": "progress", "checked": 100000, "seconds": 17.268, "batches": 25}
+{"stage": "progress", "checked": 200000, "seconds": 30.976, "batches": 50}
+{"stage": "progress", "checked": 300000, "seconds": 44.756, "batches": 75}
+{"stage": "progress", "checked": 400000, "seconds": 58.361, "batches": 100}
+{"stage": "progress", "checked": 500000, "seconds": 72.082, "batches": 125}
+{"stage": "progress", "checked": 600000, "seconds": 85.806, "batches": 150}
+{"stage": "progress", "checked": 700000, "seconds": 99.108, "batches": 175}
+{"stage": "progress", "checked": 800000, "seconds": 112.513, "batches": 200}
+{"stage": "progress", "checked": 900000, "seconds": 125.977, "batches": 225}
+{"stage": "progress", "checked": 1000000, "seconds": 139.232, "batches": 250}
+{"stage": "complete", "checked": 1000000, "seconds": 140.05, "full": true, "passed": true, "version": "dblp-real-8eb60dc02b60a315", "batches": 250, "unique_ids": true, "counts_rechecked": true, "rds_only": 0, "css_only": 0, "independent_reverse_scan": true, "matched_ids": 1000000, "matched_projection": 1000000, "rds_id_sha256": "d8b1c4b6b2efb823e303ab7efae004c7b0c5c15efa2007f39d1934849bf9b699", "css_id_sha256": "d8b1c4b6b2efb823e303ab7efae004c7b0c5c15efa2007f39d1934849bf9b699", "source_id_sha256": "d8b1c4b6b2efb823e303ab7efae004c7b0c5c15efa2007f39d1934849bf9b699", "id_digest_order": "ascending work_id + LF", "assumes_immutable_index": true}
+{"stage": "audit_exit", "code": 0, "stderr_bytes": 0}

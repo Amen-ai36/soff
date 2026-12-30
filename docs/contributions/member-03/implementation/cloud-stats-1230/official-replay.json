@@ -1,0 +1,88 @@
+{
+  "passed": true,
+  "version": "dblp-real-8eb60dc02b60a315",
+  "requests": 280,
+  "max_requests_in_60s": 50,
+  "phases": {
+    "smoke": {
+      "requests": 5,
+      "success_rate": 1.0,
+      "waves": 0,
+      "passed": true,
+      "stopped_for": null,
+      "elapsed_s": 0.4163,
+      "cooldown_s": null,
+      "counts": {
+        "statistics": 1,
+        "distribution": 1,
+        "works": 2,
+        "detail": 1
+      },
+      "p95_ms": {
+        "detail": 52.7332,
+        "distribution": 62.9099,
+        "statistics": 120.3784,
+        "works": 105.1938
+      }
+    },
+    "steady": {
+      "requests": 240,
+      "success_rate": 1.0,
+      "waves": 24,
+      "passed": true,
+      "stopped_for": null,
+      "elapsed_s": 300.007054,
+      "cooldown_s": 10.042,
+      "counts": {
+        "statistics": 24,
+        "works": 192,
+        "distribution": 24
+      },
+      "p95_ms": {
+        "distribution": 166.4959,
+        "statistics": 166.6182,
+        "works": 677.6976
+      }
+    },
+    "burst": {
+      "requests": 30,
+      "success_rate": 1.0,
+      "waves": 1,
+      "passed": true,
+      "stopped_for": null,
+      "elapsed_s": 1.595672,
+      "cooldown_s": 65.034,
+      "counts": {
+        "statistics": 3,
+        "works": 24,
+        "distribution": 3
+      },
+      "p95_ms": {
+        "distribution": 99.8028,
+        "statistics": 172.2593,
+        "works": 1534.7332
+      }
+    },
+    "post": {
+      "requests": 5,
+      "success_rate": 1.0,
+      "waves": 0,
+      "passed": true,
+      "stopped_for": null,
+      "elapsed_s": 0.333663,
+      "cooldown_s": 9.893,
+      "counts": {
+        "statistics": 1,
+        "distribution": 1,
+        "works": 2,
+        "detail": 1
+      },
+      "p95_ms": {
+        "detail": 49.0829,
+        "distribution": 77.3898,
+        "statistics": 59.4047,
+        "works": 78.2529
+      }
+    }
+  }
+}

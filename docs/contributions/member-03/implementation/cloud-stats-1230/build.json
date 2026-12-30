@@ -1,0 +1,39 @@
+{
+  "status": "passed",
+  "commit": "c87b06ab9c461f6d86ae2e1fe0d56aa40ed6accb",
+  "steps": [
+    {
+      "name": "verifier-tests",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "seconds": 0.4002
+    },
+    {
+      "name": "etl_tests",
+      "passed": 30
+    },
+    {
+      "name": "frontend-tests",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "seconds": 0.2232
+    },
+    {
+      "name": "cli_smoke",
+      "status": "passed"
+    },
+    {
+      "name": "capacity-10000",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "seconds": 1.3307
+    },
+    {
+      "name": "frontend_http",
+      "status": "passed"
+    },
+    {
+      "name": "package"
+    }
+  ]
+}

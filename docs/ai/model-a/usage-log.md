@@ -244,4 +244,4 @@ Codex GPT-6，按用户要求优化 A 组统计，复测统一类型分布和原
 
 ## 2026-12-30 · A-CLOUD-STATS-02
 
-Codex GPT-6，按委托为 A 组已有云端 DBLP 发布补齐类型统计。限定只读身份和真实版本，复查云端计数与当前发布指针。见[任务记录和离线验证](prompts/A-CLOUD-STATS-02.md)。待人工复核。
+Codex GPT-6，按委托为 A 组已有云端 DBLP 发布补齐类型统计。限定只读身份和真实版本，复查云端计数与当前发布指针。见[任务记录和离线验证](prompts/A-CLOUD-STATS-02.md)和[云端验收及复核材料](../../contributions/member-03/implementation/cloud-stats-1230/README.md)。待人工复核。
