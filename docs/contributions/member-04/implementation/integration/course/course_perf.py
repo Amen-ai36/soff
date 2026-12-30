@@ -65,7 +65,10 @@ class Release:
         path = urlsplit(uri)
         if not uri.startswith(frozen.PREFIX) or path.fragment or len(uri)>4096:
             return 404, {}
-        pairs = parse_qsl(path.query, strict_parsing=True, keep_blank_values=True, max_num_fields=12)
+        # A detail URI has no query string. Do not hand an empty field to a
+        # strict parser (older urllib versions can reject it as malformed).
+        pairs = (parse_qsl(path.query, strict_parsing=True, keep_blank_values=True, max_num_fields=12)
+                 if path.query else [])
         route = path.path[len(frozen.PREFIX):]
         if route == 'statistics/distributions':
             kinds = [v for k,v in pairs if k == 'type']

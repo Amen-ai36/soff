@@ -64,7 +64,9 @@ class DistributionTest(unittest.TestCase):
                     status,page=get(works+'?type=paper&year_to=2019')
                     self.assertEqual(status,200)
                     row=page['items'][0]
-                    self.assertEqual(get(works+'/'+row['work_id']),(200,row))
+                    with patch.object(course_perf,'parse_qsl',side_effect=ValueError('empty field')):
+                        self.assertEqual(get(works+'/'+row['work_id']),(200,row))
+                    self.assertEqual(get(works+'/'+row['work_id']+'?bad')[0],400)
                     self.assertEqual(get(works+'/'+'e'*64)[0],404)
                     with patch.object(frozen,'connect',side_effect=ValueError('unverified')):
                         self.assertEqual(get(url)[0],503)
