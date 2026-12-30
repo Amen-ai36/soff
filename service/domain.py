@@ -4,10 +4,14 @@ import math
 import secrets
 import sqlite3
 import unicodedata
+from collections import Counter
+from contextlib import closing
+from functools import lru_cache
+from threading import Lock
 from datetime import datetime, timezone
 from pathlib import Path
 
-from etl.catalog import CatalogUnavailable, PublishedCatalog
+from etl.catalog import CatalogUnavailable, PublishedCatalog, publication, stream_entries
 from etl import real_catalog
 
 
@@ -55,6 +59,63 @@ def search_params(query, work_type, year_from, year_to, page, page_size, sort):
     if not 1000 <= low <= high <= 9999:
         raise ServiceError("INVALID_INPUT", "年份范围无效")
     return page, page_size, query, low, high
+
+
+def _normalize_work(value):
+    publication_date = value.get("publication_date")
+    if "year" not in value and isinstance(publication_date, str) and publication_date[:4].isdigit():
+        value["year"] = int(publication_date[:4])
+    if "organization_ids" not in value and "authors" in value:
+        value["organization_ids"] = sorted({
+            organization["institution_id"]
+            for author in value["authors"] or []
+            for organization in author.get("institutions", [])
+        })
+    return value
+
+
+def _summary(rows):
+    counts, organizations, fields = Counter(), Counter(), Counter()
+    unknown = 0
+    for row in rows:
+        counts[row["type"]] += 1
+        unknown += row.get("year") is None
+        organizations.update(set(row.get("organization_ids") or []))
+        fields.update(set(row.get("field_ids") or []))
+    def ordered(values):
+        return tuple(sorted(values.items(), key=lambda x: (-x[1], x[0])))
+    return tuple(sorted(counts.items())), ordered(organizations), ordered(fields), unknown
+
+
+def _counts(row, simulated):
+    # Pipeline._snapshot_summary groups the physical snapshot by type and
+    # simulation flag before committing the pointer, task and result together.
+    receipt = json.loads(row["result"])
+    if (receipt["snapshot_id"] != row["id"] or
+            datetime.fromisoformat(row["published_at"].replace("Z", "+00:00")).tzinfo is None):
+        raise CatalogUnavailable("发布信息无效")
+    for kind, key in (("simulated", "simulated_count"), ("real", "real_public_count")):
+        counts, total = receipt["by_type"][kind], receipt[key]
+        if (not isinstance(counts, dict) or counts.keys() - TYPES or type(total) is not int
+                or any(type(n) is not int or n < 0 for n in counts.values())
+                or total != sum(counts.values())):
+            raise CatalogUnavailable("发布计数不一致")
+    if bool(receipt["real_public_count"] + receipt["simulated_count"]) != bool(row["has_entries"]):
+        raise CatalogUnavailable("发布目录与计数不一致")
+    return receipt["by_type"]["simulated" if simulated else "real"]
+
+
+# Do not store database handles or mutable response objects in the process cache.
+# Serialize identical cold reads. Type-only requests do not take this lock.
+_summary_lock = Lock()
+
+
+@lru_cache(maxsize=8)
+def _aggregate(uri, scope, simulated, generation):
+    with closing(sqlite3.connect(uri, uri=True)) as db:
+        db.row_factory = sqlite3.Row
+        rows = stream_entries(db, generation[0], simulated)
+        return _summary(_normalize_work(work) for work in rows)
 
 
 class Service:
@@ -139,20 +200,7 @@ class Service:
             raise ServiceError("DEPENDENCY_UNAVAILABLE", str(exc)) from exc
         if snapshot is None:
             return []
-        result = []
-        for work in snapshot.works:
-            value = dict(work)
-            publication = value.get("publication_date")
-            if "year" not in value and isinstance(publication, str) and publication[:4].isdigit():
-                value["year"] = int(publication[:4])
-            if "organization_ids" not in value and "authors" in value:
-                value["organization_ids"] = sorted({
-                    organization["institution_id"]
-                    for author in value["authors"] or []
-                    for organization in author.get("institutions", [])
-                })
-            result.append(value)
-        return result
+        return [_normalize_work(dict(work)) for work in snapshot.works]
 
     @staticmethod
     def _score(row, query):
@@ -223,18 +271,70 @@ class Service:
             count = real_catalog.total(self.db)
             return dict(total=count, by_type={k: count if k == "paper" else 0 for k in sorted(TYPES)},
                         organizations=[], fields=[], unknown_year_count=0)
-        rows = self._published(scope, simulated)
-        by_type = {kind: sum(row.get("type") == kind for row in rows) for kind in sorted(TYPES)}
-        organizations = {}
-        fields = {}
-        for row in rows:
-            for key, target in (("organization_ids", organizations), ("field_ids", fields)):
-                for value in set(row.get(key) or []):
-                    target[value] = target.get(value, 0) + 1
-        return {"total": len(rows), "by_type": by_type,
-                "organizations": sorted(organizations.items(), key=lambda x: (-x[1], x[0])),
-                "fields": sorted(fields.items(), key=lambda x: (-x[1], x[0])),
-                "unknown_year_count": sum(row.get("year") is None for row in rows)}
+        if real_catalog.available(self.db, real_catalog.SCOPE, False):
+            aggregate = _summary(())
+        elif not isinstance(self.catalog, PublishedCatalog):
+            aggregate = _summary(self._published(scope, simulated))
+        else:
+            try:
+                row = publication(self.db, scope)
+                if row is None:
+                    aggregate = _summary(())
+                else:
+                    counts = _counts(row, simulated)
+                    with _summary_lock:
+                        aggregate = _aggregate(self.catalog.uri, scope, simulated, tuple(row))
+                    if (dict(aggregate[0]) != counts or publication(self.db, scope) != row):
+                        raise CatalogUnavailable("发布版本或统计结果已变化")
+            except (CatalogUnavailable, sqlite3.Error, ValueError, TypeError, KeyError, AttributeError) as exc:
+                raise ServiceError("DEPENDENCY_UNAVAILABLE", "统计快照不可用") from exc
+        types, organizations, fields, unknown = aggregate
+        counts = dict(types)
+        return {"total": sum(counts.values()), "by_type": {k: counts.get(k, 0) for k in sorted(TYPES)},
+                "organizations": list(organizations), "fields": list(fields), "unknown_year_count": unknown}
+
+    def distribution(self, scope, simulated, filters, context=None, requested=None):
+        """SPEC-M3-DESIGN-001. Count only the selected published partition."""
+        kinds, low, high, institutions, fields = filters
+        try:
+            row = publication(self.db, scope)
+            if not row:
+                raise CatalogUnavailable("缺少有效的发布快照")
+            version = row["id"]
+            key = ("type", scope, simulated, version, row["version"], row["manifest_hash"], filters)
+            token = self._hash(json.dumps(key))
+            if requested not in (None, version) or context not in (None, token):
+                raise ServiceError("CONFLICT", "统计上下文已变化，请重新请求")
+            counts = _counts(row, simulated)
+            if low or high or institutions or fields:
+                current = Counter()
+                selected = Counter()
+                for entry in stream_entries(self.db, version, simulated):
+                    current[entry["type"]] += 1
+                    work = _normalize_work(entry)
+                    year = work.get("year")
+                    if low or high:
+                        if year is None or not (low or 1000) <= int(year) <= (high or 9999):
+                            continue
+                    if institutions and set(institutions).isdisjoint(work.get("organization_ids") or []):
+                        continue
+                    if fields and set(fields).isdisjoint(work.get("field_ids") or []):
+                        continue
+                    selected[entry["type"]] += 1
+                if current != counts or publication(self.db, scope) != row:
+                    raise CatalogUnavailable("统计期间发布版本或条数已变更")
+                counts = selected
+        except ServiceError:
+            raise
+        except (CatalogUnavailable, sqlite3.Error, ValueError, TypeError, KeyError, AttributeError) as exc:
+            raise ServiceError("DEPENDENCY_UNAVAILABLE", "统计快照不可用") from exc
+        by_type = {k: counts.get(k, 0) if not kinds or k in kinds else 0 for k in sorted(TYPES)}
+        total = sum(by_type.values())
+        return dict(data_version=version, query_context=token, updated_at=row["published_at"],
+                    counting_rule="公开快照按 work_id 去重，类型互斥", dimension="type",
+                    groups=[dict(id=k, count=n, rank=1 + sum(v > n for v in by_type.values()),
+                                 share=n / total if total else None)
+                            for k, n in by_type.items()], denominator=total, unknown_count=0)
 
     def create_claim(self, token, portal_id, evidence_ref, statement):
         principal = self.principal(token)

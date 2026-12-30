@@ -4,34 +4,16 @@ import json
 import shutil
 import sqlite3
 import sys
-import unicodedata
 import zipfile
 from pathlib import Path
 
-from etl.normalize import RULE_VERSION, doi, strong_key
-from etl.sources import digest, json_text, parse_source
-
-LOCK = 'fc10cb697a791d942b6cadade56d92c8e7dbcf5caa97d2718a4295cdca5433ec'
-
-
-def require(ok, label):
-    if not ok:
-        raise ValueError(label)
-
-
-def sha(file):
-    h = hashlib.sha256()
-    with file.open('rb') as f:
-        for block in iter(lambda: f.read(1024*1024), b''):
-            h.update(block)
-    return h.hexdigest()
-
-
-def fold(value):
-    return ' '.join(unicodedata.normalize('NFKC',value).casefold().split())
+from frozen import LOCK, fold, require, sha
 
 
 def rows(z, spec, folder):
+    from etl.normalize import doi, strong_key
+    from etl.sources import digest, json_text, parse_source
+
     for src in spec['sources']:
         policy = parse_source(folder/'manifest.json',src)
         require(policy.approved and not policy.is_simulated, 'unapproved')
@@ -62,6 +44,9 @@ def rows(z, spec, folder):
 
 
 def build(folder, archive, target):
+    from etl.normalize import RULE_VERSION
+    from etl.sources import json_text
+
     require(sha(folder/'freeze.json')==LOCK,'freeze')
     lock=json.loads((folder/'freeze.json').read_bytes())
     require(lock['rules']['a']==RULE_VERSION and lock['status']=='frozen','version')

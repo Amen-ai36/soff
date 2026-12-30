@@ -237,3 +237,7 @@ Codex GPT-6，用户委托四类页面真实联调并核对所有分支。依据
 ## 2026-12-30 · M4-015
 
 Codex GPT-6，受用户委托接入团队冻结百万数据，依据 SPEC-M4-015 增加独立只读投影、课程页面和核验程序。修正无效数据库连接未关闭、冻结入口首屏路径被拦截。4 项后端、30 项前端、固定查询和浏览器通过。范围与待复核项详见[联调记录](../../contributions/member-04/implementation/integration/course/README.md)。未修改成员 3 服务或共享数据指针。
+
+## 2026-12-30 · A-STATS-01
+
+Codex GPT-6，按用户要求优化 A 组统计，复测统一类型分布和原有综合统计。新增发布摘要校验、冻结版统计读取、只读 HTTP 性能测试和独立样本复算。详见[任务记录](prompts/A-STATS-01.md)和[复测证据](../../contributions/member-03/implementation/stats-performance-1230/README.md)。真实冻结版、模拟基准及正式云端判定分别记录，待团队复核。

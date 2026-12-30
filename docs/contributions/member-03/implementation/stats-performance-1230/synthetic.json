@@ -1,0 +1,231 @@
+{
+  "measurement": "Local Windows / synthetic data only / HTTP loopback",
+  "baseline": "91630b11dcde515734292438cbeb590eadc6b06b",
+  "new_blobs": {
+    "etl/catalog.py": "fef5b807d665566e6e32f6606e72e34abc2ac67a",
+    "service/api.py": "7a93ee35db0f4b30bc98dafb6978806341604f12",
+    "service/domain.py": "8e15d4521ac599d83970280b9378eda51520bb4b"
+  },
+  "simulated": 1000069,
+  "real": 0,
+  "fixture_sha256": "b72ff15701ef23ee36db96f77fd195312a27321c309c8791163ec4b9beaaea8f",
+  "legacy_sha256": "6eac96cd429709d007ccab2661d134d6ecf74aa11b211e4de5902d2b2e4cab56",
+  "same_response": true,
+  "one_shots": {
+    "old": {
+      "run": "old",
+      "samples": 20,
+      "http_200": 20,
+      "incorrect": 0,
+      "errors": 0,
+      "workers": 1,
+      "first_ms": 6350.2804,
+      "seconds": 154.23723,
+      "requests_per_second": 0.1297,
+      "peak_process_rss_bytes": 1482125312,
+      "process_cpu_seconds": 151.46875,
+      "p50_ms": 7705.8005,
+      "p95_ms": 8232.1231,
+      "p99_ms": 8854.3913
+    },
+    "new-final": {
+      "run": "new",
+      "samples": 20,
+      "http_200": 20,
+      "incorrect": 0,
+      "errors": 0,
+      "workers": 1,
+      "first_ms": 4780.1931,
+      "seconds": 0.137603,
+      "requests_per_second": 145.3459,
+      "peak_process_rss_bytes": 35729408,
+      "process_cpu_seconds": 0.078125,
+      "p50_ms": 2.1524,
+      "p95_ms": 24.2314,
+      "p99_ms": 25.5917
+    },
+    "type-final": {
+      "run": "type",
+      "samples": 20,
+      "http_200": 20,
+      "incorrect": 0,
+      "errors": 0,
+      "workers": 1,
+      "first_ms": 2.5032,
+      "seconds": 0.130914,
+      "requests_per_second": 152.7718,
+      "peak_process_rss_bytes": 34643968,
+      "process_cpu_seconds": 0.03125,
+      "p50_ms": 2.625,
+      "p95_ms": 15.4323,
+      "p99_ms": 23.3586
+    },
+    "ten-final": {
+      "run": "ten",
+      "samples": 1000,
+      "http_200": 1000,
+      "incorrect": 0,
+      "errors": 0,
+      "workers": 10,
+      "first_ms": 2.1955,
+      "seconds": 1.020098,
+      "requests_per_second": 980.2979,
+      "peak_process_rss_bytes": 38801408,
+      "process_cpu_seconds": 4.140625,
+      "p50_ms": 10.0482,
+      "p95_ms": 12.3081,
+      "p99_ms": 13.8079
+    },
+    "wave-final": {
+      "run": "wave",
+      "samples": 30,
+      "http_200": 30,
+      "incorrect": 0,
+      "errors": 0,
+      "workers": 30,
+      "first_ms": 3.1239,
+      "seconds": 0.02962,
+      "requests_per_second": 1012.8155,
+      "peak_process_rss_bytes": 38834176,
+      "process_cpu_seconds": 0.15625,
+      "p50_ms": 16.0046,
+      "p95_ms": 28.2054,
+      "p99_ms": 28.5225
+    }
+  },
+  "steady": {
+    "scope": "synthetic isolated HTTP loopback only, type distribution only, no external service",
+    "format": "Each phase has its own monotonic origin. -1 transport, -2 wrong body, -3 interrupted persistence.",
+    "endpoint": "/api/v1/statistics/distributions?dimension=type&simulated=true",
+    "version": "a665eafd6a93dfe20a7328ee6f8b89fe",
+    "simulated": 1000069,
+    "real": 0,
+    "types": {
+      "paper": 1000000,
+      "project": 25,
+      "award": 36,
+      "patent": 8
+    },
+    "workers": 10,
+    "request_mode": "closed loop per worker, no pacing or retry, one persistent loopback connection per worker per phase, checked on each GET. Wall time includes connection setup, latencies exclude initial TCP connect.",
+    "percentile_method": "nearest rank, successful responses, start through HTTP body read",
+    "p95_limit_ms": 3000,
+    "process_note": "server and load driver share the Python process",
+    "database_bytes": 276570112,
+    "database_sha256": "b72ff15701ef23ee36db96f77fd195312a27321c309c8791163ec4b9beaaea8f",
+    "source": {
+      "tree": "91630b11dcde515734292438cbeb590eadc6b06b",
+      "checked": 44,
+      "changed": {
+        "etl/catalog.py": "fef5b807d665566e6e32f6606e72e34abc2ac67a",
+        "service/api.py": "7a93ee35db0f4b30bc98dafb6978806341604f12",
+        "service/domain.py": "8e15d4521ac599d83970280b9378eda51520bb4b"
+      }
+    },
+    "python": "3.14.5",
+    "sqlite": "3.50.4",
+    "platform": "Windows",
+    "response_sha256": "754237daf351830411219b703d79f235e7b3b7a45c2fc1adc116027d04b01903",
+    "warmup": {
+      "phase": "warmup",
+      "started_utc": "2026-12-30T02:33:26.620352+00:00",
+      "finished_utc": "2026-12-30T02:33:56.627268+00:00",
+      "planned_seconds": 30,
+      "elapsed_seconds": 30.0068932,
+      "process_cpu_seconds": 72.109375,
+      "peak_process_rss_bytes": 49262592,
+      "requests": 75057,
+      "statuses": {
+        "200": 75057
+      },
+      "failures": 0,
+      "throughput_success_per_s": 2501.325,
+      "p50_ms": 3.8465,
+      "p95_ms": 5.9326,
+      "p99_ms": 7.0245,
+      "success_by_worker": {
+        "0": 7507,
+        "1": 7562,
+        "2": 7523,
+        "3": 7529,
+        "4": 7516,
+        "5": 7451,
+        "6": 7433,
+        "7": 7513,
+        "8": 7510,
+        "9": 7513
+      },
+      "passed": true
+    },
+    "measure": {
+      "phase": "measure",
+      "started_utc": "2026-12-30T02:33:56.659868+00:00",
+      "finished_utc": "2026-12-30T02:38:56.690432+00:00",
+      "planned_seconds": 300,
+      "elapsed_seconds": 300.0305363,
+      "process_cpu_seconds": 710.109375,
+      "peak_process_rss_bytes": 176234496,
+      "requests": 766499,
+      "statuses": {
+        "200": 766499
+      },
+      "failures": 0,
+      "throughput_success_per_s": 2554.737,
+      "p50_ms": 3.7759,
+      "p95_ms": 5.749,
+      "p99_ms": 6.7729,
+      "success_by_worker": {
+        "0": 76416,
+        "1": 76146,
+        "2": 76233,
+        "3": 77047,
+        "4": 76720,
+        "5": 77042,
+        "6": 76918,
+        "7": 76055,
+        "8": 76767,
+        "9": 77155
+      },
+      "passed": true
+    },
+    "passed": true,
+    "sample_sha256": "84c5c5174ecb7942e5734c4cf5ca44d60508b7c0aee01dac5d3597fcc5d600b3"
+  },
+  "failed_trials": {
+    "scope": "synthetic-only, loopback, distributions?dimension=type&simulated=true, incomplete attempts, not counted in passing results",
+    "cases": [
+      {
+        "phase": "10x100 short-connection trial after /statistics and type single-thread runs",
+        "snapshot": "a665eafd6a93dfe20a7328ee6f8b89fe",
+        "queue": 5,
+        "planned": 1000,
+        "first_ms": 24.5684,
+        "passed": false,
+        "error": "WinError 10060 (HTTPConnection.connect); incomplete sample file, no controlled failure count. Cause unconfirmed."
+      },
+      {
+        "queue": 128,
+        "client": "one HTTP connection per GET, 10 unpaced workers",
+        "phase": "warmup",
+        "started_utc": "2026-12-30T02:31:44.761985+00:00",
+        "finished_utc": "2026-12-30T02:32:03.246369+00:00",
+        "planned_seconds": 30,
+        "elapsed_seconds": 18.4843605,
+        "process_cpu_seconds": 75.625,
+        "peak_process_rss_bytes": 40431616,
+        "requests": 19134,
+        "statuses": {
+          "200": 19113,
+          "-1": 21
+        },
+        "failures": 21,
+        "throughput_success_per_s": 1034.009,
+        "p50_ms": 9.4579,
+        "p95_ms": 12.07,
+        "p99_ms": 13.8184,
+        "passed": false,
+        "error": "21 connection or HTTP transport errors, stopped after three per worker could trigger abort. Temporary port exhaustion suspected, not confirmed."
+      }
+    ]
+  }
+}

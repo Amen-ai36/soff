@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 FRONT = HERE.parents[1]/'frontend'
 FILES = {'/': HERE/'index.html', '/course.js': HERE/'course.js', '/course.css': HERE/'course.css',
          '/real.js': FRONT/'src/real.js', '/views.js': FRONT/'src/views.js', '/styles.css': FRONT/'styles.css'}
-API = re.compile(r'/api/v1/(catalog|statistics|works(?:/[a-f0-9]{64})?)')
+API = re.compile(r'/api/v1/(catalog|statistics(?:/distributions)?|works(?:/[a-f0-9]{64})?)')
 # One fixed HTTP origin, no forwarded headers, redirects or credentials.
 REMOTE = r"""
 import sys, socket, http.client, base64, re
@@ -68,6 +68,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get('X-Course') != self.server.entry:
             return self.send(403)
         path=urlsplit(self.path).path
+        if path=='/api/v1/statistics/distributions' and not self.server.frozen:
+            return self.send(404)
         if not API.fullmatch(path) or not self.path.startswith('/api/v1/'):
             return self.send(404)
         try:
@@ -98,6 +100,7 @@ def main():
     with ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:
         server.address='127.0.0.1:'+str(server.server_port)
         server.entry=secrets.token_urlsafe(30)
+        server.frozen=args.frozen
         server.lock=threading.Lock()
         server.proc=subprocess.Popen(['ssh','-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes',
             '-o','ConnectTimeout=8','-o','ServerAliveInterval=10','-o','ServerAliveCountMax=2',

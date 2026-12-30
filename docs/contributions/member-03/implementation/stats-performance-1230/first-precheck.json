@@ -1,0 +1,28 @@
+{
+  "frozen.sqlite": 1052659712,
+  "freeze-v1/freeze.json": "fc10cb697a791d942b6cadade56d92c8e7dbcf5caa97d2718a4295cdca5433ec",
+  "freeze-v1/queries.json": "268ce91831055c9029f676e9983e72d27c28b4f2232e0b348d825c15ff1295c1",
+  "freeze-v1/manifest.json": "a77a811388a3db272d31b287abce06470247069e29785edc5abd0e3bed5bee28",
+  "cpu": 4,
+  "sqlite": "3.37.2",
+  "python": [
+    3,
+    10,
+    12
+  ],
+  "events": [
+    {
+      "phase": "checking_physical_ids"
+    },
+    {
+      "phase": "reconciled",
+      "real": 1000069
+    }
+  ],
+  "run": "ECS SQLite/FTS5 loopback preflight 1",
+  "result": "stopped before load",
+  "first_bundle_sha256": "36c0e354287fa4ea0fd3944f4f4f76b1b2bb75d9db9cb9f7b6b9aa68c772c392",
+  "interrupted": "recheck.calibrate / detail / status mismatch",
+  "http_status": null,
+  "measured_requests": 0
+}

@@ -11,11 +11,42 @@ from etl.management import TaskManager
 
 from .scholars import catalog, public_read
 from .cloud import cloud_reader
-from .domain import Service, ServiceError
+from .domain import Service, ServiceError, TYPES
 from .etl_admin import handle_etl_admin, is_etl_admin_path
 
 
+def distribution(service, query):
+    lists = {"type", "institution_ids", "field_ids"}
+    allowed = lists | {"dimension", "year_from", "year_to", "simulated", "query_context", "data_version"}
+    if set(query) - allowed or query.get("dimension") != ["type"]:
+        raise ServiceError("INVALID_INPUT", "当前只支持成果类型分布")
+    for name, values in query.items():
+        if (any(not v.strip() for v in values) or len(set(values)) != len(values)
+                or (name not in lists and len(values) != 1)
+                or (name in lists and any(len(v) > 64 for v in values))):
+            raise ServiceError("INVALID_INPUT", "筛选参数无效")
+    def single(name, default=None):
+        return query.get(name, [default])[0]
+    def year(name):
+        value = single(name)
+        if value is not None and not re.fullmatch("[1-9][0-9]{3}", value):
+            raise ServiceError("INVALID_INPUT", "年份无效")
+        return int(value) if value else None
+    low, high = year("year_from"), year("year_to")
+    simulation = single("simulated", "false")
+    if (simulation not in ("true", "false") or set(query.get("type", ())) - TYPES
+            or (low and high and low > high)):
+        raise ServiceError("INVALID_INPUT", "筛选参数无效")
+    filters = (sorted(query.get("type", ())), low, high,
+               sorted(query.get("institution_ids", ())), sorted(query.get("field_ids", ())))
+    return service.distribution(os.getenv("SOFF_STATS_SCOPE", "demo"), simulation == "true",
+                                filters, single("query_context"), single("data_version"))
+
+
 class Handler(BaseHTTPRequestHandler):
+    timeout = 15
+    disable_nagle_algorithm = True
+
     def __init__(self, *args, db_path, etl_manager=None, dblp=None, **kwargs):
         # Handler instances execute in separate HTTP worker threads.
         self.dblp = dblp
@@ -25,7 +56,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send(self, status, payload):
         body = json.dumps(payload, ensure_ascii=False).encode()
+        # Reuse only bodyless reads with an explicit response length. Other
+        # endpoints (including admin handlers) retain their HTTP/1.0 lifecycle.
+        persistent = (status == 200 and self.command == "GET" and self.request_version == "HTTP/1.1"
+                      and urlparse(self.path).path in ("/api/v1/statistics", "/api/v1/statistics/distributions")
+                      and "Transfer-Encoding" not in self.headers and "Expect" not in self.headers
+                      and self.headers.get_all("Content-Length") in (None, ["0"])
+                      and all(value.strip().lower() == "keep-alive"
+                              for value in self.headers.get_all("Connection", [])))
+        if persistent:
+            self.close_connection = False
+            self.protocol_version = "HTTP/1.1"
         self.send_response(status)
+        self.protocol_version = "HTTP/1.0"
+        if not persistent:
+            self.send_header("Connection", "close")
         if status == 204:
             self.end_headers()
             return
@@ -57,7 +102,10 @@ class Handler(BaseHTTPRequestHandler):
             return handle_etl_admin(self)
         try:
             if self.command == "GET":
-                payload = self.read(parsed.path, parse_qs(parsed.query))
+                strict = parsed.path == "/api/v1/statistics/distributions"
+                query = (parse_qs(parsed.query, keep_blank_values=True, errors="strict", strict_parsing=True)
+                         if strict else parse_qs(parsed.query))
+                payload = self.read(parsed.path, query)
                 return self._send(200, payload)
             status, payload = self.write(parsed.path, self._body())
             return self._send(status, payload)
@@ -93,6 +141,8 @@ class Handler(BaseHTTPRequestHandler):
         route = path.removeprefix("/api/v1/")
         if route == "catalog":
             return {"dblp": bool(self.dblp)}
+        if route == "statistics/distributions":
+            return distribution(self.service, query)
         if route == "scholars" or route.startswith("scholars/") or route == "statistics/cooperations":
             with catalog(self.dblp) as directory:
                 return public_read(directory, self.service, route, query)
@@ -175,11 +225,16 @@ class Handler(BaseHTTPRequestHandler):
         raise ServiceError("NOT_FOUND", "资源不存在")
 
 
+class ServiceHTTPServer(ThreadingHTTPServer):
+    # The default queue of five drops connections during a 10-client cold start.
+    request_queue_size = 128
+
+
 def create_server(db_path, host="127.0.0.1", port=8080, *, etl_manager=None, dblp=None):
     with closing(Service(db_path)):
         pass
     handler = partial(Handler, db_path=db_path, etl_manager=etl_manager, dblp=dblp)
-    return ThreadingHTTPServer((host, port), handler)
+    return ServiceHTTPServer((host, port), handler)
 
 
 def serve(db_path, host="127.0.0.1", port=8080, *, manifests=None, dblp=None):
