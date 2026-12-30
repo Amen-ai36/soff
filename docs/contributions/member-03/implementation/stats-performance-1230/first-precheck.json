@@ -24,5 +24,24 @@
   "first_bundle_sha256": "36c0e354287fa4ea0fd3944f4f4f76b1b2bb75d9db9cb9f7b6b9aa68c772c392",
   "interrupted": "recheck.calibrate / detail / status mismatch",
   "http_status": null,
-  "measured_requests": 0
+  "measured_requests": 0,
+  "second_preflight": {
+    "bundle_sha256": "0efe34fd82fbe17d2ff73746a8d13f9a803223414a575cf1d4b317edbc1d0889",
+    "events": [
+      {
+        "phase": "checking_physical_ids"
+      },
+      {
+        "phase": "reconciled",
+        "real": 1000069
+      },
+      {
+        "phase": "calibration_rejected",
+        "status": 400,
+        "expected": 200,
+        "endpoint": "detail"
+      }
+    ],
+    "measured_requests": 0
+  }
 }

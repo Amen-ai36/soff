@@ -1,0 +1,17 @@
+{
+  "execution_order": [
+    "docs/contributions/member-04/implementation/integration/course/frozen.py",
+    "docs/contributions/member-04/implementation/integration/course/freeze_build.py",
+    "docs/contributions/member-04/implementation/integration/course/course_perf.py",
+    "scripts/perf_a.py",
+    "docs/contributions/member-04/implementation/integration/course/recheck.py"
+  ],
+  "file_sha256": {
+    "docs/contributions/member-04/implementation/integration/course/frozen.py": "8745e96299006c5c1841c1533d97a4a3035c0b9f7a3753a4eb571a5685b5141c",
+    "docs/contributions/member-04/implementation/integration/course/freeze_build.py": "4f4cee64d2e6d812a065d59fa0fbd3b92cb4eac207798d3dc7de01b1b1442a18",
+    "docs/contributions/member-04/implementation/integration/course/course_perf.py": "96aad3be2a148363d0a803cb98ad1739c15c0943eca9bf1c33515f8e21a7841a",
+    "scripts/perf_a.py": "747f9407fd0f66f537ba7ef2dfc43ca099be48bd8118ebb92c828389d7d17402",
+    "docs/contributions/member-04/implementation/integration/course/recheck.py": "b1af68693b8b9b4ea5ec393391bc592c953143e5f3c74b1764bcd2e5988bcfb5"
+  },
+  "concatenated_sha256": "6c78d9c71cc6a5a676d471879037e35a2a3cc95082ef580d4e325bf3ff2299bf"
+}

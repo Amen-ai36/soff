@@ -1,0 +1,124 @@
+{
+  "passed": true,
+  "transport": "HTTP loopback",
+  "data_version": "soff-scale-1m-v1",
+  "freeze_sha256": "fc10cb697a791d942b6cadade56d92c8e7dbcf5caa97d2718a4295cdca5433ec",
+  "workers": 10,
+  "warmup_seconds_planned": 30,
+  "measure_seconds_planned": 300,
+  "p95_limits_ms": {
+    "search": 2000,
+    "detail": 2000,
+    "stats": 3000
+  },
+  "percentiles": "nearest rank, successful responses including JSON checks",
+  "policy": "abort on first failed request, no retries; wall time includes drain",
+  "warmup": {
+    "passed": true,
+    "started_utc": "2026-12-30T02:58:59.013012+00:00",
+    "finished_utc": "2026-12-30T02:59:30.574413+00:00",
+    "seconds": 30,
+    "wall_seconds": 31.560408916,
+    "workers_completed": 10,
+    "peak_in_flight": 10,
+    "requests": 4047,
+    "failures": 0,
+    "statuses": {
+      "200": 4047
+    },
+    "errors": {},
+    "rps": 128.2303,
+    "service_errors": 0,
+    "server_error_rate": 0.0,
+    "timeouts": 0,
+    "throttled": 0,
+    "content_errors": 0,
+    "skipped_details": 0,
+    "reused_details": 129,
+    "empty_searches": 132,
+    "completed_queries": 100,
+    "coverage_percent": 100,
+    "within_limits": true,
+    "overall": {
+      "success": 4047,
+      "rps": 128.2303,
+      "p50_ms": 10.173299,
+      "p95_ms": 266.928319,
+      "p99_ms": 650.898176
+    },
+    "search": {
+      "success": 1354,
+      "rps": 42.9019,
+      "p50_ms": 130.540781,
+      "p95_ms": 523.24707,
+      "p99_ms": 2853.455673
+    },
+    "detail": {
+      "success": 1347,
+      "rps": 42.6801,
+      "p50_ms": 7.027178,
+      "p95_ms": 30.287483,
+      "p99_ms": 44.96773
+    },
+    "stats": {
+      "success": 1346,
+      "rps": 42.6484,
+      "p50_ms": 5.325168,
+      "p95_ms": 26.382986,
+      "p99_ms": 42.416444
+    }
+  },
+  "warmup_requests": 4047,
+  "started_utc": "2026-12-30T02:59:30.575746+00:00",
+  "finished_utc": "2026-12-30T03:04:32.564213+00:00",
+  "seconds": 300,
+  "wall_seconds": 301.982057294,
+  "workers_completed": 10,
+  "peak_in_flight": 10,
+  "requests": 41354,
+  "failures": 0,
+  "statuses": {
+    "200": 41354
+  },
+  "errors": {},
+  "rps": 136.9419,
+  "service_errors": 0,
+  "server_error_rate": 0.0,
+  "timeouts": 0,
+  "throttled": 0,
+  "content_errors": 0,
+  "skipped_details": 0,
+  "reused_details": 1374,
+  "empty_searches": 1375,
+  "completed_queries": 100,
+  "coverage_percent": 100,
+  "within_limits": true,
+  "overall": {
+    "success": 41354,
+    "rps": 136.9419,
+    "p50_ms": 9.951676,
+    "p95_ms": 254.743243,
+    "p99_ms": 643.404562
+  },
+  "search": {
+    "success": 13791,
+    "rps": 45.6683,
+    "p50_ms": 124.574986,
+    "p95_ms": 492.036985,
+    "p99_ms": 3039.471297
+  },
+  "detail": {
+    "success": 13782,
+    "rps": 45.6385,
+    "p50_ms": 6.725542,
+    "p95_ms": 28.679443,
+    "p99_ms": 51.739038
+  },
+  "stats": {
+    "success": 13781,
+    "rps": 45.6352,
+    "p50_ms": 5.279074,
+    "p95_ms": 25.019044,
+    "p99_ms": 44.265984
+  }
+}

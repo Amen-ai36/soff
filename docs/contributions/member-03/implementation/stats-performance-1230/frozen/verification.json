@@ -1,0 +1,60 @@
+{
+  "resource_samples": 68,
+  "peak_rss_kib": 67296,
+  "min_available_kib": 6333368,
+  "cpu_seconds": 1309.897,
+  "passed": true,
+  "requests": 41354,
+  "p95_ms": {
+    "search": 492.036985,
+    "detail": 28.679443,
+    "stats": 25.019044
+  },
+  "sample_sha256": "92e152691f212af3e8017236bb977fe7a90de74c45acf4387286ccbacf0c1c8a",
+  "worker_counts": {
+    "1": 6295,
+    "7": 856,
+    "3": 8767,
+    "0": 3763,
+    "6": 832,
+    "4": 5804,
+    "8": 1948,
+    "9": 4861,
+    "5": 4411,
+    "2": 3817
+  },
+  "measured_peak": 10,
+  "per_operation": {
+    "search": {
+      "requests": 13791,
+      "coverage": 100,
+      "min_per_query": 27,
+      "max_per_query": 293,
+      "max_ms": 7009.087699,
+      "above_p95_limit": 176,
+      "p95_ms": 492.036985
+    },
+    "detail": {
+      "requests": 13782,
+      "coverage": 100,
+      "min_per_query": 27,
+      "max_per_query": 293,
+      "max_ms": 114.258262,
+      "above_p95_limit": 0,
+      "p95_ms": 28.679443
+    },
+    "stats": {
+      "requests": 13781,
+      "coverage": 100,
+      "min_per_query": 27,
+      "max_per_query": 293,
+      "max_ms": 99.572009,
+      "above_p95_limit": 0,
+      "p95_ms": 25.019044
+    }
+  },
+  "host_cpu_busy_percent": 99.05,
+  "minimum_tmp_free_bytes": 6395146240,
+  "load1_peak": 9.85498046875,
+  "code_commit": "70512f153c9d2a384e010b9c8444a42ef9b5002f"
+}

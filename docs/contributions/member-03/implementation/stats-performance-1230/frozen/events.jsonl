@@ -1,0 +1,19 @@
+{"phase": "checking_physical_ids"}
+{"phase": "reconciled", "real": 1000069}
+{"phase": "calibration", "completed": 25}
+{"phase": "calibration", "completed": 50}
+{"phase": "calibration", "completed": 75}
+{"phase": "calibration", "completed": 100}
+{"phase": "load", "warmup": 30, "steady": 300}
+{"phase": "sampling", "seconds": 30}
+{"phase": "sampling", "seconds": 60}
+{"phase": "sampling", "seconds": 90}
+{"phase": "sampling", "seconds": 120}
+{"phase": "sampling", "seconds": 150}
+{"phase": "sampling", "seconds": 180}
+{"phase": "sampling", "seconds": 210}
+{"phase": "sampling", "seconds": 240}
+{"phase": "sampling", "seconds": 270}
+{"phase": "sampling", "seconds": 300}
+{"phase": "sampling", "seconds": 330}
+{"phase": "complete", "passed": true, "timed": 41354}
